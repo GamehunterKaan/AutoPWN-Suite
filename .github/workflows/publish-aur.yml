@@ -1,8 +1,7 @@
 name: Publish to AUR
 
 # Updates the AUR package python-autopwn-suite from packaging/aur/PKGBUILD. publish-pypi.yml calls this after a stable
-# release reaches PyPI; a manual run from main catches the package up to an existing release; a pull request that
-# changes the template builds it against the latest release without pushing.
+# release reaches PyPI; a manual run from main catches the package up to an existing release or retries.
 on:
   workflow_call:
     inputs:
@@ -16,11 +15,6 @@ on:
         description: Stable version already on PyPI to package and push (for example 2.10.0)
         required: true
         type: string
-  pull_request:
-    paths:
-      - packaging/aur/**
-      - .github/workflows/publish-aur.yml
-      - scripts/smoke_install.py
 
 permissions:
   contents: read
@@ -50,9 +44,6 @@ jobs:
           pacman-key --init
           pacman -Sy --noconfirm archlinux-keyring
           pacman -Su --noconfirm --needed jq
-          if [ -z "$VERSION" ]; then
-            VERSION="$(curl -fsS https://pypi.org/pypi/autopwn-suite/json | jq -r .info.version)"
-          fi
           # Stable releases only; prereleases never reach the AUR.
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           sha256="$(curl -fsS "https://pypi.org/pypi/autopwn-suite/$VERSION/json" \
@@ -85,7 +76,6 @@ jobs:
 
   push:
     needs: package
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: aur

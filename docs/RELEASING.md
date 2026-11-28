@@ -139,9 +139,10 @@ the package up to an existing release, or to retry, run the workflow from `main`
 gh workflow run publish-aur.yml --ref main -f version=2.10.0
 ```
 
-Change the package in `packaging/aur/PKGBUILD` through a pull request, which builds
-it against the latest release. A commit pushed only to the AUR is overwritten by the
-next release. The build container `archlinux:base-devel` is pinned by digest in the
+Change the package in `packaging/aur/PKGBUILD` through a pull request; pull requests do
+not build it, so after merging run the workflow above for the current release, which
+builds the change before pushing it. A commit pushed only to the AUR is overwritten by
+the next release. The build container `archlinux:base-devel` is pinned by digest in the
 workflow; refresh it in a pull request with
 `docker buildx imagetools inspect archlinux:base-devel` when the build starts failing
 on old packages.
