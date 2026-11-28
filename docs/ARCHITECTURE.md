@@ -88,7 +88,8 @@ flowchart LR
    service that runs the installed program and removes the service and its configuration again
    (`--daemon-uninstall`). `install.sh`/`uninstall.sh` manage a
    system-wide virtual environment (they honor `PREFIX`, `BINDIR`, `APPDIR` and
-   `DESTDIR`). Releases are also distributed as a PyPI package and as standalone
+   `DESTDIR`). Releases are also distributed as a PyPI package, an AUR package
+   (`packaging/aur/`) and as standalone
    PyInstaller binaries defined in `packaging/` and built, twice and byte-identical, by
    `scripts/build_binary.py` in `.github/workflows/build-binary.yml` with the interpreter pinned in
    `packaging/build-python.json`.

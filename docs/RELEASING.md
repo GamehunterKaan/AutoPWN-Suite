@@ -141,7 +141,10 @@ gh workflow run publish-aur.yml --ref main -f version=2.10.0
 
 Change the package in `packaging/aur/PKGBUILD` through a pull request, which builds
 it against the latest release. A commit pushed only to the AUR is overwritten by the
-next release.
+next release. The build container `archlinux:base-devel` is pinned by digest in the
+workflow; refresh it in a pull request with
+`docker buildx imagetools inspect archlinux:base-devel` when the build starts failing
+on old packages.
 
 One-time AUR setup: create an SSH key used only for this
 (`ssh-keygen -t ed25519 -f aur_autopwn -C autopwn-suite-ci`), add the public key to the

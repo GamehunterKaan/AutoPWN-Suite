@@ -67,7 +67,8 @@ poetry build
 are ignored by Git and must not be committed. Releases publish exactly such a
 wheel and source distribution to PyPI (see [Releasing](RELEASING.md)); the release
 workflow builds them with `python -m build --no-isolation` from the hash-pinned
-`packaging/requirements-publish.txt`.
+`packaging/requirements-publish.txt`. The Arch Linux AUR package is built from that
+source distribution by `packaging/aur/PKGBUILD` ([Releasing](RELEASING.md#arch-linux-aur-package)).
 
 ## Standalone binaries
 
