@@ -1216,10 +1216,21 @@ function settingsNotLoaded(){
   toast(window.i18n.t('toast.settings_not_loaded'),false);
   return true;
 }
+// Sends a settings, profile or schedule change. An unreachable server is toasted here and gives null.
+async function sendRequest(url, options){
+  try{ return await fetch(url,options); }
+  catch(e){ toast(window.i18n.t('toast.cannot_reach_server',{detail:e.message}),false); return null; }
+}
+// The message for a refused request; an answer that is not JSON (a proxy's error page) is reported by its status.
+async function requestFailure(r){
+  const d=await r.json().catch(()=>null);
+  return d ? window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_generic')) : window.i18n.t('toast.request_failed',{status:r.status});
+}
 async function saveNistKey(){
   if(settingsNotLoaded()) return;
   const key=document.getElementById('s-nist-key').value.trim();
-  const r=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nist_api_key:key})});
+  const r=await sendRequest('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nist_api_key:key})});
+  if(!r) return;
   toast(r.ok?window.i18n.t('toast.nist_key_saved'):window.i18n.t('toast.failed_to_save'),r.ok);
 }
 
@@ -1242,13 +1253,14 @@ async function saveEmailSettings(){
     on_error:      document.getElementById('s-email-onerror').checked,
     on_vuln_found: document.getElementById('s-email-onvuln').checked,
   }};
-  const r=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await sendRequest('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r) return;
   toast(r.ok?window.i18n.t('toast.email_settings_saved'):window.i18n.t('toast.failed_to_save'),r.ok);
 }
 async function testEmail(){
-  const r=await fetch('/api/settings/test_email',{method:'POST'});
-  const d=await r.json();
-  toast(r.ok?window.i18n.t('toast.test_email_sent'):window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_generic')),r.ok);
+  const r=await sendRequest('/api/settings/test_email',{method:'POST'});
+  if(!r) return;
+  toast(r.ok?window.i18n.t('toast.test_email_sent'):await requestFailure(r),r.ok);
 }
 
 // ── Settings: Webhook ─────────────────────────────────────────────────────────
@@ -1301,9 +1313,11 @@ async function saveWebhookSettings(){
   await persistWebhookSettings(update,window.i18n.t('toast.webhook_settings_saved'));
 }
 async function testWebhook(){
-  const r=await fetch('/api/settings/test_webhook',{method:'POST'});
-  const d=await r.json();
-  toast(r.ok?window.i18n.t('toast.webhook_ping_sent',{status:d.status_code}):window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_generic')),r.ok);
+  const r=await sendRequest('/api/settings/test_webhook',{method:'POST'});
+  if(!r) return;
+  if(!r.ok){ toast(await requestFailure(r),false); return; }
+  const d=await r.json().catch(()=>({}));
+  toast(window.i18n.t('toast.webhook_ping_sent',{status:d.status_code}));
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────────
@@ -1397,14 +1411,17 @@ async function saveProfile(){
   };
   const url=pid?`/api/profiles/${pid}`:'/api/profiles';
   const method=pid?'PUT':'POST';
-  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await sendRequest(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r) return;
   if(r.ok){ hideProfileForm(); await loadProfilesFromServer(); if(pid) await loadSchedulesFromServer(); toast(window.i18n.t('toast.profile_saved')); }
-  else{ const d=await r.json(); toast(window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_generic')),false); }
+  else toast(await requestFailure(r),false);
 }
 async function deleteProfile(pid){
   if(!confirm(window.i18n.t('toast.delete_profile_confirm'))) return;
-  const r=await fetch(`/api/profiles/${pid}`,{method:'DELETE'});
+  const r=await sendRequest(`/api/profiles/${pid}`,{method:'DELETE'});
+  if(!r) return;
   if(r.ok){ await loadProfilesFromServer(); await loadSchedulesFromServer(); toast(window.i18n.t('toast.profile_deleted')); }
+  else toast(await requestFailure(r),false);
 }
 
 // ── Schedules ─────────────────────────────────────────────────────────────────
@@ -1478,14 +1495,17 @@ async function saveSchedule(){
   };
   const url=sid?`/api/schedules/${sid}`:'/api/schedules';
   const method=sid?'PUT':'POST';
-  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await sendRequest(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r) return;
   if(r.ok){ hideScheduleForm(); await loadSchedulesFromServer(); toast(window.i18n.t('toast.schedule_saved')); }
-  else{ const d=await r.json(); toast(window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_generic')),false); }
+  else toast(await requestFailure(r),false);
 }
 async function deleteSchedule(sid){
   if(!confirm(window.i18n.t('toast.delete_schedule_confirm'))) return;
-  const r=await fetch(`/api/schedules/${sid}`,{method:'DELETE'});
+  const r=await sendRequest(`/api/schedules/${sid}`,{method:'DELETE'});
+  if(!r) return;
   if(r.ok){ await loadSchedulesFromServer(); toast(window.i18n.t('toast.schedule_deleted')); }
+  else toast(await requestFailure(r),false);
 }
 
 // ── Load settings into form ───────────────────────────────────────────────────

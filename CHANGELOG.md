@@ -22,6 +22,10 @@ existing release summaries; they do not retroactively claim artifact signing.
   slower than the delay got none: with a 2-second delay and 3-second answers, each request went out as
   soon as the previous answer arrived. TLS handshakes are paced the same way. The README described the
   old behaviour ("between request starts") (#127).
+- The dashboard's NVD key and email save, test email, test webhook, and profile and schedule save and
+  delete actions show an error toast when the server cannot be reached or answers with a page that is not
+  JSON, such as a proxy's 502 page. They showed nothing and left an unhandled rejection in the console.
+  Deleting a profile or schedule also reports a refused request (for example 403 or 500), which was silent.
 
 ### Security changes
 
@@ -31,6 +35,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   new request is sent.
 - No security impact. The configured delay is now kept against slow targets, so a scan sends requests
   less often than before, never more often.
+- No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
+  CSRF handling are unchanged.
 
 ## [2.10.0] - 2026-11-26
 
