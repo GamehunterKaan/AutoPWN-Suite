@@ -552,6 +552,13 @@ pipx upgrade autopwn-suite        # update
 pipx uninstall autopwn-suite      # remove
 ```
 
+### Arch Linux (AUR)
+
+The [`python-autopwn-suite`](https://aur.archlinux.org/packages/python-autopwn-suite) AUR
+package is updated automatically with each stable release and pulls in Nmap. Install it with
+an AUR helper (`paru -S python-autopwn-suite`) or `makepkg -si`, and update it through
+pacman like other AUR packages, not with `--apply-update`.
+
 ### Standalone binary
 
 Each [release](https://github.com/GamehunterKaan/AutoPWN-Suite/releases) attaches

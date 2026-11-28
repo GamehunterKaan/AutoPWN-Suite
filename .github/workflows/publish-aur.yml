@@ -1,0 +1,124 @@
+name: Publish to AUR
+
+# Updates the AUR package python-autopwn-suite from packaging/aur/PKGBUILD. publish-pypi.yml calls this after a stable
+# release reaches PyPI; a manual run from main catches the package up to an existing release; a pull request that
+# changes the template builds it against the latest release without pushing.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Stable version already on PyPI (for example 2.10.0)
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version already on PyPI to package and push (for example 2.10.0)
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - packaging/aur/**
+      - .github/workflows/publish-aur.yml
+      - scripts/smoke_install.py
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container: archlinux:base-devel@sha256:949ecb1661609ab7e8f6854ba03efd62792e7a796313738e94b040c095c20d91
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, install and smoke-test the package without publication credentials
+        id: package
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          # Arch packages are signed by the distribution and cannot be hash-pinned; this job holds no secret.
+          pacman -Syu --noconfirm --needed jq
+          if [ -z "$VERSION" ]; then
+            VERSION="$(curl -fsS https://pypi.org/pypi/autopwn-suite/json | jq -r .info.version)"
+          fi
+          # Stable releases only; prereleases never reach the AUR.
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256="$(curl -fsS "https://pypi.org/pypi/autopwn-suite/$VERSION/json" \
+            | jq -r '.urls[] | select(.packagetype == "sdist") | .digests.sha256')"
+          [[ "$sha256" =~ ^[0-9a-f]{64}$ ]]
+          out="$RUNNER_TEMP/aur"
+          mkdir -p "$out"
+          sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA256@/$sha256/" packaging/aur/PKGBUILD > "$out/PKGBUILD"
+          if grep -n '@[A-Z0-9]*@' "$out/PKGBUILD"; then exit 1; fi
+          useradd --create-home builder
+          chown -R builder "$out"
+          cd "$out"
+          # makepkg refuses to run as root: install the declared dependencies here, build as an unprivileged user.
+          mapfile -t deps < <(runuser -u builder -- bash -c 'source PKGBUILD && printf "%s\n" "${depends[@]}" "${makedepends[@]}"')
+          pacman -S --noconfirm --needed "${deps[@]}"
+          runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+          # makepkg checks the sdist downloaded from PyPI against the digest PyPI reports.
+          runuser -u builder -- makepkg --noconfirm
+          pacman -U --noconfirm ./*.pkg.tar.zst
+          python "$GITHUB_WORKSPACE/scripts/smoke_install.py" "$VERSION" /usr/bin/autopwn-suite
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aur-package
+          path: |
+            ${{ runner.temp }}/aur/PKGBUILD
+            ${{ runner.temp }}/aur/.SRCINFO
+          include-hidden-files: true
+          if-no-files-found: error
+
+  push:
+    needs: package
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: aur
+      url: https://aur.archlinux.org/packages/python-autopwn-suite
+    permissions: {}
+    concurrency:
+      group: aur-push
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aur-package
+          path: ${{ runner.temp }}/aur-package
+      - name: Commit the PKGBUILD and .SRCINFO to the AUR repository
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          ssh_dir="$RUNNER_TEMP/ssh"
+          (umask 077 && mkdir -p "$ssh_dir" && printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$ssh_dir/aur")
+          # Pinned host key (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4, listed on aur.archlinux.org).
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' \
+            > "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ssh_dir/known_hosts"
+          repo="$RUNNER_TEMP/aur-repo"
+          git clone ssh://aur@aur.archlinux.org/python-autopwn-suite.git "$repo"
+          cp "$RUNNER_TEMP/aur-package/PKGBUILD" "$RUNNER_TEMP/aur-package/.SRCINFO" "$repo/"
+          cd "$repo"
+          git add PKGBUILD .SRCINFO
+          # A re-run for a version that is already there changes nothing.
+          if git diff --cached --quiet; then
+            echo "The AUR package already matches $VERSION."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -m "Update to $VERSION"
+          git push origin HEAD:master
+          rm -f "$ssh_dir/aur"

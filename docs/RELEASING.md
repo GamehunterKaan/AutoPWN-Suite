@@ -122,6 +122,33 @@ is safe too: the image digest comes from the `push` job of the first attempt, so
 rebuilt or pushed again, and the signature that an earlier attempt already attached stays on
 the digest as a second valid bundle with the same identity and commit. Nothing needs cleaning up.
 
+### Arch Linux AUR package
+
+After PyPI publishing succeeds for a stable release (no `-alpha`, `-beta` or `-rc`
+suffix), `publish-pypi.yml` calls `publish-aur.yml`. It fills
+`packaging/aur/PKGBUILD` with the version and the sdist sha256 that PyPI reports,
+builds the package with `makepkg` in an `archlinux` container (which checks the
+downloaded sdist against that digest), installs it and runs
+`scripts/smoke_install.py`. Only then does the `push` job in the `aur` environment
+commit `PKGBUILD` and `.SRCINFO` to
+[`python-autopwn-suite`](https://aur.archlinux.org/packages/python-autopwn-suite). A
+version that is already there is left alone, so a re-run changes nothing. To catch
+the package up to an existing release, or to retry, run the workflow from `main`:
+
+```sh
+gh workflow run publish-aur.yml --ref main -f version=2.10.0
+```
+
+Change the package in `packaging/aur/PKGBUILD` through a pull request, which builds
+it against the latest release. A commit pushed only to the AUR is overwritten by the
+next release.
+
+One-time AUR setup: create an SSH key used only for this
+(`ssh-keygen -t ed25519 -f aur_autopwn -C autopwn-suite-ci`), add the public key to the
+maintainer's AUR account, create the GitHub environment `aur` with deployment rules for
+`v*` tags and the `main` branch, and store the private key in it as
+`AUR_SSH_PRIVATE_KEY`. Delete the local private key afterwards.
+
 ## Authenticity backfill for an existing release
 
 Use **Backfill release signatures**, dispatched from main, when adding signatures
