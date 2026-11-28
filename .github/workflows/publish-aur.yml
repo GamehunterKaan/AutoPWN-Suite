@@ -46,6 +46,8 @@ jobs:
           set -euo pipefail
           # Arch packages are signed by the distribution and cannot be hash-pinned; this job holds no secret.
           # Refresh the keyring first: the pinned image's keys may predate the current package signatures.
+          # The image ships without a local signing key, which the keyring's install hook needs.
+          pacman-key --init
           pacman -Sy --noconfirm archlinux-keyring
           pacman -Su --noconfirm --needed jq
           if [ -z "$VERSION" ]; then
