@@ -13,6 +13,12 @@ existing release summaries; they do not retroactively claim artifact signing.
   `packaging/aur/PKGBUILD` and updated by CI (`publish-aur.yml`) after each stable PyPI release. The
   PKGBUILD now builds the poetry-core sdist with `python-build` and `python-installer`, checks its sha256,
   and lists the current dependencies, the Apache-2.0 license and the GitHub upstream URL.
+- Scans that use the local vulnerability database search it for up to four services at once, in the CLI,
+  the dashboard and the Python API. Each search scans the whole CVE table in SQLite (about 0.7 s for the
+  full NVD), so a host with several services is looked up about twice as fast. Results, their order and
+  the output are unchanged. Online NVD lookups still run one at a time because of NVD's rate limit. Ctrl+C
+  during a local lookup on the command line still skips that service, and the services after it are
+  still looked up.
 
 - After a temporary failure loading the dashboard session, the next dashboard request retries
   automatically. Recovery preserves account edits and validation messages without a page reload.
@@ -38,6 +44,11 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Security changes
 
+- Each parallel local lookup opens its own read-only connection to the vulnerability database. A lookup
+  whose connection finds a database other than the scan's snapshot (on POSIX, one an update put in place
+  since the scan opened it) runs again on the scan's own connection, so a scan never mixes records from two
+  databases. The memory bound on the
+  records a search reads (256 MiB) now applies to each of up to four searches at once.
 - A third stored secret, `AUR_SSH_PRIVATE_KEY`, lives only in the `aur` environment. Only the AUR `push` job
   reads it; that job checks out no code, pins the AUR SSH host key and runs only `git`. The package is built
   and smoke-tested beforehand in a separate job that holds no secret, and `makepkg` checks the sdist

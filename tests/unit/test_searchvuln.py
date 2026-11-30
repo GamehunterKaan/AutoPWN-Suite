@@ -746,3 +746,33 @@ def test_offline_lookup_keeps_the_cves_for_the_version(feed_server, monkeypatch)
     finally:
         lookup.close()
         cache.clear()
+
+
+@pytest.mark.unit
+def test_offline_listing_searches_on_workers_and_skips_an_interrupted_keyword(feed_server):
+    """With the local database the keywords are searched ahead on worker lookups; Ctrl+C, which reaches the
+    listing's thread rather than the worker, skips that keyword and the listing goes on in order."""
+    from autopwn_suite import vulnerability_db as db
+
+    db.update_database()
+    lookup = VulnerabilityLookup("offline", feed_server[3])
+    vuln = Vulnerability("keyword", "CVE-2024-0001", "Remote flaw", "HIGH", 9.8, "https://nvd.test/1", 3.9)
+    workers = []
+
+    def search(keyword, log, api_key, *, lookup, cpes):
+        workers.append(lookup)
+        if keyword.startswith("vsftpd"):
+            raise KeyboardInterrupt
+        return [vuln]
+
+    console = Console(file=io.StringIO(), width=200, color_system=None)
+    log = MagicMock()
+    host_array = [["192.0.2.1", 21, "ftp", "vsftpd", "2.3.4"], ["192.0.2.1", 22, "ssh", "OpenSSH", "8.2p1"]]
+    try:
+        with patch("autopwn_suite.searchvuln.SearchKeyword", side_effect=search),              patch("autopwn_suite.searchvuln.get_terminal_width", return_value=100):
+            result = SearchSploits(host_array, log, console, Console(file=io.StringIO()), lookup=lookup)
+    finally:
+        lookup.close()
+    assert [software.title for software in result] == ["OpenSSH 8.2p1"]
+    assert len(workers) == 2 and lookup not in workers
+    log.logger.assert_any_call("warning", "Skipped vulnerability detection for vsftpd 2.3.4")

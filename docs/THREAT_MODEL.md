@@ -50,7 +50,7 @@ whoever holds it controls every scan, profile, schedule and setting.
 | Dashboard, scheduler, browser | `autopwn_suite/web_ui.py` `_scheduler_loop` and `_build_app`, `autopwn_suite/web_auth.py` `install_auth`, `autopwn_suite/web_ui_static/app.js` `initDashboard` and `connectSSE` |
 | Native scanning and XML | `autopwn_suite/nmap_backend.py:159`, `autopwn_suite/nmap_progress.py:98` |
 | Web probes and recorded-evidence replay | `autopwn_suite/web/http.py` `bounded_request`, `autopwn_suite/web/poc_runtime.py` `verify_plan` |
-| Providers and database | `autopwn_suite/nist_search.py:131`, `autopwn_suite/vulnerability_db.py:59` |
+| Providers and database | `autopwn_suite/nist_search.py:138`, `autopwn_suite/vulnerability_db.py:59` |
 | Self-update | `autopwn_suite/update_checker.py` `check_for_updates`, `apply_update`, `verify_release_source`, `install_method` and `apply_package_update`, `autopwn_suite/cli.py` `main`, `autopwn_suite/web_ui.py` `api_app_update_check` and `api_app_update_apply`, `autopwn_suite/web_ui_static/app.js` `maybeCheckForUpdates` |
 | Notifications, credential files and downloads | `autopwn_suite/report.py:37`, `autopwn_suite/credential_files.py` `read_credential_file`, `autopwn_suite/getexploits.py:135` |
 | Installed/service/container startup | `install.sh` (command link step), `autopwn_suite/daemon/daemon_installer.py` (`_root_controlled`, `CopyFiles`, `UninstallDaemon`), `Dockerfile` (`ENV`/`ENTRYPOINT`), `docker-compose.yml:6` |
@@ -174,7 +174,7 @@ absolute path: dashboard resolution does not expand a leading tilde
 | CLI or signed-in dashboard, any installation | Update channel | Explicit `--update-channel` or dashboard channel > saved value > `release` | `<user data dir>/update_channel.txt`: one word, `release` or `commit`; any other content is ignored | Invoking account | Host permissions; a missing data directory is created with mode `0700` on POSIX; `resolve_update_channel` in `autopwn_suite/update_checker.py` |
 | CLI, any installation | Interface language | Explicit `--lang` > `AUTOPWN_LANG` > saved value > system locale > `en` | `<user data dir>/language.txt`: `en` or `tr`; any other content is ignored | Invoking account | Host permissions; a missing data directory is created with mode `0700` on POSIX; `resolve_language` in `autopwn_suite/i18n.py` |
 | Dashboard | Interface language | Browser `localStorage` (`apwn_lang`) > browser language > `en`; notification texts use the `language` key of the settings > the server's language | Browser storage and `language` in `web_ui_settings.json` | The signed-in browser; signed-in settings API | Values are checked against the `en`/`tr` allowlist before use and the `X-App-Language` header is never acted on; `detectLang` in `autopwn_suite/web_ui_static/i18n.js`, `_notification_gettext` in `autopwn_suite/web_ui.py` |
-| Source/native CLI | NVD key | INI > CLI key > `AUTOPWN_NIST_API_KEY_FILE` file > CWD `api.txt`; offline skips | Credential reference only, optional key file, optional `CWD/api.txt` | Scanner/NVD API header | Host permissions + provider HTTPS; `InitArgsAPI` in `autopwn_suite/utils.py`, `autopwn_suite/credential_files.py`, `autopwn_suite/nist_search.py:183` |
+| Source/native CLI | NVD key | INI > CLI key > `AUTOPWN_NIST_API_KEY_FILE` file > CWD `api.txt`; offline skips | Credential reference only, optional key file, optional `CWD/api.txt` | Scanner/NVD API header | Host permissions + provider HTTPS; `InitArgsAPI` in `autopwn_suite/utils.py`, `autopwn_suite/credential_files.py`, `autopwn_suite/nist_search.py:190` |
 | Library | Key and export | Explicit caller arguments | In-memory key; default `CWD/autopwn.json` | Calling app, NVD, file readers | Caller authority; no dashboard settings load; `autopwn_suite/api.py:100`, `autopwn_suite/api.py:172` |
 | Dashboard | NVD key | Per-job key > `AUTOPWN_NIST_API_KEY_FILE` file > persisted NVD key | Secret reference in deployment-specific settings, or the key file | NVD; signed-in administrative settings API (stored values only; file values are not returned) | Sign-in/ACL; job serialization removes key; `ScanJob.to_dict`, `_run_scan` and `api_settings_get` in `autopwn_suite/web_ui.py` |
 | CLI through source/installed command | Reports | Explicit output > output folder > CWD default | `CWD/outputs/YYYY-MM-DD_<target>.<format>` | Operator/file readers | Account permissions, filename sanitization (a URL target is redacted as one string first, `redact_target`); `SaveOutput` in `autopwn_suite/utils.py` |
@@ -262,10 +262,12 @@ storage. NVD requests do not follow a redirect (it is a failed request, so the
 or for a pause that doubles, at most 30 seconds (`_query` and `_retry_delay` in
 `autopwn_suite/nist_search.py`). Database readers use read-only snapshots (opened
 read-only, with `query_only` on and `trusted_schema` off) and parameterized operations;
-updates validate/stage/replace. A mirror copied from another system is not
+updates validate/stage/replace. A scan searches the local database for up to four services at
+once (`each_lookup` in `autopwn_suite/nist_search.py`), each on a reader of its own; a lookup whose reader
+finds a database other than the scan's snapshot (replaced by an update) runs again on the scan's own reader. A mirror copied from another system is not
 validated again as a whole, so each stored record is inflated with a size limit
 (16 MiB, and 256 MiB for all the records one search reads, so that many matching
-records cannot add up to gigabytes of results) and type-checked when read, and a
+records cannot add up to gigabytes of results; with four searches at once, 1 GiB) and type-checked when read, and a
 malformed or oversized one fails the lookup as incomplete instead of crashing the scan. The CPE
 applicability of a record (online or local) decides which findings are reported, so it is read without
 trusting its shape: malformed entries are skipped and version numbers are compared in bounded parts

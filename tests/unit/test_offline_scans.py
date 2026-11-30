@@ -393,6 +393,53 @@ def test_web_offline_job_matches_nmaps_service_cpe(web, filezilla_feeds, local_d
     assert [finding["cve"] for finding in job.hosts_list()[0]["vulns"]] == ["CVE-2009-0884"]
 
 
+@pytest.fixture
+def two_service_feeds(feed_server):
+    """The local database holds the FileZilla records and an nginx CVE. Request it before local_database."""
+    from tests.unit.test_searchvuln import _filezilla_records
+    from tests.unit.test_vulnerability_db import RAPID_RESET, cpe_record
+    feeds = feed_server[0]
+    feeds[min(feeds)] = [*_filezilla_records(), cpe_record(*RAPID_RESET, versionEndExcluding="1.25.3")]
+    return feed_server
+
+
+def two_service_observation():
+    """FileZilla Server on port 21 and nginx on port 80, which the local database searches at the same time."""
+    result = filezilla_observation()
+    host = result.__getitem__.return_value
+    host["tcp"][80] = {"state": "open", "name": "http", "product": "nginx", "version": "1.18.0",
+                       "cpes": ["cpe:/a:igor_sysoev:nginx:1.18.0"]}
+    return result
+
+
+def test_python_api_offline_scan_of_several_services_keeps_each_services_findings(two_service_feeds, local_database,
+                                                                                  monkeypatch):
+    import autopwn_suite.api as api
+    monkeypatch.setattr(api, "PortScanner", two_service_observation)
+    result = api.AutoScanner().scan("192.168.1.10", offline=True, vuln_db=local_database)
+    assert {product: list(cves) for product, cves in result["192.168.1.10"]["vulns"].items()} == {
+        "FileZilla ftpd": ["CVE-2009-0884"], "nginx": ["CVE-2023-44487"]}
+
+
+def test_web_offline_job_of_several_services_reports_them_in_port_order(web, two_service_feeds, local_database,
+                                                                         monkeypatch):
+    wu, _ = web
+    monkeypatch.setattr(wu, "_VULNERABILITY_DB", local_database)
+    monkeypatch.setattr(wu.shutil, "which", lambda name: "nmap")
+    scanner = importlib.import_module("autopwn_suite.scanner")
+    monkeypatch.setattr(scanner, "PortScan", MagicMock(return_value=two_service_observation()))
+    monkeypatch.setattr(scanner, "AnalyseScanResults",
+                        lambda *a: [["192.168.1.10", 21, "ftp", "FileZilla ftpd", "0.9.41 beta", "tcp"],
+                                    ["192.168.1.10", 80, "http", "nginx", "1.18.0", "tcp"]])
+    monkeypatch.setattr(wu, "_notify", MagicMock())
+    job = wu.ScanJob("offline", "192.168.1.10", {"target": "192.168.1.10", "skip_discovery": True,
+                                                 "vulnerability_source": "offline"})
+    wu._run_scan(job)
+    assert [(finding["port"], finding["cve"]) for finding in job.hosts_list()[0]["vulns"]] == [
+        (21, "CVE-2009-0884"), (80, "CVE-2023-44487")]
+    assert job.hosts_list()[0]["lookup_status"] == "completed"
+
+
 @pytest.mark.parametrize("config, cli_only, toggle, offline", [
     ({"vulnerability_source": "auto", "vulnerability_source_used": "offline"}, False, False, False),  # fallback only
     ({"vulnerability_source": "online", "vulnerability_source_used": "offline"}, False, False, False),

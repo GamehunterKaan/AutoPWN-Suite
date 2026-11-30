@@ -1746,7 +1746,7 @@ def _run_host_web(job, ip, endpoints, log, console, *, offline=False):
 
 def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, lookup=None) -> bool:
     """Record one actual host. Return whether its vulnerability lookup failed."""
-    from autopwn_suite.nist_search import searchCPE, searchCVE
+    from autopwn_suite.nist_search import each_lookup, searchCPE, searchCVE
     from autopwn_suite.scanner import AnalyseScanResults
     from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword, port_cpes
 
@@ -1781,7 +1781,19 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
             tasks.append((port, keyword, cpes))
     job.set_progress("vulnerabilities", "Searching service vulnerabilities" if tasks else "No searchable service versions",
                      percent=0 if tasks else 100, completed=0, total=len(tasks), host=ip)
-    for lookup_index, (port, keyword, cpes) in enumerate(tasks):
+    def find(worker, task):
+        port, keyword, cpes = task
+        cves = job._lookup_results.get((ip, port["port"], port["protocol"], keyword))
+        if cves is None:
+            cves = list(FindVulnerabilities(
+                keyword, lambda term: worker.search(term, log, api_key) if worker is not None
+                else searchCVE(term, log, api_key, strict=True), cpes,
+                lambda product: worker.search_cpe(product, log, api_key) if worker is not None
+                else searchCPE(product, log, api_key, strict=True)))
+        return cves
+
+    searches = each_lookup(lookup, find, tasks, log)
+    for lookup_index, ((port, keyword, _cpes), found) in enumerate(zip(tasks, searches, strict=True)):
         if job.should_stop():
             break
         provider = "local NVD database" if lookup is not None and lookup.source == "offline" else "NIST"
@@ -1789,16 +1801,8 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
         job.set_progress("vulnerabilities", f"Querying {keyword}", percent=100 * lookup_index / len(tasks),
                          completed=lookup_index, total=len(tasks))
         try:
-            cache_key = (ip, port["port"], port["protocol"], keyword)
-            cves = job._lookup_results.get(cache_key)
-            if cves is None:
-                cves = FindVulnerabilities(
-                    keyword, lambda term: lookup.search(term, log, api_key) if lookup is not None
-                    else searchCVE(term, log, api_key, strict=True), cpes,
-                    lambda product: lookup.search_cpe(product, log, api_key) if lookup is not None
-                    else searchCPE(product, log, api_key, strict=True))
-                cves = list(cves)
-                job._lookup_results[cache_key] = cves
+            cves = found()
+            job._lookup_results[(ip, port["port"], port["protocol"], keyword)] = cves
         except Exception as exc:
             failed = True
             # The database's own errors are fixed text that says what to do; another exception's text can quote a URL.

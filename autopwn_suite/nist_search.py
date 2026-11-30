@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import partial
+from itertools import islice
 from threading import Lock
 from time import monotonic, sleep
 
@@ -17,6 +21,9 @@ CACHE_LIFETIME = 3600
 cache = {}
 _cache_stored_at = {}
 _cache_lock = Lock()
+# Local database lookups at once; each scans the whole CVE table, and more workers measured no faster.
+LOCAL_WORKERS = 4
+_REPLACED = object()
 
 
 def _cached(keyword):
@@ -191,18 +198,67 @@ class VulnerabilityLookup:
                        "updated {updated_at} for this scan.").format(updated_at=self.local.metadata['updated_at']))
             return self._search_local(method, keyword, log)
 
-    def _search_local(self, method, keyword, log):
+    def _advise(self, log):
         if not self.local.indexed and not self.advised:
             self.advised = True
             log.logger("warning", _(
                 "The local vulnerability database was built by an earlier version and has no CPE product index, "
                 "so scans find fewer CVEs. Update it (--update-vuln-db, or Settings in the dashboard) to add the "
                 "index."))
+
+    def _search_local(self, method, keyword, log):
+        self._advise(log)
         return getattr(self.local, method)(keyword)
+
+    def _each_local(self, function, items, log):
+        items = iter(items)
+        # The first lookup opens the database as it always has, so that its failure and the one-time messages
+        # reach the caller from its own thread; the workers start once it is open.
+        if self.local is None:
+            for item in islice(items, 1):
+                yield partial(function, self, item)
+            if self.local is None:
+                yield from (partial(function, self, item) for item in items)
+                return
+        self._advise(log)
+        with ThreadPoolExecutor(LOCAL_WORKERS) as pool:
+            pending = deque((pool.submit(self._in_worker, function, item), item)
+                            for item in islice(items, LOCAL_WORKERS))
+            while pending:
+                future, item = pending.popleft()
+                pending.extend((pool.submit(self._in_worker, function, later), later) for later in islice(items, 1))
+                yield partial(self._worker_result, future, function, item)
+
+    def _in_worker(self, function, item):
+        """function(lookup, item) on a connection of this thread's own, or _REPLACED when that connection finds a
+        database that an update put in place since this scan opened its own."""
+        worker = VulnerabilityLookup("offline", self.local.path)
+        try:
+            if worker.local.metadata["updated_at"] != self.local.metadata["updated_at"]:
+                return _REPLACED
+            worker.advised = True
+            return function(worker, item)
+        finally:
+            worker.close()
+
+    def _worker_result(self, future, function, item):
+        # A replaced database would mix two snapshots in one scan; the scan's own connection still reads its own.
+        result = future.result()
+        return function(self, item) if result is _REPLACED else result
 
     def close(self):
         if self.local is not None:
             self.local.close()
+
+
+def each_lookup(lookup, function, items, log):
+    """For each item, in order, a call that returns function(lookup, item) or raises what it raised. Local database
+    lookups run LOCAL_WORKERS at a time ahead of the calls (SQLite releases the GIL while it scans), each on its own
+    connection to the scan's snapshot; NVD lookups run one at a time when called, as its rate limit requires.
+    `lookup` may also be None (NVD) or another object with its search methods; those run one at a time too."""
+    if not isinstance(lookup, VulnerabilityLookup) or lookup.source != "offline":
+        return (partial(function, lookup, item) for item in items)
+    return lookup._each_local(function, items, log)
 
 
 _REDIRECTS = (301, 302, 303, 307, 308)
