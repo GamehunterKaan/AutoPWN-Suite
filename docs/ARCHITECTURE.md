@@ -65,7 +65,10 @@ flowchart LR
    CVEs whose NVD applicability covers the detected version. Only the CPE configurations of the product that the
    service's Nmap CPEs (parsed by `nmap_backend.py`) identify count, or without them those of the application its
    name names. `autopwn_suite/vulnerability_db.py` reads a local
-   mirror or explicitly updates it using validated official annual feeds. A keyword search scans the mirror's
+   mirror or updates it using validated official annual feeds: on request, and automatically once it is a day
+   old (the dashboard in the background, the CLI before an `auto` scan). The `auto` source searches a mirror
+   updated within 7 days instead of NVD (`VulnerabilityLookup` in `autopwn_suite/nist_search.py`).
+   A keyword search scans the mirror's
    narrow `descriptions` table (CVE ID and lowercased English description) and reads the compressed record in
    `cves` only for the matches. A mirror built before that table, or last updated by a release that does not
    know it (the metadata key `descriptions_at` then differs from `updated_at`), is searched through `cves` until

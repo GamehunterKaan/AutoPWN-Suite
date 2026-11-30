@@ -153,7 +153,8 @@ def cli():
                          help=_("Use only the local vulnerability database; disable internet integrations."))
     scanargs.add_argument("--vuln-source", dest="vulnerability_source", default="auto",
                          choices=["auto", "online", "offline"],
-                         help=_("CVE lookup source (auto falls back to the local database on failure)."))
+                         help=_("CVE lookup source. auto searches a local database updated within 7 days, after refreshing "
+                                "one older than a day; otherwise NVD, falling back to the local database on failure."))
     scanargs.add_argument("--vuln-db", default=None, metavar="PATH",
                          help=_("Path to a portable vulnerabilities.sqlite3 database."))
     databaseargs = argparser.add_argument_group(_("Vulnerability database"))

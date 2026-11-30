@@ -144,7 +144,8 @@ def FindVars(vuln: dict) -> tuple:
 
 
 class VulnerabilityLookup:
-    """One scan's provider selection; auto falls back once, never silently updates."""
+    """One scan's provider selection: auto searches a fresh local database (see database_status), else NVD and
+    falls back to the local database once; never updates the database itself."""
 
     def __init__(self, source="auto", database=None, *, lazy=False):
         if source not in ("auto", "online", "offline"):
@@ -153,7 +154,14 @@ class VulnerabilityLookup:
         self.database = database
         self.local = None
         self.advised = False  # Whether this scan was told that its local database needs an update
-        if source == "offline" and not lazy:
+        # Whether auto chose the local database for its freshness, not because NVD failed or offline was asked.
+        self.local_preferred = False
+        if source == "auto":
+            from autopwn_suite.vulnerability_db import database_status
+            if database_status(database)["fresh"]:
+                self.source = "offline"
+                self.local_preferred = True
+        if self.source == "offline" and not lazy:
             self._open_local()
 
     def _open_local(self):

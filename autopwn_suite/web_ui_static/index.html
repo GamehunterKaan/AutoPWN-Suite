@@ -47,7 +47,7 @@
     <div>
       <div class="fl" data-i18n="scan.vuln_source">Vulnerability data</div>
       <select id="f-vuln-source">
-        <option value="auto" data-i18n="scan.vuln_auto">Online, with local fallback</option>
+        <option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option>
         <option value="online" data-i18n="scan.vuln_online">Online NIST only</option>
         <option value="offline" data-i18n="scan.vuln_offline">Offline local database</option>
       </select>
@@ -288,7 +288,11 @@
           <label class="toggle"><input type="checkbox" id="s-offline-mode" role="switch" onchange="saveOfflineMode()"/><span class="toggle-slider"></span></label>
         </div>
         <div class="s-row-hint" data-i18n="settings.offline_hint_1">Saved for all new and scheduled scans. Uses local vulnerability data and disables downloads and notifications. Finish or stop active online scans and let pending notifications finish before enabling.</div>
-        <div class="s-row-hint" data-i18n="settings.offline_hint_2">Download NIST CVE records while connected, then scan without internet. Updates run only when requested. The first download covers every year since 2002 and needs time and disk space. Exploit files are separate.</div>
+        <div class="s-row-hint" data-i18n="settings.offline_hint_2">Download NIST CVE records while connected, then scan without internet. Auto scans search a database updated within the last 7 days instead of NVD. With automatic updates on, the dashboard refreshes it once it is a day old, never in offline mode or while scans run. The first download covers every year since 2002 and needs time and disk space. Exploit files are separate.</div>
+        <div class="toggle-row">
+          <label class="toggle-label" for="s-db-auto-update" data-i18n="settings.db_auto_update">Keep the local database up to date automatically</label>
+          <label class="toggle"><input type="checkbox" id="s-db-auto-update" role="switch" checked onchange="saveDatabaseAutoUpdate()"/><span class="toggle-slider"></span></label>
+        </div>
         <div id="database-status" role="status" aria-live="polite" data-i18n="settings.checking_db">Checking local database…</div>
         <div class="s-actions">
           <button id="database-update" class="btn btn-primary btn-sm" onclick="updateVulnerabilityDatabase()" data-i18n="settings.download_db">Download database</button>
@@ -322,7 +326,7 @@
             <div><div class="fl" data-i18n="settings.description">Description</div><input type="text" id="pf-desc" placeholder="Optional description"/></div>
           </div>
           <div><div class="fl" data-i18n="scan.vuln_source">Vulnerability data</div>
-            <select id="pf-vuln-source"><option value="auto" data-i18n="scan.vuln_auto">Online, with local fallback</option><option value="online" data-i18n="scan.vuln_online">Online NIST only</option><option value="offline" data-i18n="scan.vuln_offline">Offline local database</option></select>
+            <select id="pf-vuln-source"><option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option><option value="online" data-i18n="scan.vuln_online">Online NIST only</option><option value="offline" data-i18n="scan.vuln_offline">Offline local database</option></select>
           </div>
           <div id="pf-network-controls" class="web-network-controls">
           <div class="form-grid">

@@ -27,6 +27,16 @@ existing release summaries; they do not retroactively claim artifact signing.
   the output are unchanged. Online NVD lookups still run one at a time because of NVD's rate limit. Ctrl+C
   during a local lookup on the command line still skips that service, and the services after it are
   still looked up.
+- The default `auto` vulnerability source searches a local database updated within the last 7 days
+  instead of NVD, so it is faster and needs no API key; with an older or no local database it tries NVD
+  first and falls back to the local one as before. The scan is not offline either way: exploit downloads,
+  web checks and notifications still run. The local database now stays up to date on its own: before an
+  `auto` scan the CLI updates one that is a day old, and the dashboard does the same in the background
+  while the new Settings switch "Keep the local database up to date automatically"
+  (`vulnerability_db_auto_update`, on by default) is on. Only the yearly feeds that changed download.
+  Without a local database, `auto` CLI scans and the dashboard's Settings recommend downloading it; neither
+  downloads a first database on its own. `--vuln-db-status` and `GET /api/vulnerability-database` report
+  `fresh` and `refresh_due`, and the dashboard's Settings badge also marks a database older than 7 days.
 
 - After a temporary failure loading the dashboard session, the next dashboard request retries
   automatically. Recovery preserves account edits and validation messages without a page reload.
@@ -68,6 +78,12 @@ existing release summaries; they do not retroactively claim artifact signing.
   parameterized queries and size limits; a copied database's `descriptions` table now decides which records
   a keyword search returns, as its `cves` descriptions did before, and a description that is not text still
   makes the search fail as an unusable database.
+- The dashboard and `auto` CLI scans now download NVD feed updates without an explicit request, from the
+  same official HTTPS feeds with the same size and SHA-256 checks as `--update-vuln-db`. They never do in
+  offline mode, with `--vuln-source online` or `offline`, or while a dashboard scan runs; the dashboard
+  tries at most once an hour, and a failed update keeps the previous database. A copied database sets
+  its own update time, so `auto` treats one without a time zone, or ahead of now, as not fresh: it cannot
+  keep scans off NVD by claiming a future date.
 - A third stored secret, `AUR_SSH_PRIVATE_KEY`, lives only in the `aur` environment. Only the AUR `push` job
   reads it; that job checks out no code, pins the AUR SSH host key and runs only `git`. The package is built
   and smoke-tested beforehand in a separate job that holds no secret, and `makepkg` checks the sdist

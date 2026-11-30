@@ -258,6 +258,31 @@ class TestStartScanning:
 
     @patch("autopwn_suite.cli.webvuln")
     @patch("autopwn_suite.cli.GetExploitsFromArray")
+    @patch("autopwn_suite.cli.SearchSploits", return_value=["vulns_array"])
+    @patch("autopwn_suite.cli.AnalyseScanResults", return_value=[["192.168.1.1", 80, "http", "Apache", "2.4"]])
+    @patch("autopwn_suite.cli.PortScan")
+    @patch("autopwn_suite.cli.WebScan", return_value=False)
+    @patch("autopwn_suite.cli.UserConfirmation", return_value=(True, True, True))
+    @patch("autopwn_suite.cli.GetHostsToScan", return_value=["192.168.1.1"])
+    @patch("autopwn_suite.cli.DiscoverHosts")
+    def test_exploits_download_when_auto_chose_a_fresh_local_database_not_after_nvd_failed(
+            self, mock_discover, mock_get_hosts, mock_user_confirm, mock_web_scan, mock_port_scan, mock_analyse,
+            mock_search_vulns, mock_get_exploits, mock_webvuln, mock_check_nmap):
+        from types import SimpleNamespace
+
+        from autopwn_suite.cli import InitAutomation
+        from autopwn_suite.utils import ScanMode
+        for preferred, downloads in ((True, 1), (False, 0)):  # chosen for freshness, or the fallback from NVD
+            args = MagicMock(skip_discovery=False, yes_please=False)
+            InitAutomation(args)
+            mock_get_exploits.reset_mock()
+            lookup = SimpleNamespace(source="offline", local_preferred=preferred)
+            StartScanning(args, "target", "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock(),
+                          lookup=lookup)
+            assert mock_get_exploits.call_count == downloads
+
+    @patch("autopwn_suite.cli.webvuln")
+    @patch("autopwn_suite.cli.GetExploitsFromArray")
     @patch("autopwn_suite.cli.SearchSploits", return_value=[])
     @patch("autopwn_suite.cli.AnalyseScanResults", return_value=[["192.168.1.1", 443, "https", "nginx", "1"]])
     @patch("autopwn_suite.cli.PortScan")

@@ -1336,7 +1336,7 @@ assert.ok(!badge.has('show'));
 
 def test_a_database_without_the_cpe_index_asks_for_an_update_and_shows_the_settings_badge():
     run_js(UPDATE_STATE + r"""
-let db={ready:true,count:123,size_bytes:1048576,updated_at:'2026-10-09T08:00:00Z',offline_only:false,
+let db={ready:true,count:123,size_bytes:1048576,updated_at:'2026-10-09T08:00:00Z',offline_only:false,fresh:true,
   offline_locked:false,update:{running:false},update_recommended:true,update_reason:'missing_cpe_index'};
 fetch=async()=>({ok:true,json:async()=>db});
 await loadDatabaseStatus();
@@ -1354,6 +1354,11 @@ assert.ok(!badge.has('show'));
 db={...db,update_recommended:true,update:{running:true,message:'Indexing',current:1,total:2}};
 await loadDatabaseStatus();
 assert.doesNotMatch(nodes.get('database-status').textContent,/CPE product index/);
+// A database more than 7 days old, which auto scans do not search, also asks for an update.
+db={...db,fresh:false,update_recommended:false,update:{running:false}};
+await loadDatabaseStatus();
+assert.match(nodes.get('database-status').textContent,/Older than 7 days, so auto scans search NVD/);
+assert.ok(badge.has('show'));
 """)
 
 

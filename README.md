@@ -391,9 +391,15 @@ and locally installed Nmap scripts; user-supplied hostnames or scripts may have 
 requirements. Install Python dependencies and Nmap before disconnecting, or transfer installation
 packages from a connected machine. The dashboard uses local assets and system fonts.
 
-The default `--vuln-source auto` tries online NVD lookups and falls back to a ready local database
-if NVD is unavailable, staying local for the rest of that scan. That fallback does not make the scan
-offline: its web checks, reports and email/webhook notifications still run, and only an offline mode
+The default `--vuln-source auto` searches a ready local database updated within the last 7 days,
+which is faster than NVD and needs no API key. Otherwise it tries online NVD lookups and falls back to a
+ready local database if NVD is unavailable, staying local for the rest of that scan. Downloading the
+local database (`--update-vuln-db`) is recommended, and an `auto` scan without one says so. It then
+stays up to date on its own: before an `auto` scan the CLI refreshes a local database that is a day
+old (only the yearly feeds that changed download), and the dashboard does the same in the background
+while its **Keep the local database up to date automatically** setting is on (the default), never in
+offline mode or while scans run. Neither downloads a first database unasked. Using the local database
+does not make the scan offline: its web checks, reports and email/webhook notifications still run, and only an offline mode
 you chose skips them. `--vuln-source online` requires
 online lookups. Use `--offline` (or `--vuln-source offline`) to avoid trying NVD at all.
 Missing or invalid local data fails explicitly rather than reporting a clean vulnerability scan:

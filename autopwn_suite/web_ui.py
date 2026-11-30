@@ -202,6 +202,48 @@ def _database_progress(message, current, total):
         _database_update.update(message=message, current=current, total=total)
 
 
+def _start_database_update():
+    """Start a database update in the background; the error code that refused it, or None."""
+    with _mode_lock:
+        if _offline_enabled():
+            return "db_update_offline"
+        with _database_update_lock:
+            if _database_update["running"]:
+                return "db_update_already_running"
+            _database_update.update(running=True, message="Starting download", current=0, total=0, error=None)
+        try:
+            threading.Thread(target=_update_vulnerability_database, daemon=True).start()
+        except Exception as exc:
+            with _database_update_lock:
+                _database_update["running"] = False
+            logging.error("Could not start vulnerability database update (%s)", type(exc).__name__)
+            return "db_update_start_failed"
+    return None
+
+
+_DATABASE_REFRESH_RETRY = timedelta(hours=1)
+_database_refresh_tried = None  # When the dashboard last started an automatic update
+
+
+def _refresh_database_if_due():
+    """Update a local database that REFRESH_AFTER made due, at most once an hour, while automatic updates are on,
+    the dashboard is online and no scan runs (on Windows a running scan's reader blocks the replace). A missing
+    database is only recommended in Settings: its first download is the operator's choice."""
+    global _database_refresh_tried
+    if _get_setting("vulnerability_db_auto_update") is False or _offline_enabled():
+        return
+    now = datetime.now(timezone.utc)
+    if _database_refresh_tried is not None and now - _database_refresh_tried < _DATABASE_REFRESH_RETRY:
+        return
+    if any(job.status in ("running", "stopping") for job in _all_scans()):
+        return
+    if not database_status(_VULNERABILITY_DB)["refresh_due"]:
+        return
+    _database_refresh_tried = now
+    if _start_database_update() is None:
+        logging.info("Refreshing the local vulnerability database automatically")
+
+
 def _update_vulnerability_database():
     try:
         update_database(_VULNERABILITY_DB, _database_progress)
@@ -381,6 +423,7 @@ _DEFAULT_SETTINGS = {
     "nist_api_key": "",
     "offline_mode": False,
     "update_auto_check": True,
+    "vulnerability_db_auto_update": True,
     "language": "",
     "email": {
         "enabled":  False,
@@ -417,6 +460,7 @@ _SETTINGS_ERRORS = {
     "invalid_language": "language must be empty or a supported language",
     "invalid_offline_mode_type": "offline_mode must be a boolean",
     "invalid_update_auto_check_type": "update_auto_check must be a boolean",
+    "invalid_vulnerability_db_auto_update_type": "vulnerability_db_auto_update must be a boolean",
 }
 
 
@@ -447,7 +491,7 @@ def _checked_settings(data: dict):
                     section[field] = _notification_field(_NOTIFICATION_FIELDS[key][field], item)
                 except ValueError:
                     problems.append("invalid_setting_type")
-        elif key in ("offline_mode", "update_auto_check"):
+        elif key in ("offline_mode", "update_auto_check", "vulnerability_db_auto_update"):
             if isinstance(value, bool):
                 checked[key] = value
             else:
@@ -2154,6 +2198,10 @@ def _scheduler_loop() -> None:
             continue
 
         try:
+            _refresh_database_if_due()
+        except Exception as exc:
+            logging.error("Could not check whether the vulnerability database needs an update (%s)", type(exc).__name__)
+        try:
             hold = _scheduler_update_hold()
         except Exception as exc:
             logging.error("Could not check whether an update holds scheduled scans (%s)", type(exc).__name__)
@@ -2454,7 +2502,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         job.request_stop()
         return jsonify({"ok": True})
 
-    # ── Local vulnerability database (updates are explicit, never scheduled) ──
+    # ── Local vulnerability database (updated on request, and automatically once a day old; see _refresh_database_if_due) ──
 
     @app.route("/api/vulnerability-database")
     def api_vulnerability_database():
@@ -2463,26 +2511,20 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             status["update"] = dict(_database_update)
         status["offline_only"] = _offline_enabled()
         status["offline_locked"] = _OFFLINE_ONLY
+        status["auto_update"] = _get_setting("vulnerability_db_auto_update") is not False
         return jsonify(status)
 
     @app.route("/api/vulnerability-database/update", methods=["POST"])
     def api_update_vulnerability_database():
-        with _mode_lock:
-            if _offline_enabled():
-                message = ("Restart without --offline to download updates." if _OFFLINE_ONLY
-                           else "Turn off Offline mode in Settings to download updates.")
-                return jsonify({"error": "This server is in offline mode. " + message, "code": "db_update_offline"}), 409
-            with _database_update_lock:
-                if _database_update["running"]:
-                    return jsonify({"error": "A database update is already running.", "code": "db_update_already_running"}), 409
-                _database_update.update(running=True, message="Starting download", current=0, total=0, error=None)
-            try:
-                threading.Thread(target=_update_vulnerability_database, daemon=True).start()
-            except Exception as exc:
-                with _database_update_lock:
-                    _database_update["running"] = False
-                logging.error("Could not start vulnerability database update (%s)", type(exc).__name__)
-                return jsonify({"error": "Could not start database update.", "code": "db_update_start_failed"}), 500
+        refused = _start_database_update()
+        if refused == "db_update_offline":
+            message = ("Restart without --offline to download updates." if _OFFLINE_ONLY
+                       else "Turn off Offline mode in Settings to download updates.")
+            return jsonify({"error": "This server is in offline mode. " + message, "code": refused}), 409
+        if refused == "db_update_already_running":
+            return jsonify({"error": "A database update is already running.", "code": refused}), 409
+        if refused:
+            return jsonify({"error": "Could not start database update.", "code": refused}), 500
         return jsonify({"ok": True}), 202
 
     @app.route("/api/vulnerability-database/download")
