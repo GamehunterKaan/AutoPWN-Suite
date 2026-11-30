@@ -9,6 +9,11 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- The Arch Linux AUR package `python-autopwn-suite`, last updated for 2.1.5, is maintained from
+  `packaging/aur/PKGBUILD` and updated by CI (`publish-aur.yml`) after each stable PyPI release. The
+  PKGBUILD now builds the poetry-core sdist with `python-build` and `python-installer`, checks its sha256,
+  and lists the current dependencies, the Apache-2.0 license and the GitHub upstream URL.
+
 - After a temporary failure loading the dashboard session, the next dashboard request retries
   automatically. Recovery preserves account edits and validation messages without a page reload.
 - The reflected XSS check and the dashboard's PoC re-verification report a script element or HTML event
@@ -29,9 +34,22 @@ existing release summaries; they do not retroactively claim artifact signing.
   The rebuilt line always held `-sS` and `-O`, which the scanner drops without root; it put `-sS` in front
   of a scan technique chosen in the form, which replaces it; and a web-only scan, which runs no Nmap, still
   got an Nmap command. An e-mail of a scan that ran no port scan has no "Command:" line (#128).
+- `PUT /api/settings` refuses a key the settings do not have (400 `unknown_setting`) and a value of the
+  wrong type for `nist_api_key` or an `email` or `webhook` field (400 `invalid_setting_type`), and stores
+  nothing from that request. `smtp_port` must be a JSON integer from 1 to 65535, not a boolean or numeric
+  text. A valid partial update is still merged.
+- When the dashboard starts, unknown keys in the settings file (such as ones an earlier release stored)
+  are dropped, a wrong-typed `nist_api_key`, `language` or `email` or `webhook` field takes its default,
+  and a copy of the file is kept beside it. A non-boolean `offline_mode` or `update_auto_check`, or an
+  `email` or `webhook` value that is not an object, still starts the dashboard with offline mode on.
 
 ### Security changes
 
+- A third stored secret, `AUR_SSH_PRIVATE_KEY`, lives only in the `aur` environment. Only the AUR `push` job
+  reads it; that job checks out no code, pins the AUR SSH host key and runs only `git`. The package is built
+  and smoke-tested beforehand in a separate job that holds no secret, and `makepkg` checks the sdist
+  downloaded from PyPI against the digest PyPI reports. That build job installs Arch packages from the
+  signed Arch repositories, which cannot be hash-pinned.
 - Session recovery keeps the existing sign-in and CSRF requirements.
 - No security impact. The change removes a false XSS candidate from scan results and keeps reporting a
   payload reflected raw inside an existing inline script; the target's response is parsed as before and no
@@ -41,6 +59,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - No security impact. The e-mail goes to the same recipients and the command lines come from the scan's own
   Nmap XML; they name the hosts that were scanned, which the e-mail's host sections already list, and not
   the path of the Nmap executable.
+- Settings input is validated with an allowlist of keys and types. No security impact: only a signed-in
+  operator could store the extra keys and values.
 
 ## [2.10.0] - 2026-11-26
 

@@ -17,6 +17,11 @@ quarterly, on role changes, and immediately after a suspected compromise.
   OpenSSF Scorecard workflow publishes its results with its OIDC token; the
   optional personal access token its template offers (`SCORECARD_TOKEN`) is not
   configured and must not be added.
+  The AUR package is pushed over SSH with `AUR_SSH_PRIVATE_KEY`, a key used for
+  nothing else, stored only as a secret of the `aur` environment (deployment rules:
+  `v*` tags and `main`). Only the `push` job of `publish-aur.yml` references it; that
+  job checks out no code, pins the AUR host key and runs only `git`. The job that
+  builds the package receives no secret.
   The CodeQL workflows use only their job token: `codeql-upload.yml` holds `security-events: write` to
   upload a pull request's results and holds no secret; it never checks out pull request code.
 - Never commit secrets, recovery codes, private keys, `.env` values, scanner
