@@ -37,6 +37,9 @@ existing release summaries; they do not retroactively claim artifact signing.
   Without a local database, `auto` CLI scans and the dashboard's Settings recommend downloading it; neither
   downloads a first database on its own. `--vuln-db-status` and `GET /api/vulnerability-database` report
   `fresh` and `refresh_due`, and the dashboard's Settings badge also marks a database older than 7 days.
+- The Turkish command-line catalog was regenerated: it now translates the local database messages above
+  and the release-manifest, update-method and update-command messages that were missing from it. The new
+  entries are machine-translated and marked fuzzy for review, like the rest of the catalog.
 
 - After a temporary failure loading the dashboard session, the next dashboard request retries
   automatically. Recovery preserves account edits and validation messages without a page reload.
