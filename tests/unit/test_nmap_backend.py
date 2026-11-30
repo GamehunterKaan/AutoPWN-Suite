@@ -2,6 +2,7 @@
 # Copyright 2022-2026 Kaan Gültekin
 """Recorded Nmap XML and simulated children; no network scans or third-party wrapper."""
 
+import html
 from unittest.mock import MagicMock
 
 import pytest
@@ -124,6 +125,18 @@ def test_nse_outputs_preserve_nested_tables_duplicate_keys_and_unicode(scanner):
     assert result["nmap"]["prescript"][0]["id"] == "pre"
     assert result["nmap"]["postscript"][0]["id"] == "post"
     assert scanner.get_nmap_last_output() == XML
+
+
+@pytest.mark.parametrize("recorded, command", [
+    ('"C:\\Program Files\\Nmap\\nmap.exe" -oX - -v --stats-every 1s 192.0.2.1 -sV -T 3',
+     "nmap 192.0.2.1 -sV -T 3"),
+    ("/usr/bin/nmap -oX - -6 2001:db8::1 -sV -v", "nmap -6 2001:db8::1 -sV -v"),
+    ("nmap -sV 192.0.2.1", ""),
+])
+def test_scan_command_drops_the_executable_path_and_the_options_scan_adds(scanner, recorded, command):
+    scanner.load_xml(f'<nmaprun args="{html.escape(recorded)}">'
+                     '<runstats><finished exit="success"/><hosts up="0" down="0" total="0"/></runstats></nmaprun>')
+    assert scanner.scan_command() == command
 
 
 def test_scan_statistics_and_stderr_diagnostics(scanner):
