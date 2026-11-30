@@ -1572,6 +1572,11 @@ def _run_scan(job: ScanJob) -> None:
                 with job._lock:
                     config["vulnerability_database_updated_at"] = lookup.local.metadata["updated_at"]
                 _log(job, f"[*] Using local NVD database updated {lookup.local.metadata['updated_at']}; findings are possible vulnerabilities.")
+            elif source == "auto" and not database_status(_VULNERABILITY_DB)["ready"]:
+                # Only a recommendation: the first download is the operator's choice (Settings).
+                _log(job, "[*] Tip: there is no local NVD database. Download it in Settings (Offline vulnerability "
+                          "database): auto scans then search it instead of NVD, faster and without NVD's rate limit, "
+                          "and it stays up to date automatically.")
         from rich.console import Console
         silent = Console(file=io.StringIO(), color_system=None)
 

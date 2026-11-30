@@ -866,3 +866,23 @@ def test_dashboard_automatic_database_update_setting_is_saved_and_reported(web):
     assert response.status_code == 400 and response.json["code"] == "invalid_vulnerability_db_auto_update_type"
     assert client.put("/api/settings", json={"vulnerability_db_auto_update": False}).status_code == 200
     assert client.get("/api/vulnerability-database").json["auto_update"] is False
+
+
+@pytest.mark.parametrize("source, ready, tip", [("auto", False, True), ("auto", True, False), ("online", False, False)])
+def test_dashboard_auto_scan_without_a_local_database_recommends_downloading_it(web, monkeypatch, source, ready, tip):
+    """A recommendation in the scan log only: nothing is downloaded, and online scans are not told."""
+    wu, _ = web
+    monkeypatch.setattr(wu, "database_status", lambda path: database_state(ready=ready, fresh=False))
+    monkeypatch.setattr(wu, "update_database", lambda *a, **k: pytest.fail("Downloaded a database unasked"))
+    monkeypatch.setattr(wu.shutil, "which", lambda name: "nmap")
+    scanner = importlib.import_module("autopwn_suite.scanner")
+    monkeypatch.setattr(scanner, "PortScan", MagicMock(return_value=nmap_observation()))
+    monkeypatch.setattr(scanner, "AnalyseScanResults", lambda *a: [])
+    monkeypatch.setattr(wu, "_notify", MagicMock())
+    lines = []
+    monkeypatch.setattr(wu, "_log", lambda job, message, level="info": lines.append(message))
+    job = wu.ScanJob("tip", "192.168.1.10", {"target": "192.168.1.10", "skip_discovery": True,
+                                             "vulnerability_source": source})
+    wu._run_scan(job)
+    tips = [line for line in lines if line.startswith("[*] Tip: there is no local NVD database")]
+    assert len(tips) == (1 if tip else 0)

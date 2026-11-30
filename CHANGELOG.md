@@ -34,8 +34,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   `auto` scan the CLI updates one that is a day old, and the dashboard does the same in the background
   while the new Settings switch "Keep the local database up to date automatically"
   (`vulnerability_db_auto_update`, on by default) is on. Only the yearly feeds that changed download.
-  Without a local database, `auto` CLI scans and the dashboard's Settings recommend downloading it; neither
-  downloads a first database on its own. `--vuln-db-status` and `GET /api/vulnerability-database` report
+  Without a local database, `auto` scans recommend downloading it (in the CLI output and in the dashboard's
+  scan log), as do the dashboard's Settings; nothing downloads a first database on its own. `--vuln-db-status` and `GET /api/vulnerability-database` report
   `fresh` and `refresh_due`, and the dashboard's Settings badge also marks a database older than 7 days.
 - The Turkish command-line catalog was regenerated: it now translates the local database messages above
   and the release-manifest, update-method and update-command messages that were missing from it. The new
