@@ -41,6 +41,13 @@ existing release summaries; they do not retroactively claim artifact signing.
   slower than the delay got none: with a 2-second delay and 3-second answers, each request went out as
   soon as the previous answer arrived. TLS handshakes are paced the same way. The README described the
   old behaviour ("between request starts") (#127).
+- The dashboard's notification e-mail shows the targets and options Nmap recorded for each port scan the
+  job ran, as `nmap` followed by them, one "Command:" line per scan, instead of a command rebuilt from the
+  scan mode, speed and host timeout. It leaves out the Nmap executable path and the options the scanner adds
+  for its own output and progress (`-oX -`, `-v`, `--stats-every 1s`).
+  The rebuilt line always held `-sS` and `-O`, which the scanner drops without root; it put `-sS` in front
+  of a scan technique chosen in the form, which replaces it; and a web-only scan, which runs no Nmap, still
+  got an Nmap command. An e-mail of a scan that ran no port scan has no "Command:" line (#128).
 - `PUT /api/settings` refuses a key the settings do not have (400 `unknown_setting`) and a value of the
   wrong type for `nist_api_key` or an `email` or `webhook` field (400 `invalid_setting_type`), and stores
   nothing from that request. `smtp_port` must be a JSON integer from 1 to 65535, not a boolean or numeric
@@ -72,6 +79,9 @@ existing release summaries; they do not retroactively claim artifact signing.
   new request is sent.
 - No security impact. The configured delay is now kept against slow targets, so a scan sends requests
   less often than before, never more often.
+- No security impact. The e-mail goes to the same recipients and the command lines come from the scan's own
+  Nmap XML; they name the hosts that were scanned, which the e-mail's host sections already list, and not
+  the path of the Nmap executable.
 - Settings input is validated with an allowlist of keys and types. No security impact: only a signed-in
   operator could store the extra keys and values.
 
