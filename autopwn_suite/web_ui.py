@@ -1271,7 +1271,7 @@ def _deliver_email(job: ScanJob) -> None:
     target = job.public_target
     subject = f"[AutoPWN] Scan {job.status.upper()} — {target}"
 
-    # The command lines Nmap recorded for the port scans that ran, not one rebuilt from the form: the scanner
+    # The targets and options of the port scans that ran, from Nmap's own record, not rebuilt from the form: the scanner
     # drops -sS, -O and the evasion options without root, and a web-only scan runs no Nmap at all.
     command_html = "".join(f'<p><strong>{tr("Command:")}</strong> {_e(command)}</p>' for command in job.nmap_commands())
 
@@ -1543,7 +1543,7 @@ def _run_scan(job: ScanJob) -> None:
                     nm = PortScan(host_ip, log, speed, host_timeout, scanmode, nmap_flags,
                                   progress=lambda task, percent: job.set_progress("port_scan", task, percent=percent),
                                   should_stop=job.should_stop)
-                    job.record_nmap_command(nm.command_line())
+                    job.record_nmap_command(nm.scan_command())
             except ScanCancelled:
                 raise
             except SystemExit as e:

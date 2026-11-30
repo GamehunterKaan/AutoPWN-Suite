@@ -103,6 +103,11 @@ def uses_files(flag):
     return name.lstrip(_SHORT_WITHOUT_ARGUMENT)[:1] in ("o", "i", "m")
 
 
+# The options scan_with_progress puts after the executable for its own XML output and progress reports.
+_XML_OUTPUT = ["-oX", "-"]
+_PROGRESS_OPTIONS = ["-v", "--stats-every", "1s"]
+
+
 def scan_with_progress(scanner, hosts, arguments, progress=None, should_stop=None, *, timeout=None):
     """Run only this job's Nmap process; drain both pipes and stop it on request."""
     scanner.clear()
@@ -117,9 +122,9 @@ def scan_with_progress(scanner, hosts, arguments, progress=None, should_stop=Non
     if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
         raise ValueError("Nmap timeout must be a positive finite number")
     # Verbosity exposes task begin/end; statistics expose each task's percentage.
-    command = [scanner._nmap_path, "-oX", "-"]
+    command = [scanner._nmap_path, *_XML_OUTPUT]
     if progress is not None:
-        command += ["-v", "--stats-every", "1s"]
+        command += _PROGRESS_OPTIONS
     if targets and "-6" not in flags and all(_is_ipv6(target) for target in targets):
         command.append("-6")  # Without it Nmap skips IPv6 targets and still exits 0 with no hosts.
     command += targets + flags

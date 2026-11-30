@@ -12,7 +12,7 @@ import shlex
 import shutil
 from xml.etree import ElementTree
 
-from autopwn_suite.nmap_progress import scan_with_progress
+from autopwn_suite.nmap_progress import _PROGRESS_OPTIONS, _XML_OUTPUT, scan_with_progress
 from autopwn_suite.text import printable
 
 # The fields that are several lines by nature and keep their line feeds: NSE output (the attribute of a script and the
@@ -202,6 +202,14 @@ class PortScanner:
 
     def command_line(self):
         return self._scan_result["nmap"].get("command_line", "")
+
+    def scan_command(self):
+        """command_line() as "nmap", the targets and the scan options: without the executable path and the options
+        scan() adds for its own output and progress. "" if Nmap recorded no such command line."""
+        _, found, options = self.command_line().partition(" " + " ".join(_XML_OUTPUT) + " ")
+        if not found:
+            return ""
+        return "nmap " + options.removeprefix(" ".join(_PROGRESS_OPTIONS) + " ")
 
     def scaninfo(self):
         return self._scan_result["nmap"].get("scaninfo", {})

@@ -280,10 +280,11 @@ def test_notifications_carry_the_redacted_target(dashboard, monkeypatch):
 
 def port_scan_job(wu, monkeypatch, *, root, **controls):
     """Run a dashboard port scan of 192.0.2.1 through the real PortScan, with an Nmap stand-in that records
-    the command line it was given in its XML like Nmap does, and return the job and that command line."""
+    the command line scan_with_progress would run in its XML like Nmap does, and return the job."""
     ran = []
     def nmap(scanner, hosts, arguments, progress=None, should_stop=None):
-        ran.append(" ".join(["nmap", "-oX", "-", hosts, *arguments.split()]))
+        assert progress is not None
+        ran.append(" ".join(["/usr/bin/nmap", "-oX", "-", "-v", "--stats-every", "1s", hosts, *arguments.split()]))
         scanner.load_xml(f'<nmaprun args="{html.escape(ran[-1])}"><host><status state="up"/>'
                          '<address addr="192.0.2.1" addrtype="ipv4"/></host><runstats><finished exit="success"/>'
                          '<hosts up="1" down="0" total="1"/></runstats></nmaprun>')
@@ -297,7 +298,7 @@ def port_scan_job(wu, monkeypatch, *, root, **controls):
         wu._register_scan(job)
         wu._run_scan(job)
     assert job.status == "completed" and len(ran) == 1
-    return job, ran[0]
+    return job
 
 
 def email_commands(body):
@@ -305,18 +306,18 @@ def email_commands(body):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("root", [False, True])
-def test_email_shows_the_nmap_command_that_ran(dashboard, monkeypatch, root):
+@pytest.mark.parametrize("root, technique, command", [
     # The dashboard always sends a scan technique; without root the scanner drops it and -O.
+    (False, "-sS", "nmap 192.0.2.1 -sV --host-timeout 240 -Pn -T 3"),
+    # As root the chosen technique replaces -sS instead of being added after it.
+    (True, "-sT", "nmap 192.0.2.1 -sV --host-timeout 240 -Pn -O -T 3 -sT -O"),
+])
+def test_email_shows_the_nmap_command_that_ran(dashboard, monkeypatch, root, technique, command):
+    # Without the executable path and the options the scanner adds for its own output and progress.
     wu, _ = dashboard
-    job, ran = port_scan_job(wu, monkeypatch, root=root, scan_technique="-sT" if root else "-sS", os_detection=True)
+    job = port_scan_job(wu, monkeypatch, root=root, scan_technique=technique, os_detection=True)
     _, _, body = deliver_notifications(wu, job, monkeypatch)
-    assert email_commands(body) == [html.escape(ran)]
-    flags = ran.split()
-    if root:  # the chosen technique replaces -sS instead of being added after it
-        assert "-sT" in flags and "-sS" not in flags
-    else:
-        assert "-sS" not in flags and "-O" not in flags
+    assert email_commands(body) == [command]
 
 
 @pytest.mark.unit
@@ -326,7 +327,7 @@ def test_email_of_a_web_only_scan_shows_no_nmap_command(dashboard, monkeypatch):
     assert email_commands(body) == [] and "nmap" not in body
 
 
-BREAKERS =["'", '"', "<", ">", "\u00a0", "\u2028", "\u3000"]
+BREAKERS = ["'", '"', "<", ">", "\u00a0", "\u2028", "\u3000"]
 
 
 @pytest.mark.unit
