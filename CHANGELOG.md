@@ -9,13 +9,21 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- Offline keyword searches scan a new `descriptions` table of the local vulnerability database, which
+  holds only each CVE's ID and searched description, and read the stored record only for the matches,
+  instead of reading every record of the `cves` table. On the full NVD mirror (about 417,000 CVEs) a
+  search for a specific product took 0.3 to 0.35 s instead of 1.0 to 1.9 s on one Windows machine; searches
+  that match thousands of CVEs gain less, since decoding the matches dominates. Results are unchanged. The
+  table makes the database about 210 MB larger. The next `--update-vuln-db` builds it from the descriptions
+  the database already holds, without downloading the feeds again; until then a database without it is
+  searched as before. A database last updated by an earlier release, which would leave the table stale, is
+  also searched as before and gets the table rebuilt at its next update.
 - The Arch Linux AUR package `python-autopwn-suite`, last updated for 2.1.5, is maintained from
   `packaging/aur/PKGBUILD` and updated by CI (`publish-aur.yml`) after each stable PyPI release. The
   PKGBUILD now builds the poetry-core sdist with `python-build` and `python-installer`, checks its sha256,
   and lists the current dependencies, the Apache-2.0 license and the GitHub upstream URL.
 - Scans that use the local vulnerability database search it for up to four services at once, in the CLI,
-  the dashboard and the Python API. Each search scans the whole CVE table in SQLite (about 0.7 s for the
-  full NVD), so a host with several services is looked up about twice as fast. Results, their order and
+  the dashboard and the Python API. Each search scans every CVE description in SQLite, so a host with several services is looked up about twice as fast. Results, their order and
   the output are unchanged. Online NVD lookups still run one at a time because of NVD's rate limit. Ctrl+C
   during a local lookup on the command line still skips that service, and the services after it are
   still looked up.
@@ -49,6 +57,10 @@ existing release summaries; they do not retroactively claim artifact signing.
   since the scan opened it) runs again on the scan's own connection, so a scan never mixes records from two
   databases. The memory bound on the
   records a search reads (256 MiB) now applies to each of up to four searches at once.
+- No security impact. Keyword searches read the same local database through the same read-only snapshot,
+  parameterized queries and size limits; a copied database's `descriptions` table now decides which records
+  a keyword search returns, as its `cves` descriptions did before, and a description that is not text still
+  makes the search fail as an unusable database.
 - A third stored secret, `AUR_SSH_PRIVATE_KEY`, lives only in the `aur` environment. Only the AUR `push` job
   reads it; that job checks out no code, pins the AUR SSH host key and runs only `git`. The package is built
   and smoke-tested beforehand in a separate job that holds no secret, and `makepkg` checks the sdist

@@ -65,7 +65,11 @@ flowchart LR
    CVEs whose NVD applicability covers the detected version. Only the CPE configurations of the product that the
    service's Nmap CPEs (parsed by `nmap_backend.py`) identify count, or without them those of the application its
    name names. `autopwn_suite/vulnerability_db.py` reads a local
-   mirror or explicitly updates it using validated official annual feeds.
+   mirror or explicitly updates it using validated official annual feeds. A keyword search scans the mirror's
+   narrow `descriptions` table (CVE ID and lowercased English description) and reads the compressed record in
+   `cves` only for the matches. A mirror built before that table, or last updated by a release that does not
+   know it (the metadata key `descriptions_at` then differs from `updated_at`), is searched through `cves` until
+   its next update rebuilds the table from the stored descriptions.
    `autopwn_suite/vulnerability_categories.py` sorts each CVE into fixed categories (remote
    code execution, denial of service, information disclosure and the like) from the CWE IDs of its
    NVD record, or from phrases in its description when no CWE maps; the dashboard's Vulnerabilities

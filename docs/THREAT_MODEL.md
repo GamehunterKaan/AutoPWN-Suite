@@ -283,7 +283,11 @@ the same HTTPS client, key, pacing, retries, page checks, cache and offline gate
 are trusted like the name search's: NVD (or whoever controls a copied mirror) decides which records list a
 product, and the applicability filter still decides which are reported. Offline, the mirror's `products` table,
 built by the updater from each record's vulnerable CPE matches, answers the same query with the same per-record
-and per-search size limits. A record's description decides too: a
+and per-search size limits. A keyword search filters on the mirror's `descriptions` table, which the updater
+fills with each record's lowercased English description, and reads only the matching records from `cves`, with the
+same limits; a mirror without that table, or whose metadata does not show that its last update wrote it (an older
+release would have left it stale), is searched through the descriptions in `cves` until its next update rebuilds it,
+and in a copied mirror either decides which records a keyword search returns. A record's description decides too: a
 CVE whose description says the detected release fixed the product is left out, so whoever controls a copied database
 can hide a finding through either, and the patterns that read the description run in linear time
 (`_named_as_fix` in `autopwn_suite/searchvuln.py`, fuzzed in the same test). Advertised feed hashes and feed bytes share the

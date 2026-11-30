@@ -21,7 +21,7 @@ CACHE_LIFETIME = 3600
 cache = {}
 _cache_stored_at = {}
 _cache_lock = Lock()
-# Local database lookups at once; each scans the whole CVE table, and more workers measured no faster.
+# Local database lookups at once; each scans every CVE description, and more workers measured no faster.
 LOCAL_WORKERS = 4
 _REPLACED = object()
 
