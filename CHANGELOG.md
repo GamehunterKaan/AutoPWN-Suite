@@ -9,6 +9,52 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- A stable release run now updates the AUR package. The release workflow called `publish-aur.yml` without passing
+  it any secrets, so its push job saw no `AUR_SSH_PRIVATE_KEY` and failed for v2.11.0, which was pushed by a
+  manual run instead.
+
+### Security changes
+
+- `publish-pypi.yml` passes its secrets to `publish-aur.yml` with `secrets: inherit`. The called workflow can
+  now reference the Docker Hub secrets too; a test checks that it references only `AUR_SSH_PRIVATE_KEY`, which
+  only its `push` job uses, in the `aur` environment.
+
+## [2.11.0] - 2026-12-01
+
+### Functional changes
+
+- Offline keyword searches scan a new `descriptions` table of the local vulnerability database, which
+  holds only each CVE's ID and searched description, and read the stored record only for the matches,
+  instead of reading every record of the `cves` table. On the full NVD mirror (about 417,000 CVEs) a
+  search for a specific product took 0.3 to 0.35 s instead of 1.0 to 1.9 s on one Windows machine; searches
+  that match thousands of CVEs gain less, since decoding the matches dominates. Results are unchanged. The
+  table makes the database about 210 MB larger. The next `--update-vuln-db` builds it from the descriptions
+  the database already holds, without downloading the feeds again; until then a database without it is
+  searched as before. A database last updated by an earlier release, which would leave the table stale, is
+  also searched as before and gets the table rebuilt at its next update.
+- The Arch Linux AUR package `python-autopwn-suite`, last updated for 2.1.5, is maintained from
+  `packaging/aur/PKGBUILD` and updated by CI (`publish-aur.yml`) after each stable PyPI release. The
+  PKGBUILD now builds the poetry-core sdist with `python-build` and `python-installer`, checks its sha256,
+  and lists the current dependencies, the Apache-2.0 license and the GitHub upstream URL.
+- Scans that use the local vulnerability database search it for up to four services at once, in the CLI,
+  the dashboard and the Python API. Each search scans every CVE description in SQLite, so a host with several services is looked up about twice as fast. Results, their order and
+  the output are unchanged. Online NVD lookups still run one at a time because of NVD's rate limit. Ctrl+C
+  during a local lookup on the command line still skips that service, and the services after it are
+  still looked up.
+- The default `auto` vulnerability source searches a local database updated within the last 7 days
+  instead of NVD, so it is faster and needs no API key; with an older or no local database it tries NVD
+  first and falls back to the local one as before. The scan is not offline either way: exploit downloads,
+  web checks and notifications still run. The local database now stays up to date on its own: before an
+  `auto` scan the CLI updates one that is a day old, and the dashboard does the same in the background
+  while the new Settings switch "Keep the local database up to date automatically"
+  (`vulnerability_db_auto_update`, on by default) is on. Only the yearly feeds that changed download.
+  Without a local database, `auto` scans recommend downloading it (in the CLI output and in the dashboard's
+  scan log), as do the dashboard's Settings; nothing downloads a first database on its own. `--vuln-db-status` and `GET /api/vulnerability-database` report
+  `fresh` and `refresh_due`, and the dashboard's Settings badge also marks a database older than 7 days.
+- The Turkish command-line catalog was regenerated: it now translates the local database messages above
+  and the release-manifest, update-method and update-command messages that were missing from it. The new
+  entries are machine-translated and marked fuzzy for review, like the rest of the catalog.
+
 - After a temporary failure loading the dashboard session, the next dashboard request retries
   automatically. Recovery preserves account edits and validation messages without a page reload.
 - The reflected XSS check and the dashboard's PoC re-verification report a script element or HTML event
@@ -22,6 +68,27 @@ existing release summaries; they do not retroactively claim artifact signing.
   slower than the delay got none: with a 2-second delay and 3-second answers, each request went out as
   soon as the previous answer arrived. TLS handshakes are paced the same way. The README described the
   old behaviour ("between request starts") (#127).
+- The dashboard's notification e-mail shows the targets and options Nmap recorded for each port scan the
+  job ran, as `nmap` followed by them, one "Command:" line per scan, instead of a command rebuilt from the
+  scan mode, speed and host timeout. It leaves out the Nmap executable path and the options the scanner adds
+  for its own output and progress (`-oX -`, `-v`, `--stats-every 1s`).
+  The rebuilt line always held `-sS` and `-O`, which the scanner drops without root; it put `-sS` in front
+  of a scan technique chosen in the form, which replaces it; and a web-only scan, which runs no Nmap, still
+  got an Nmap command. An e-mail of a scan that ran no port scan has no "Command:" line (#128).
+- `PUT /api/settings` refuses a key the settings do not have (400 `unknown_setting`) and a value of the
+  wrong type for `nist_api_key` or an `email` or `webhook` field (400 `invalid_setting_type`), and stores
+  nothing from that request. `smtp_port` must be a JSON integer from 1 to 65535, not a boolean or numeric
+  text. A valid partial update is still merged.
+- `install.sh` installs the dependencies from `requirements-locked.txt` by default, so an installation gets the
+  lockfile's exact versions instead of the newest ones `pyproject.toml` allows. It no longer upgrades pip,
+  setuptools and wheel in the new virtual environment, and builds the package from the checkout into a wheel
+  that it then installs. A `REQUIREMENTS_FILE` must now exist and carry a hash for every package; a missing
+  one stops the script before it changes anything. Every package comes from a prebuilt wheel
+  (`--only-binary=:all:`), so a platform without wheels for a dependency fails instead of compiling it.
+- When the dashboard starts, unknown keys in the settings file (such as ones an earlier release stored)
+  are dropped, a wrong-typed `nist_api_key`, `language` or `email` or `webhook` field takes its default,
+  and a copy of the file is kept beside it. A non-boolean `offline_mode` or `update_auto_check`, or an
+  `email` or `webhook` value that is not an object, still starts the dashboard with offline mode on.
 - The dashboard's NVD key and email save, test email, test webhook, and profile and schedule save and
   delete actions show an error toast when the server cannot be reached or answers with a page that is not
   JSON, such as a proxy's 502 page. They showed nothing and left an unhandled rejection in the console.
@@ -29,12 +96,46 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Security changes
 
+- Each parallel local lookup opens its own read-only connection to the vulnerability database. A lookup
+  whose connection finds a database other than the scan's snapshot (on POSIX, one an update put in place
+  since the scan opened it) runs again on the scan's own connection, so a scan never mixes records from two
+  databases. The memory bound on the
+  records a search reads (256 MiB) now applies to each of up to four searches at once.
+- No security impact. Keyword searches read the same local database through the same read-only snapshot,
+  parameterized queries and size limits; a copied database's `descriptions` table now decides which records
+  a keyword search returns, as its `cves` descriptions did before, and a description that is not text still
+  makes the search fail as an unusable database.
+- The dashboard and `auto` CLI scans now download NVD feed updates without an explicit request, from the
+  same official HTTPS feeds with the same size and SHA-256 checks as `--update-vuln-db`. They never do in
+  offline mode, with `--vuln-source online` or `offline`, or while a dashboard scan runs; the dashboard
+  tries at most once an hour, and a failed update keeps the previous database. A copied database sets
+  its own update time, so `auto` treats one without a time zone, or ahead of now, as not fresh: it cannot
+  keep scans off NVD by claiming a future date.
+- A third stored secret, `AUR_SSH_PRIVATE_KEY`, lives only in the `aur` environment. Only the AUR `push` job
+  reads it; that job checks out no code, pins the AUR SSH host key and runs only `git`. The package is built
+  and smoke-tested beforehand in a separate job that holds no secret, and `makepkg` checks the sdist
+  downloaded from PyPI against the digest PyPI reports. That build job installs Arch packages from the
+  signed Arch repositories, which cannot be hash-pinned.
 - Session recovery keeps the existing sign-in and CSRF requirements.
 - No security impact. The change removes a false XSS candidate from scan results and keeps reporting a
   payload reflected raw inside an existing inline script; the target's response is parsed as before and no
   new request is sent.
 - No security impact. The configured delay is now kept against slow targets, so a scan sends requests
   less often than before, never more often.
+- No security impact. The e-mail goes to the same recipients and the command lines come from the scan's own
+  Nmap XML; they name the hosts that were scanned, which the e-mail's host sections already list, and not
+  the path of the Nmap executable.
+- Settings input is validated with an allowlist of keys and types. No security impact: only a signed-in
+  operator could store the extra keys and values.
+- `install.sh` downloads only packages whose hashes are pinned in the checkout: the dependencies with
+  `--require-hashes` from `REQUIREMENTS_FILE`, and the `poetry-core` build backend from the new
+  `packaging/requirements-install.txt`; the package's wheel is built without build isolation, so pip fetches
+  no unpinned build tools. Before, it took the newest pip, setuptools and wheel without a hash check, fetched
+  the pinned `poetry-core` without one, and, unless `REQUIREMENTS_FILE=requirements-locked.txt` was set,
+  the newest dependency releases `pyproject.toml` allows without one. This clears OpenSSF Scorecard's Pinned-Dependencies warnings for
+  `install.sh`.
+- No security impact. The ZAP baseline job reads the dashboard's CSRF token with `jq` instead of piping the
+  response to `python`, which Scorecard counted as running downloaded code.
 - No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
   CSRF handling are unchanged.
 
@@ -58,6 +159,10 @@ existing release summaries; they do not retroactively claim artifact signing.
   target. The prompt now reads "Leave empty for none - ignored when a target is set", which is
   what the scanner does (`InitArgsTarget` reads the host file only when no target is given). The
   Turkish catalog entry is reviewed and no longer fuzzy.
+- A web scan that reaches its request budget still reports the response header and cookie
+  advisories (the "headers" check). They read only the first response and used to run last, so
+  a scan whose crawl or injection checks used up `request_budget` ended without them. They now
+  run before the active stages.
 - `--daemon-install` exits with status 1 when the service was not installed: not root on Linux, an
   installation the root service must not use, a configuration that was not written, a unit file that
   could not be written, or a failing `systemctl`. It exited with status 0 in every case, so a
@@ -131,6 +236,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   settings.
 - No security impact. Only the wording of a wizard prompt (and its Turkish translation) changes; the
   precedence of target over host file is unchanged.
+- Low security impact, positive. Missing security headers and cookie flags are no longer silently
+  left out of a budget-limited scan; no extra request is sent.
 - AUTOPWN-SA-2026-018 (follow-up, low, availability only): a vulnerability database copied from another
   machine could still stop the dashboard's lists and status. A record whose CVSS score was `NaN` or
   `Infinity` (both valid for Python's JSON parser) was returned as a bare `NaN` in `GET /api/hosts`, which

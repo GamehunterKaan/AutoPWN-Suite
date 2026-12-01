@@ -139,3 +139,16 @@ jobs:
           packages-dir: dist/
           attestations: true
           skip-existing: ${{ github.run_attempt > 1 }}
+
+  # Stable releases only; the called workflow builds the package from the sdist now on PyPI before it pushes.
+  aur:
+    needs: [validate, publish]
+    if: github.event_name == 'release' && !contains(needs.validate.outputs.version, '-')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-aur.yml
+    # A called workflow sees no secret its caller does not pass, the aur environment's included; only its push
+    # job references one (AUR_SSH_PRIVATE_KEY).
+    secrets: inherit
+    with:
+      version: ${{ needs.validate.outputs.version }}

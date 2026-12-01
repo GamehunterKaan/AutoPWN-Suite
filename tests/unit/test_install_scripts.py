@@ -124,7 +124,9 @@ def test_destdir_stages_the_source_and_links_to_the_final_path(source_tree, tmp_
     assert os.readlink(command_link) == "/usr/lib/autopwn-suite/.venv/bin/autopwn-suite"
     # No venv is created inside DESTDIR; the operator is told how to make it.
     assert "python3 -m venv /usr/lib/autopwn-suite/.venv" in result.stdout
-    assert "pip install /usr/lib/autopwn-suite/src" in result.stdout and "pip install -r" not in result.stdout
+    assert ("pip install --require-hashes --only-binary=:all: -r /usr/lib/autopwn-suite/src/requirements-locked.txt"
+            in result.stdout)
+    assert "pip install --no-deps WHEEL_DIR/*.whl" in result.stdout
     # Nothing escaped the staging directory.
     written = {p.relative_to(stage).parts[0] for p in stage.iterdir()}
     assert written == {"usr"}
@@ -197,9 +199,8 @@ def test_non_staged_install_creates_venv_without_sudo(source_tree, tmp_path):
     assert not (app / "autopwn.py").exists() and not (app / "src").exists()
     assert (app / "autopwn-daemon.conf").read_text() == "[DAEMON]\n"
     log = pip_log.read_text()
-    assert "install --upgrade pip setuptools wheel" in log
-    assert f"install -r {source_tree}/requirements-locked.txt" in log
-    assert f"install --no-deps {source_tree}" in log
+    assert f"install --require-hashes --only-binary=:all: -r {source_tree}/requirements-locked.txt" in log
+    assert "wheel --no-deps --no-build-isolation --wheel-dir" in log and log.rstrip().endswith(".whl")
 
     run_script(source_tree, "uninstall.sh", {"APPDIR": str(app), "BINDIR": str(bindir),
                                             "PATH": env["PATH"]})
@@ -207,9 +208,10 @@ def test_non_staged_install_creates_venv_without_sudo(source_tree, tmp_path):
 
 
 @posix_only
-def test_default_install_takes_the_package_dependencies_not_requirements_txt(source_tree, tmp_path):
-    """requirements.txt also lists sigstore, the `update` extra only a checkout uses; this installation updates from
-    PyPI, so by default pip installs the package with its own dependencies, which leave the extra out."""
+def test_default_install_downloads_only_hash_pinned_packages(source_tree, tmp_path):
+    """By default the dependencies come from requirements-locked.txt, which leaves out sigstore (the `update` extra
+    only a checkout uses), and the build backend from packaging/requirements-install.txt, both with
+    --require-hashes; the package is built from the checkout and installed from that wheel without dependencies."""
     app, bindir, pip_log = tmp_path / "live/app", tmp_path / "live/bin", tmp_path / "pip.log"
     env = {
         "APPDIR": str(app), "BINDIR": str(bindir), "SYSTEMDDIR": str(tmp_path / "no-systemd"),
@@ -218,8 +220,21 @@ def test_default_install_takes_the_package_dependencies_not_requirements_txt(sou
     run_script(source_tree, "install.sh", env)
 
     log = pip_log.read_text().splitlines()
-    assert f"install {source_tree}" in log
-    assert not [line for line in log if line.startswith("install -r") or "--no-deps" in line]
+    assert log[:3] == [
+        f"install --require-hashes --only-binary=:all: -r {source_tree}/requirements-locked.txt",
+        f"install --require-hashes --only-binary=:all: -r {source_tree}/packaging/requirements-install.txt",
+        f"wheel --no-deps --no-build-isolation --wheel-dir {log[2].split()[-2]} {source_tree}",
+    ]
+    assert log[3] == "install --no-deps ./*.whl" and len(log) == 4
+
+
+@posix_only
+def test_missing_requirements_file_is_refused_before_anything_changes(source_tree, tmp_path):
+    app, bindir, env = working_install(tmp_path)
+    result = run_script(source_tree, "install.sh", {**env, "REQUIREMENTS_FILE": "missing.txt"}, expect=2)
+    assert "REQUIREMENTS_FILE missing.txt is not a file" in result.stderr
+    assert not (tmp_path / "pip.log").exists()
+    assert_working_install_untouched(app, bindir)
 
 
 def working_install(tmp_path):

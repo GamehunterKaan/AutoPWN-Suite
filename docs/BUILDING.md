@@ -67,7 +67,8 @@ poetry build
 are ignored by Git and must not be committed. Releases publish exactly such a
 wheel and source distribution to PyPI (see [Releasing](RELEASING.md)); the release
 workflow builds them with `python -m build --no-isolation` from the hash-pinned
-`packaging/requirements-publish.txt`.
+`packaging/requirements-publish.txt`. The Arch Linux AUR package is built from that
+source distribution by `packaging/aur/PKGBUILD` ([Releasing](RELEASING.md#arch-linux-aur-package)).
 
 ## Standalone binaries
 
@@ -153,7 +154,7 @@ are unchanged: the application goes to `/opt/autopwn-suite` and the command to
 | `APPDIR` | `/opt/autopwn-suite` (or `$PREFIX/lib/autopwn-suite` when `PREFIX` is set) | Application directory, including its `.venv`. |
 | `DESTDIR` | empty | Staging root; every file written goes under it. |
 | `PYTHON` | `python3` | Interpreter (Python 3.11.5 or newer) used to create the virtualenv. |
-| `REQUIREMENTS_FILE` | empty | Dependency file installed before the package, which then goes in with `--no-deps`; `requirements-locked.txt` gives hash-verified, lockfile-exact installs. Empty installs the package with its own declared dependencies, which leave out the `update` extra. |
+| `REQUIREMENTS_FILE` | `requirements-locked.txt` | Hash-pinned dependency file inside the checkout, installed with `pip install --require-hashes --only-binary=:all:` before the package, which then goes in with `--no-deps`. The default gives the lockfile's exact versions without the `update` extra; another file must carry a hash for every package. |
 | `SYSTEMDDIR` | `/etc/systemd/system` | Directory holding the daemon unit; `install.sh` checks it for a service that an earlier release installed, and `uninstall.sh` removes the unit from it. |
 
 ```sh
@@ -165,9 +166,10 @@ DESTDIR="$PWD/pkgroot" PREFIX=/usr bash install.sh
 DESTDIR="$PWD/pkgroot" PREFIX=/usr bash uninstall.sh   # mirrors the same variables
 ```
 
-Without `DESTDIR`, `install.sh` creates `$APPDIR/.venv` and installs the package from the
-checkout itself with its declared dependencies (or `REQUIREMENTS_FILE` and then the package
-with `pip install --no-deps`), so no second copy of the source tree is kept, and links `$BINDIR/autopwn-suite` to the command in
+Without `DESTDIR`, `install.sh` creates `$APPDIR/.venv`, installs `REQUIREMENTS_FILE` and the
+`poetry-core` build backend (`packaging/requirements-install.txt`, the same pin as `[build-system]`) with
+`--require-hashes`, builds a wheel from the checkout itself without build isolation and installs it with
+`--no-deps`, so pip downloads nothing unpinned and no second copy of the source tree is kept, and links `$BINDIR/autopwn-suite` to the command in
 that venv. `sudo` is used only when the target is not writable by the current user (for the command
 link, the directory that holds it is what counts, not the venv an existing link points to).
 Run as root, the script also makes `$APPDIR` belong to root and not group- or world-writable, also when

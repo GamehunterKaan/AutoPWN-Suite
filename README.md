@@ -391,9 +391,15 @@ and locally installed Nmap scripts; user-supplied hostnames or scripts may have 
 requirements. Install Python dependencies and Nmap before disconnecting, or transfer installation
 packages from a connected machine. The dashboard uses local assets and system fonts.
 
-The default `--vuln-source auto` tries online NVD lookups and falls back to a ready local database
-if NVD is unavailable, staying local for the rest of that scan. That fallback does not make the scan
-offline: its web checks, reports and email/webhook notifications still run, and only an offline mode
+The default `--vuln-source auto` searches a ready local database updated within the last 7 days,
+which is faster than NVD and needs no API key. Otherwise it tries online NVD lookups and falls back to a
+ready local database if NVD is unavailable, staying local for the rest of that scan. Downloading the
+local database (`--update-vuln-db`) is recommended, and an `auto` scan without one says so. It then
+stays up to date on its own: before an `auto` scan the CLI refreshes a local database that is a day
+old (only the yearly feeds that changed download), and the dashboard does the same in the background
+while its **Keep the local database up to date automatically** setting is on (the default), never in
+offline mode or while scans run. Neither downloads a first database unasked. Using the local database
+does not make the scan offline: its web checks, reports and email/webhook notifications still run, and only an offline mode
 you chose skips them. `--vuln-source online` requires
 online lookups. Use `--offline` (or `--vuln-source offline`) to avoid trying NVD at all.
 Missing or invalid local data fails explicitly rather than reporting a clean vulnerability scan:
@@ -552,6 +558,13 @@ pipx upgrade autopwn-suite        # update
 pipx uninstall autopwn-suite      # remove
 ```
 
+### Arch Linux (AUR)
+
+The [`python-autopwn-suite`](https://aur.archlinux.org/packages/python-autopwn-suite) AUR
+package is updated automatically with each stable release and pulls in Nmap. Install it with
+an AUR helper (`paru -S python-autopwn-suite`) or `makepkg -si`, and update it through
+pacman like other AUR packages, not with `--apply-update`.
+
 ### Standalone binary
 
 Each [release](https://github.com/GamehunterKaan/AutoPWN-Suite/releases) attaches
@@ -561,8 +574,8 @@ single-file binaries that need no Python installation: `linux-amd64`, `linux-arm
 executable and run it:
 
 ```bash
-chmod +x autopwn-suite-v2.10.0-linux-amd64
-./autopwn-suite-v2.10.0-linux-amd64 --help
+chmod +x autopwn-suite-v2.11.0-linux-amd64
+./autopwn-suite-v2.11.0-linux-amd64 --help
 ```
 
 The binaries are checksum-verified and Sigstore-signed but not code-signed for Windows or
@@ -587,8 +600,8 @@ It creates a virtual environment in `/opt/autopwn-suite`, installs the package i
 links `/usr/local/bin/autopwn-suite` to it. Run without `sudo`, the script asks for it only where needed and
 the installation then belongs to your account, so `--daemon-install` refuses it and `sudo autopwn-suite`
 would run files you can change; `sudo bash install.sh` makes the installation belong to root. `PREFIX`, `BINDIR`, `APPDIR` and `DESTDIR` are
-honored, and `REQUIREMENTS_FILE=requirements-locked.txt` installs hash-verified dependencies
-(see [Building](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md)).
+honored. It installs only hash-verified packages: by default the lockfile's exact dependencies
+(`REQUIREMENTS_FILE=requirements-locked.txt`; see [Building](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md)).
 
 ### From source
 ```bash

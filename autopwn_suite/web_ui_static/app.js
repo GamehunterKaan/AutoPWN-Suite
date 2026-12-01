@@ -999,6 +999,7 @@ let offlineServer = false;
 let savingOfflineMode = false;
 let sourceBeforeOffline = 'auto';
 let databaseStatusRequest = 0;
+let savingDatabaseAutoUpdate = false;
 // The Settings badge shows when an app update is available or applied, or when the local database needs an update.
 const settingsBadge = {app: false, database: false};
 function renderSettingsBadge(){
@@ -1026,13 +1027,16 @@ async function loadDatabaseStatus(){
   if(update.error) message += ` · ${update.error}`;
   // A database from before the CPE product index (update_reason "missing_cpe_index") stays usable.
   if(status.ready && status.update_recommended && !update.running) message += window.i18n.t('settings.db_update_recommended');
+  // Auto scans search the local database only while it is fresh (updated within 7 days).
+  if(status.ready && !status.fresh && !update.running) message += window.i18n.t('settings.db_stale');
   if(offlineServer) message += window.i18n.t('settings.db_status_server_offline');
   document.getElementById('database-status').textContent = message;
   const button = document.getElementById('database-update');
   button.disabled = !!update.running || offlineServer;
   button.textContent = update.running ? window.i18n.t('settings.updating') : status.ready ? window.i18n.t('settings.update_database') : window.i18n.t('settings.download_db');
   document.getElementById('database-export').hidden = !status.ready;
-  settingsBadge.database = !!(status.ready && status.update_recommended);
+  if(!savingDatabaseAutoUpdate) document.getElementById('s-db-auto-update').checked = status.auto_update !== false;
+  settingsBadge.database = !!(status.ready && (status.update_recommended || !status.fresh));
   renderSettingsBadge();
   if(offlineServer){
     document.getElementById('f-vuln-source').value = 'offline';
@@ -1057,6 +1061,27 @@ async function saveOfflineMode(){
     savingOfflineMode = false;
     await loadDatabaseStatus().catch(()=>{ toggle.disabled = false; });
     await loadUpdateStatus().catch(()=>{});
+  }
+}
+async function saveDatabaseAutoUpdate(){
+  const toggle = document.getElementById('s-db-auto-update');
+  const enabled = toggle.checked;
+  savingDatabaseAutoUpdate = true;
+  toggle.disabled = true;
+  try{
+    const response = await fetch('/api/settings', {method:'PUT', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({vulnerability_db_auto_update:enabled})});
+    const result = await response.json();
+    if(!response.ok) throw new Error(window.i18n.tErrorCode(result.code, result.error || window.i18n.t('toast.could_not_save_db_auto_update')));
+    toast(window.i18n.t(enabled ? 'toast.db_auto_update_on' : 'toast.db_auto_update_off'));
+  }catch(error){
+    toggle.checked = !enabled;
+    toast(error.message, false);
+  }finally{
+    savingDatabaseAutoUpdate = false;
+    toggle.disabled = false;
+    await loadDatabaseStatus().catch(()=>{});
+    toggle.focus();
   }
 }
 async function updateVulnerabilityDatabase(){

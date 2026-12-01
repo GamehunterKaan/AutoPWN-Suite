@@ -202,6 +202,48 @@ def _database_progress(message, current, total):
         _database_update.update(message=message, current=current, total=total)
 
 
+def _start_database_update():
+    """Start a database update in the background; the error code that refused it, or None."""
+    with _mode_lock:
+        if _offline_enabled():
+            return "db_update_offline"
+        with _database_update_lock:
+            if _database_update["running"]:
+                return "db_update_already_running"
+            _database_update.update(running=True, message="Starting download", current=0, total=0, error=None)
+        try:
+            threading.Thread(target=_update_vulnerability_database, daemon=True).start()
+        except Exception as exc:
+            with _database_update_lock:
+                _database_update["running"] = False
+            logging.error("Could not start vulnerability database update (%s)", type(exc).__name__)
+            return "db_update_start_failed"
+    return None
+
+
+_DATABASE_REFRESH_RETRY = timedelta(hours=1)
+_database_refresh_tried = None  # When the dashboard last started an automatic update
+
+
+def _refresh_database_if_due():
+    """Update a local database that REFRESH_AFTER made due, at most once an hour, while automatic updates are on,
+    the dashboard is online and no scan runs (on Windows a running scan's reader blocks the replace). A missing
+    database is only recommended in Settings: its first download is the operator's choice."""
+    global _database_refresh_tried
+    if _get_setting("vulnerability_db_auto_update") is False or _offline_enabled():
+        return
+    now = datetime.now(timezone.utc)
+    if _database_refresh_tried is not None and now - _database_refresh_tried < _DATABASE_REFRESH_RETRY:
+        return
+    if any(job.status in ("running", "stopping") for job in _all_scans()):
+        return
+    if not database_status(_VULNERABILITY_DB)["refresh_due"]:
+        return
+    _database_refresh_tried = now
+    if _start_database_update() is None:
+        logging.info("Refreshing the local vulnerability database automatically")
+
+
 def _update_vulnerability_database():
     try:
         update_database(_VULNERABILITY_DB, _database_progress)
@@ -381,6 +423,7 @@ _DEFAULT_SETTINGS = {
     "nist_api_key": "",
     "offline_mode": False,
     "update_auto_check": True,
+    "vulnerability_db_auto_update": True,
     "language": "",
     "email": {
         "enabled":  False,
@@ -403,6 +446,71 @@ _DEFAULT_SETTINGS = {
     },
 }
 
+# The fields of each notification section and their types. Settings hold only these, the top-level keys of
+# _DEFAULT_SETTINGS, so neither a save nor a hand-edited file can store a key or a type the dashboard does not use.
+_NOTIFICATION_FIELDS = {
+    "email": {"enabled": bool, "smtp_host": str, "smtp_port": int, "username": str, "password": str,
+              "from_addr": str, "to_addr": str, "on_complete": bool, "on_error": bool, "on_vuln_found": bool},
+    "webhook": {"enabled": bool, "url": str, "on_complete": bool, "on_error": bool, "on_vuln_found": bool},
+}
+_SETTINGS_ERRORS = {
+    "unknown_setting": "Settings can only contain the keys the dashboard uses.",
+    "invalid_setting_type": "A setting has a value of the wrong type.",
+    "invalid_notification_config_type": "email and webhook must be objects",
+    "invalid_language": "language must be empty or a supported language",
+    "invalid_offline_mode_type": "offline_mode must be a boolean",
+    "invalid_update_auto_check_type": "update_auto_check must be a boolean",
+    "invalid_vulnerability_db_auto_update_type": "vulnerability_db_auto_update must be a boolean",
+}
+
+
+def _notification_field(kind, value):
+    """`value` as a notification field of type `kind`; ValueError when it is not one."""
+    # bool is an int subclass, and integer text is not a number: the stored type is exactly the default's.
+    if type(value) is not kind or (kind is int and not 1 <= value <= 65535):
+        raise ValueError("Wrong type")
+    return value
+
+
+def _checked_settings(data: dict):
+    """The valid part of a settings object, and the error code of each value it leaves out (an unknown key or a
+    wrong type), in the object's order. A save with any is refused; a stored file loads without them, and each
+    known value left out takes its default."""
+    checked, problems = {}, []
+    for key, value in data.items():
+        if key in _NOTIFICATION_FIELDS:
+            if not isinstance(value, dict):
+                problems.append("invalid_notification_config_type")
+                continue
+            section = checked[key] = {}
+            for field, item in value.items():
+                if field not in _NOTIFICATION_FIELDS[key]:
+                    problems.append("unknown_setting")
+                    continue
+                try:
+                    section[field] = _notification_field(_NOTIFICATION_FIELDS[key][field], item)
+                except ValueError:
+                    problems.append("invalid_setting_type")
+        elif key in ("offline_mode", "update_auto_check", "vulnerability_db_auto_update"):
+            if isinstance(value, bool):
+                checked[key] = value
+            else:
+                problems.append(f"invalid_{key}_type")
+        elif key == "language":
+            if isinstance(value, str) and value in ("", *i18n.SUPPORTED_LANGUAGES):
+                checked[key] = value
+            else:
+                problems.append("invalid_language")
+        elif key == "nist_api_key":
+            if isinstance(value, str):
+                checked[key] = value
+            else:
+                problems.append("invalid_setting_type")
+        else:
+            problems.append("unknown_setting")
+    return checked, problems
+
+
 _settings: dict = {}
 _settings_lock  = threading.Lock()
 
@@ -412,14 +520,22 @@ def _load_settings() -> None:
     if _SETTINGS_FILE.exists():
         try:
             data = json.loads(_SETTINGS_FILE.read_text(encoding="utf-8"))
-            if not isinstance(data, dict) or any(k in data and not isinstance(data[k], dict) for k in ("email", "webhook")):
-                raise ValueError("Settings must contain objects")
-            if "offline_mode" in data and not isinstance(data["offline_mode"], bool):
-                raise ValueError("offline_mode must be a boolean")
-            if "update_auto_check" in data and not isinstance(data["update_auto_check"], bool):
-                raise ValueError("update_auto_check must be a boolean")
+            if not isinstance(data, dict):
+                raise ValueError("Settings must be an object")
+            # A wrong-typed offline_mode or update_auto_check, or an email or webhook that is not an object, may have
+            # meant offline: the file is not loaded and the dashboard starts offline (AUTOPWN-SA-2026-022).
+            expected = {"offline_mode": bool, "update_auto_check": bool, "email": dict, "webhook": dict}
+            if any(key in data and not isinstance(data[key], kind) for key, kind in expected.items()):
+                raise ValueError("Wrong type")
+            checked, problems = _checked_settings(data)
+            # An unknown key (one an earlier release stored, or a hand edit) is dropped, and a wrong-typed nist_api_key,
+            # language or email or webhook field takes its default (notifications default to off): refusing the file
+            # would start the dashboard offline over a leftover key after an upgrade. A copy keeps what was dropped.
+            if problems:
+                logging.error("Skipped %d unknown or invalid settings of %s; they take their default values. %s",
+                              len(problems), _SETTINGS_FILE.name, _set_aside(_SETTINGS_FILE, move=False))
             # Deep merge with defaults so new keys are always present
-            merged = _deep_merge(_DEFAULT_SETTINGS, data)
+            merged = _deep_merge(_DEFAULT_SETTINGS, checked)
             with _settings_lock:
                 _settings = merged
             return
@@ -765,6 +881,8 @@ class ScanJob:
         self._lookup_results = {}
         self._targets = None
         self._completed_hosts = set()
+        # Nmap's own record of each port scan this job ran, for the e-mail report; kept across resumes.
+        self._nmap_commands: list[str] = []
         self.resume_count = 0
         self._progress = {"phase": "preparing", "detail": "Preparing scan", "percent": None,
                           "completed": None, "total": None, "host": "",
@@ -866,6 +984,15 @@ class ScanJob:
     def hosts_list(self) -> list:
         with self._lock:
             return deepcopy(list(self._hosts.values()))
+
+    def record_nmap_command(self, command: str) -> None:
+        with self._lock:
+            if command and command not in self._nmap_commands:
+                self._nmap_commands.append(command)
+
+    def nmap_commands(self) -> list:
+        with self._lock:
+            return list(self._nmap_commands)
 
     def add_web_finding(self, ip, endpoint, result):
         result = deepcopy(result)
@@ -1260,17 +1387,9 @@ def _deliver_email(job: ScanJob) -> None:
     target = job.public_target
     subject = f"[AutoPWN] Scan {job.status.upper()} — {target}"
 
-    c = job.config or {}
-    if c.get("mode") == "evade":
-        cmd_base = f"nmap {target} -sS -sV -O -Pn -T 2 -f -g 53 --data-length 10"
-    else:
-        cmd_base = f"nmap {target} -sS -sV --host-timeout {c.get('host_timeout', 240)} -Pn -O -T {c.get('speed', 3)}"
-    flags = c.get("nmap_flags", "")
-    if flags:
-        if "-O" in cmd_base and "-O" in flags:
-            flags = flags.replace("-O", "").strip()
-        if flags:
-            cmd_base += " " + flags
+    # The targets and options of the port scans that ran, from Nmap's own record, not rebuilt from the form: the scanner
+    # drops -sS, -O and the evasion options without root, and a web-only scan runs no Nmap at all.
+    command_html = "".join(f'<p><strong>{tr("Command:")}</strong> {_e(command)}</p>' for command in job.nmap_commands())
 
     favicon_path = _STATIC_DIR / "favicon.ico"
     _icon_data = None
@@ -1313,7 +1432,7 @@ def _deliver_email(job: ScanJob) -> None:
       <p><strong>{tr("Target:")}</strong> {_e(target)}</p>
       <p><strong>{tr("Scan ID:")}</strong> {_e(job.id)}</p>
       <p><strong>{tr("Status:")}</strong> {_e(job.status)}</p>
-      <p><strong>{tr("Command:")}</strong> {_e(cmd_base.strip())}</p>
+      {command_html}
       <p><strong>{tr("Started:")}</strong> {_e(job.started_at)}</p>
       <p><strong>{tr("Finished:")}</strong> {_e(job.finished_at or 'N/A')}</p>
     </div>
@@ -1453,6 +1572,11 @@ def _run_scan(job: ScanJob) -> None:
                 with job._lock:
                     config["vulnerability_database_updated_at"] = lookup.local.metadata["updated_at"]
                 _log(job, f"[*] Using local NVD database updated {lookup.local.metadata['updated_at']}; findings are possible vulnerabilities.")
+            elif source == "auto" and not database_status(_VULNERABILITY_DB)["ready"]:
+                # Only a recommendation: the first download is the operator's choice (Settings).
+                _log(job, "[*] Tip: there is no local NVD database. Download it in Settings (Offline vulnerability "
+                          "database): auto scans then search it instead of NVD, faster and without NVD's rate limit, "
+                          "and it stays up to date automatically.")
         from rich.console import Console
         silent = Console(file=io.StringIO(), color_system=None)
 
@@ -1540,6 +1664,7 @@ def _run_scan(job: ScanJob) -> None:
                     nm = PortScan(host_ip, log, speed, host_timeout, scanmode, nmap_flags,
                                   progress=lambda task, percent: job.set_progress("port_scan", task, percent=percent),
                                   should_stop=job.should_stop)
+                    job.record_nmap_command(nm.scan_command())
             except ScanCancelled:
                 raise
             except SystemExit as e:
@@ -1674,7 +1799,7 @@ def _run_host_web(job, ip, endpoints, log, console, *, offline=False):
 
 def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, lookup=None) -> bool:
     """Record one actual host. Return whether its vulnerability lookup failed."""
-    from autopwn_suite.nist_search import searchCPE, searchCVE
+    from autopwn_suite.nist_search import each_lookup, searchCPE, searchCVE
     from autopwn_suite.scanner import AnalyseScanResults
     from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword, port_cpes
 
@@ -1709,7 +1834,19 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
             tasks.append((port, keyword, cpes))
     job.set_progress("vulnerabilities", "Searching service vulnerabilities" if tasks else "No searchable service versions",
                      percent=0 if tasks else 100, completed=0, total=len(tasks), host=ip)
-    for lookup_index, (port, keyword, cpes) in enumerate(tasks):
+    def find(worker, task):
+        port, keyword, cpes = task
+        cves = job._lookup_results.get((ip, port["port"], port["protocol"], keyword))
+        if cves is None:
+            cves = list(FindVulnerabilities(
+                keyword, lambda term: worker.search(term, log, api_key) if worker is not None
+                else searchCVE(term, log, api_key, strict=True), cpes,
+                lambda product: worker.search_cpe(product, log, api_key) if worker is not None
+                else searchCPE(product, log, api_key, strict=True)))
+        return cves
+
+    searches = each_lookup(lookup, find, tasks, log)
+    for lookup_index, ((port, keyword, _cpes), found) in enumerate(zip(tasks, searches, strict=True)):
         if job.should_stop():
             break
         provider = "local NVD database" if lookup is not None and lookup.source == "offline" else "NIST"
@@ -1717,16 +1854,8 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
         job.set_progress("vulnerabilities", f"Querying {keyword}", percent=100 * lookup_index / len(tasks),
                          completed=lookup_index, total=len(tasks))
         try:
-            cache_key = (ip, port["port"], port["protocol"], keyword)
-            cves = job._lookup_results.get(cache_key)
-            if cves is None:
-                cves = FindVulnerabilities(
-                    keyword, lambda term: lookup.search(term, log, api_key) if lookup is not None
-                    else searchCVE(term, log, api_key, strict=True), cpes,
-                    lambda product: lookup.search_cpe(product, log, api_key) if lookup is not None
-                    else searchCPE(product, log, api_key, strict=True))
-                cves = list(cves)
-                job._lookup_results[cache_key] = cves
+            cves = found()
+            job._lookup_results[(ip, port["port"], port["protocol"], keyword)] = cves
         except Exception as exc:
             failed = True
             # The database's own errors are fixed text that says what to do; another exception's text can quote a URL.
@@ -2074,6 +2203,10 @@ def _scheduler_loop() -> None:
             continue
 
         try:
+            _refresh_database_if_due()
+        except Exception as exc:
+            logging.error("Could not check whether the vulnerability database needs an update (%s)", type(exc).__name__)
+        try:
             hold = _scheduler_update_hold()
         except Exception as exc:
             logging.error("Could not check whether an update holds scheduled scans (%s)", type(exc).__name__)
@@ -2374,7 +2507,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         job.request_stop()
         return jsonify({"ok": True})
 
-    # ── Local vulnerability database (updates are explicit, never scheduled) ──
+    # ── Local vulnerability database (updated on request, and automatically once a day old; see _refresh_database_if_due) ──
 
     @app.route("/api/vulnerability-database")
     def api_vulnerability_database():
@@ -2383,26 +2516,20 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             status["update"] = dict(_database_update)
         status["offline_only"] = _offline_enabled()
         status["offline_locked"] = _OFFLINE_ONLY
+        status["auto_update"] = _get_setting("vulnerability_db_auto_update") is not False
         return jsonify(status)
 
     @app.route("/api/vulnerability-database/update", methods=["POST"])
     def api_update_vulnerability_database():
-        with _mode_lock:
-            if _offline_enabled():
-                message = ("Restart without --offline to download updates." if _OFFLINE_ONLY
-                           else "Turn off Offline mode in Settings to download updates.")
-                return jsonify({"error": "This server is in offline mode. " + message, "code": "db_update_offline"}), 409
-            with _database_update_lock:
-                if _database_update["running"]:
-                    return jsonify({"error": "A database update is already running.", "code": "db_update_already_running"}), 409
-                _database_update.update(running=True, message="Starting download", current=0, total=0, error=None)
-            try:
-                threading.Thread(target=_update_vulnerability_database, daemon=True).start()
-            except Exception as exc:
-                with _database_update_lock:
-                    _database_update["running"] = False
-                logging.error("Could not start vulnerability database update (%s)", type(exc).__name__)
-                return jsonify({"error": "Could not start database update.", "code": "db_update_start_failed"}), 500
+        refused = _start_database_update()
+        if refused == "db_update_offline":
+            message = ("Restart without --offline to download updates." if _OFFLINE_ONLY
+                       else "Turn off Offline mode in Settings to download updates.")
+            return jsonify({"error": "This server is in offline mode. " + message, "code": refused}), 409
+        if refused == "db_update_already_running":
+            return jsonify({"error": "A database update is already running.", "code": refused}), 409
+        if refused:
+            return jsonify({"error": "Could not start database update.", "code": refused}), 500
         return jsonify({"ok": True}), 202
 
     @app.route("/api/vulnerability-database/download")
@@ -2570,14 +2697,9 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             return jsonify({"error": "Settings must be an object", "code": "invalid_settings_type"}), 400
         if set(body) & {"auth", "account", "username", "password", "password_hash", "revision", "session_secret"}:
             return jsonify({"error": "Use the account settings to change dashboard credentials.", "code": "settings_account_fields_forbidden"}), 400
-        if any(k in body and not isinstance(body[k], dict) for k in ("email", "webhook")):
-            return jsonify({"error": "email and webhook must be objects", "code": "invalid_notification_config_type"}), 400
-        if "language" in body and body["language"] not in ("", *i18n.SUPPORTED_LANGUAGES):
-            return jsonify({"error": "language must be empty or a supported language", "code": "invalid_language"}), 400
-        if "offline_mode" in body and not isinstance(body["offline_mode"], bool):
-            return jsonify({"error": "offline_mode must be a boolean", "code": "invalid_offline_mode_type"}), 400
-        if "update_auto_check" in body and not isinstance(body["update_auto_check"], bool):
-            return jsonify({"error": "update_auto_check must be a boolean", "code": "invalid_update_auto_check_type"}), 400
+        body, problems = _checked_settings(body)
+        if problems:  # an unknown key or a wrong type refuses the whole save; nothing is stored
+            return jsonify({"error": _SETTINGS_ERRORS[problems[0]], "code": problems[0]}), 400
         with _mode_lock:
             if body.get("offline_mode") is True and not _offline_enabled():
                 if _web_verifications_running:

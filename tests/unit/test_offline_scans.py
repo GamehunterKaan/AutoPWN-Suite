@@ -4,7 +4,9 @@
 import importlib
 import io
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -86,6 +88,10 @@ def test_cli_report_follows_the_offline_choice_not_the_nvd_fallback(local_databa
     monkeypatch.setattr(autopwn, "InitializeReport", MagicMock())
     unreachable = MagicMock(side_effect=RuntimeError("NVD unreachable"))
     monkeypatch.setattr("autopwn_suite.nist_search.searchCVE", unreachable)
+    # A database more than 7 days old, which auto does not search first; its refresh is tested on its own.
+    from tests.unit.test_vulnerability_db import set_updated_at
+    set_updated_at(local_database, (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+    monkeypatch.setattr(autopwn, "_prepare_local_database", lambda *a: None)
 
     autopwn.main()
 
@@ -284,7 +290,10 @@ def test_web_offline_job_uses_database_and_skips_notifications(web, local_databa
 def test_dashboard_nvd_fallback_does_not_make_the_scan_offline(web, local_database, monkeypatch):
     """Offline mode is the operator's choice. A scan that fell back to the local database after NVD failed
     still runs its web checks and sends its notifications, like the CLI (see the report test above)."""
+    from tests.unit.test_vulnerability_db import set_updated_at
     wu, _ = web
+    # A database more than 7 days old: auto tries NVD first instead of searching it.
+    set_updated_at(local_database, (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
     monkeypatch.setattr(wu, "_VULNERABILITY_DB", local_database)
     monkeypatch.setattr(wu.shutil, "which", lambda name: "nmap")
     scanner = importlib.import_module("autopwn_suite.scanner")
@@ -351,6 +360,7 @@ def test_cli_offline_scan_matches_nmaps_service_cpe(filezilla_feeds, local_datab
     monkeypatch.setattr(autopwn, "PortScan", MagicMock(return_value=filezilla_observation()))
     monkeypatch.setattr(autopwn, "AnalyseScanResults", lambda *a: [["192.168.1.10", 21, "ftp", "FileZilla ftpd", "0.9.41 beta"]])
     monkeypatch.setattr(autopwn, "SaveOutput", MagicMock())
+    monkeypatch.setattr(autopwn, "_prepare_local_database", lambda *a: pytest.fail("Offline scan refreshed the database"))
     autopwn.main()
     assert "CVE-2009-0884" in stream.getvalue() and "CVE-2007-0315" not in stream.getvalue()
 
@@ -391,6 +401,53 @@ def test_web_offline_job_matches_nmaps_service_cpe(web, filezilla_feeds, local_d
                                                  "vulnerability_source": "offline"})
     wu._run_scan(job)
     assert [finding["cve"] for finding in job.hosts_list()[0]["vulns"]] == ["CVE-2009-0884"]
+
+
+@pytest.fixture
+def two_service_feeds(feed_server):
+    """The local database holds the FileZilla records and an nginx CVE. Request it before local_database."""
+    from tests.unit.test_searchvuln import _filezilla_records
+    from tests.unit.test_vulnerability_db import RAPID_RESET, cpe_record
+    feeds = feed_server[0]
+    feeds[min(feeds)] = [*_filezilla_records(), cpe_record(*RAPID_RESET, versionEndExcluding="1.25.3")]
+    return feed_server
+
+
+def two_service_observation():
+    """FileZilla Server on port 21 and nginx on port 80, which the local database searches at the same time."""
+    result = filezilla_observation()
+    host = result.__getitem__.return_value
+    host["tcp"][80] = {"state": "open", "name": "http", "product": "nginx", "version": "1.18.0",
+                       "cpes": ["cpe:/a:igor_sysoev:nginx:1.18.0"]}
+    return result
+
+
+def test_python_api_offline_scan_of_several_services_keeps_each_services_findings(two_service_feeds, local_database,
+                                                                                  monkeypatch):
+    import autopwn_suite.api as api
+    monkeypatch.setattr(api, "PortScanner", two_service_observation)
+    result = api.AutoScanner().scan("192.168.1.10", offline=True, vuln_db=local_database)
+    assert {product: list(cves) for product, cves in result["192.168.1.10"]["vulns"].items()} == {
+        "FileZilla ftpd": ["CVE-2009-0884"], "nginx": ["CVE-2023-44487"]}
+
+
+def test_web_offline_job_of_several_services_reports_them_in_port_order(web, two_service_feeds, local_database,
+                                                                         monkeypatch):
+    wu, _ = web
+    monkeypatch.setattr(wu, "_VULNERABILITY_DB", local_database)
+    monkeypatch.setattr(wu.shutil, "which", lambda name: "nmap")
+    scanner = importlib.import_module("autopwn_suite.scanner")
+    monkeypatch.setattr(scanner, "PortScan", MagicMock(return_value=two_service_observation()))
+    monkeypatch.setattr(scanner, "AnalyseScanResults",
+                        lambda *a: [["192.168.1.10", 21, "ftp", "FileZilla ftpd", "0.9.41 beta", "tcp"],
+                                    ["192.168.1.10", 80, "http", "nginx", "1.18.0", "tcp"]])
+    monkeypatch.setattr(wu, "_notify", MagicMock())
+    job = wu.ScanJob("offline", "192.168.1.10", {"target": "192.168.1.10", "skip_discovery": True,
+                                                 "vulnerability_source": "offline"})
+    wu._run_scan(job)
+    assert [(finding["port"], finding["cve"]) for finding in job.hosts_list()[0]["vulns"]] == [
+        (21, "CVE-2009-0884"), (80, "CVE-2023-44487")]
+    assert job.hosts_list()[0]["lookup_status"] == "completed"
 
 
 @pytest.mark.parametrize("config, cli_only, toggle, offline", [
@@ -713,3 +770,119 @@ def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_dat
     assert autopwn.PortScan.call_count == 2
     autopwn.SaveOutput.assert_called_once()
     assert any(call.args[0] == "warning" and "did not finish" in str(call.args[1]) for call in logger.logger.call_args_list)
+
+
+
+def database_state(**values):
+    return {"ready": True, "updated_at": "2026-11-01T00:00:00+00:00", "fresh": True, "refresh_due": False,
+            "error": None, **values}
+
+
+def test_cli_auto_scan_refreshes_a_day_old_database_before_scanning(monkeypatch):
+    import autopwn_suite.cli as autopwn
+    update = MagicMock(return_value=database_state())
+    monkeypatch.setattr(autopwn, "database_status", lambda path: database_state(refresh_due=True))
+    monkeypatch.setattr(autopwn, "update_database", update)
+    log = MagicMock()
+    autopwn._prepare_local_database("db.sqlite3", MagicMock(), log)
+    assert update.call_args.args[0] == "db.sqlite3"
+    log.logger.assert_not_called()
+
+
+def test_cli_auto_scan_without_a_database_recommends_one_and_downloads_nothing(monkeypatch):
+    import autopwn_suite.cli as autopwn
+    monkeypatch.setattr(autopwn, "database_status", lambda path: database_state(ready=False, fresh=False))
+    monkeypatch.setattr(autopwn, "update_database", lambda *a, **k: pytest.fail("Downloaded a database unasked"))
+    log = MagicMock()
+    autopwn._prepare_local_database(None, MagicMock(), log)
+    level, message = log.logger.call_args.args
+    assert level == "info" and "--update-vuln-db" in message
+
+
+def test_cli_failed_refresh_keeps_the_database_and_says_auto_will_search_nvd(monkeypatch):
+    import autopwn_suite.cli as autopwn
+    monkeypatch.setattr(autopwn, "database_status", lambda path: database_state(fresh=False, refresh_due=True))
+    monkeypatch.setattr(autopwn, "update_database", MagicMock(side_effect=OSError("private path details")))
+    log = MagicMock()
+    autopwn._prepare_local_database(None, MagicMock(), log)
+    messages = [call.args[1] for call in log.logger.call_args_list]
+    assert [call.args[0] for call in log.logger.call_args_list] == ["warning", "warning"]
+    assert "could not be refreshed" in messages[0] and "more than 7 days" in messages[1]
+    assert not any("private path" in message for message in messages)
+
+
+def test_dashboard_refreshes_a_day_old_database_at_most_once_an_hour(web, monkeypatch):
+    wu, _ = web
+    monkeypatch.setattr(wu, "_database_refresh_tried", None)
+    monkeypatch.setattr(wu, "database_status", lambda path: database_state(refresh_due=True))
+    start = MagicMock(return_value=None)
+    monkeypatch.setattr(wu, "_start_database_update", start)
+    wu._refresh_database_if_due()
+    wu._refresh_database_if_due()
+    start.assert_called_once()
+    monkeypatch.setattr(wu, "_database_refresh_tried", wu._database_refresh_tried - timedelta(hours=1))
+    wu._refresh_database_if_due()
+    assert start.call_count == 2
+
+
+@pytest.mark.parametrize("blocker", ["setting_off", "offline_mode", "offline_only", "scan_running", "fresh", "missing"])
+def test_dashboard_does_not_refresh_the_database_automatically_when(web, monkeypatch, blocker):
+    """Never offline, never while a scan runs (its reader blocks the replace on Windows), never a first download."""
+    wu, _ = web
+    monkeypatch.setattr(wu, "_database_refresh_tried", None)
+    status = {"fresh": database_state(), "missing": database_state(ready=False, fresh=False)}.get(
+        blocker, database_state(refresh_due=True))
+    monkeypatch.setattr(wu, "database_status", lambda path: status)
+    if blocker == "setting_off":
+        monkeypatch.setattr(wu, "_settings", {"vulnerability_db_auto_update": False})
+    elif blocker == "offline_mode":
+        monkeypatch.setattr(wu, "_settings", {"offline_mode": True})
+    elif blocker == "offline_only":
+        monkeypatch.setattr(wu, "_OFFLINE_ONLY", True)
+    elif blocker == "scan_running":
+        monkeypatch.setattr(wu, "_scans", {"scan": SimpleNamespace(status="running")})
+    thread = MagicMock()
+    monkeypatch.setattr(wu.threading, "Thread", thread)
+    wu._refresh_database_if_due()
+    thread.assert_not_called()
+    assert not wu._database_update["running"]
+
+
+def test_dashboard_automatic_refresh_runs_the_same_update_as_the_button(web, monkeypatch):
+    wu, client = web
+    monkeypatch.setattr(wu, "_database_refresh_tried", None)
+    monkeypatch.setattr(wu, "database_status", lambda path: database_state(refresh_due=True))
+    thread = MagicMock()
+    monkeypatch.setattr(wu.threading, "Thread", thread)
+    wu._refresh_database_if_due()
+    assert thread.call_args.kwargs["target"] is wu._update_vulnerability_database
+    assert wu._database_update["running"]
+
+
+def test_dashboard_automatic_database_update_setting_is_saved_and_reported(web):
+    wu, client = web
+    assert client.get("/api/vulnerability-database").json["auto_update"] is True
+    response = client.put("/api/settings", json={"vulnerability_db_auto_update": "no"})
+    assert response.status_code == 400 and response.json["code"] == "invalid_vulnerability_db_auto_update_type"
+    assert client.put("/api/settings", json={"vulnerability_db_auto_update": False}).status_code == 200
+    assert client.get("/api/vulnerability-database").json["auto_update"] is False
+
+
+@pytest.mark.parametrize("source, ready, tip", [("auto", False, True), ("auto", True, False), ("online", False, False)])
+def test_dashboard_auto_scan_without_a_local_database_recommends_downloading_it(web, monkeypatch, source, ready, tip):
+    """A recommendation in the scan log only: nothing is downloaded, and online scans are not told."""
+    wu, _ = web
+    monkeypatch.setattr(wu, "database_status", lambda path: database_state(ready=ready, fresh=False))
+    monkeypatch.setattr(wu, "update_database", lambda *a, **k: pytest.fail("Downloaded a database unasked"))
+    monkeypatch.setattr(wu.shutil, "which", lambda name: "nmap")
+    scanner = importlib.import_module("autopwn_suite.scanner")
+    monkeypatch.setattr(scanner, "PortScan", MagicMock(return_value=nmap_observation()))
+    monkeypatch.setattr(scanner, "AnalyseScanResults", lambda *a: [])
+    monkeypatch.setattr(wu, "_notify", MagicMock())
+    lines = []
+    monkeypatch.setattr(wu, "_log", lambda job, message, level="info": lines.append(message))
+    job = wu.ScanJob("tip", "192.168.1.10", {"target": "192.168.1.10", "skip_discovery": True,
+                                             "vulnerability_source": source})
+    wu._run_scan(job)
+    tips = [line for line in lines if line.startswith("[*] Tip: there is no local NVD database")]
+    assert len(tips) == (1 if tip else 0)
