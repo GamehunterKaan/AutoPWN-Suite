@@ -65,6 +65,12 @@ existing release summaries; they do not retroactively claim artifact signing.
   wrong type for `nist_api_key` or an `email` or `webhook` field (400 `invalid_setting_type`), and stores
   nothing from that request. `smtp_port` must be a JSON integer from 1 to 65535, not a boolean or numeric
   text. A valid partial update is still merged.
+- `install.sh` installs the dependencies from `requirements-locked.txt` by default, so an installation gets the
+  lockfile's exact versions instead of the newest ones `pyproject.toml` allows. It no longer upgrades pip,
+  setuptools and wheel in the new virtual environment, and builds the package from the checkout into a wheel
+  that it then installs. A `REQUIREMENTS_FILE` must now exist and carry a hash for every package; a missing
+  one stops the script before it changes anything. Every package comes from a prebuilt wheel
+  (`--only-binary=:all:`), so a platform without wheels for a dependency fails instead of compiling it.
 - When the dashboard starts, unknown keys in the settings file (such as ones an earlier release stored)
   are dropped, a wrong-typed `nist_api_key`, `language` or `email` or `webhook` field takes its default,
   and a copy of the file is kept beside it. A non-boolean `offline_mode` or `update_auto_check`, or an
@@ -103,6 +109,15 @@ existing release summaries; they do not retroactively claim artifact signing.
   the path of the Nmap executable.
 - Settings input is validated with an allowlist of keys and types. No security impact: only a signed-in
   operator could store the extra keys and values.
+- `install.sh` downloads only packages whose hashes are pinned in the checkout: the dependencies with
+  `--require-hashes` from `REQUIREMENTS_FILE`, and the `poetry-core` build backend from the new
+  `packaging/requirements-install.txt`; the package's wheel is built without build isolation, so pip fetches
+  no unpinned build tools. Before, it took the newest pip, setuptools and wheel without a hash check, fetched
+  the pinned `poetry-core` without one, and, unless `REQUIREMENTS_FILE=requirements-locked.txt` was set,
+  the newest dependency releases `pyproject.toml` allows without one. This clears OpenSSF Scorecard's Pinned-Dependencies warnings for
+  `install.sh`.
+- No security impact. The ZAP baseline job reads the dashboard's CSRF token with `jq` instead of piping the
+  response to `python`, which Scorecard counted as running downloaded code.
 
 ## [2.10.0] - 2026-11-26
 

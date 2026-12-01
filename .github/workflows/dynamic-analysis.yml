@@ -107,7 +107,7 @@ jobs:
           [[ "$password" =~ ^[A-Za-z0-9_-]{20,}$ ]] || { echo "Generated dashboard password not found in the dashboard log." >&2; exit 1; }
           echo "::add-mask::$password"
           jar="$RUNNER_TEMP/cookies.txt"
-          csrf="$(curl --fail --silent --cookie-jar "$jar" "$DASHBOARD_URL/api/auth/login" | python -c 'import json,sys; print(json.load(sys.stdin)["csrf_token"])')"
+          csrf="$(curl --fail --silent --cookie-jar "$jar" "$DASHBOARD_URL/api/auth/login" | jq -er .csrf_token)"
           body="$(python -c 'import json,sys; print(json.dumps({"username": "admin", "password": sys.argv[1]}))' "$password")"
           curl --fail --silent --output /dev/null --cookie "$jar" --cookie-jar "$jar" \
             --header "X-CSRF-Token: $csrf" --header 'Content-Type: application/json' \

@@ -29,10 +29,10 @@ Variables (standard GNU/packaging conventions):
                      virtualenv on the target system are printed instead.
   PYTHON             Python interpreter (3.11.5 or newer) used to create the
                      virtualenv. Default: python3
-  REQUIREMENTS_FILE  Dependency file inside the repository, installed before
-                     the package. Default: none, so pip installs the
-                     package's own dependencies. Use requirements-locked.txt
-                     for hash-verified, lockfile-exact installs.
+  REQUIREMENTS_FILE  Hash-pinned dependency file inside the repository,
+                     installed with --require-hashes before the package.
+                     Default: requirements-locked.txt (the lockfile's exact
+                     versions, without the update extra)
   SYSTEMDDIR         Directory holding the daemon unit, checked for a service
                      that an earlier release installed. Default:
                      /etc/systemd/system
@@ -48,7 +48,7 @@ esac
 # Path setup (mirrored in uninstall.sh)
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 PYTHON="${PYTHON:-python3}"
-REQUIREMENTS_FILE="${REQUIREMENTS_FILE:-}"
+REQUIREMENTS_FILE="${REQUIREMENTS_FILE:-requirements-locked.txt}"
 DESTDIR="${DESTDIR:-}"
 
 strip_slashes() {
@@ -92,6 +92,10 @@ fi
 case "$REQUIREMENTS_FILE" in
     /*|*..*) echo "Error: REQUIREMENTS_FILE must be a path inside the repository" >&2; exit 2 ;;
 esac
+if [ ! -f "$REPO_DIR/$REQUIREMENTS_FILE" ]; then
+    echo "Error: REQUIREMENTS_FILE $REQUIREMENTS_FILE is not a file in $REPO_DIR" >&2
+    exit 2
+fi
 
 # Final (runtime) locations vs. where files are written now.
 TARGET_DIR="$APPDIR"
@@ -197,17 +201,16 @@ else
     echo "[2/3] Installing Python dependencies and AutoPWN Suite ..."
     # shellcheck disable=SC1091
     source "$VENV_DIR/bin/activate"
-    pip install --upgrade pip setuptools wheel
-    if [ -n "$REQUIREMENTS_FILE" ]; then
-        if [ -f "$REPO_DIR/$REQUIREMENTS_FILE" ]; then
-            pip install -r "$REPO_DIR/$REQUIREMENTS_FILE"
-        fi
-        pip install --no-deps "$SOURCE_DIR"
-    else
-        # The package's own dependencies, without the `update` extra: this installation updates from PyPI and
-        # never verifies a release manifest, so it has no use for sigstore.
-        pip install "$SOURCE_DIR"
-    fi
+    # Every download is checked against a pinned hash: the dependencies against REQUIREMENTS_FILE (the default
+    # leaves out the `update` extra: this installation updates from PyPI and never verifies a release manifest,
+    # so it has no use for sigstore) and the build backend against packaging/requirements-install.txt. The
+    # package is then built from this checkout without build isolation, so pip fetches nothing else.
+    pip install --require-hashes --only-binary=:all: -r "$REPO_DIR/$REQUIREMENTS_FILE"
+    pip install --require-hashes --only-binary=:all: -r "$REPO_DIR/packaging/requirements-install.txt"
+    WHEEL_DIR="$(mktemp -d)"
+    pip wheel --no-deps --no-build-isolation --wheel-dir "$WHEEL_DIR" "$SOURCE_DIR"
+    (cd "$WHEEL_DIR" && pip install --no-deps ./*.whl)
+    rm -rf "$WHEEL_DIR"
     deactivate
     SET_ASIDE=0
     run_for "$VENV_OLD" rm -rf "$VENV_OLD"
@@ -222,12 +225,10 @@ if [ -n "$DESTDIR" ]; then
     echo "Staged installation complete under $DESTDIR."
     echo "On the target system, create the virtualenv the command links to:"
     echo "  $PYTHON -m venv $VENV_DIR"
-    if [ -n "$REQUIREMENTS_FILE" ]; then
-        echo "  $VENV_DIR/bin/pip install -r $SOURCE_DIR/$REQUIREMENTS_FILE"
-        echo "  $VENV_DIR/bin/pip install --no-deps $SOURCE_DIR"
-    else
-        echo "  $VENV_DIR/bin/pip install $SOURCE_DIR"
-    fi
+    echo "  $VENV_DIR/bin/pip install --require-hashes --only-binary=:all: -r $SOURCE_DIR/$REQUIREMENTS_FILE"
+    echo "  $VENV_DIR/bin/pip install --require-hashes --only-binary=:all: -r $SOURCE_DIR/packaging/requirements-install.txt"
+    echo "  $VENV_DIR/bin/pip wheel --no-deps --no-build-isolation --wheel-dir WHEEL_DIR $SOURCE_DIR"
+    echo "  $VENV_DIR/bin/pip install --no-deps WHEEL_DIR/*.whl"
     exit 0
 fi
 

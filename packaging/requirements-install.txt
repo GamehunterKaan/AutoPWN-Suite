@@ -1,0 +1,6 @@
+# Build backend for install.sh, which builds the package's wheel without build isolation.
+# Hash-pinned for every platform. Regenerate after editing requirements-install.in with:
+#   uv pip compile packaging/requirements-install.in --universal --python-version 3.11 --generate-hashes --no-header --no-annotate -o packaging/requirements-install.txt
+poetry-core==2.5.0 \
+    --hash=sha256:81d04c9253b19d0604718268d781867c8f7b2128e5b25bbf1e84141eec6b89c4 \
+    --hash=sha256:98ee465b66f7e14bb9fbe68fb5e00d0cff184f036993ec94610ae4b5612f3add
