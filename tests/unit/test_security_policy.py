@@ -147,7 +147,8 @@ def test_a_scan_that_misses_a_pinned_build_tool_is_rejected(root):
 
 def test_packaging_requirement_files_are_hash_pinned_and_match_their_inputs():
     root = Path(__file__).resolve().parents[2]
-    for stem in ("packaging/requirements-build", "packaging/requirements-publish", ".security/requirements-bandit"):
+    for stem in ("packaging/requirements-build", "packaging/requirements-publish", "packaging/requirements-install",
+                 ".security/requirements-bandit"):
         inputs = (root / f"{stem}.in").read_text(encoding="utf-8")
         compiled = (root / f"{stem}.txt").read_text(encoding="utf-8")
         wanted = dict(re.findall(r"^([A-Za-z0-9._-]+)==(\S+)$", inputs, re.MULTILINE))
@@ -162,6 +163,9 @@ def test_poetry_core_pin_matches_the_release_toolchain():
     backend = re.search(r'^requires\s*=\s*\["poetry-core==([^"]+)"\]', (root / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)
     assert backend, "[build-system] must pin poetry-core exactly so wheels do not depend on the latest release"
     assert ("poetry-core", backend[1]) in policy.build_tool_pins(root)
+    # install.sh builds the wheel with this backend; it repeats a pin the release scan already covers.
+    install = (root / "packaging/requirements-install.txt").read_text(encoding="utf-8")
+    assert re.search(rf"^poetry-core=={re.escape(backend[1])} ", install, re.MULTILINE)
 
 
 def test_a_tag_without_the_build_requirement_files_is_refused_with_a_clear_message(tmp_path, monkeypatch):

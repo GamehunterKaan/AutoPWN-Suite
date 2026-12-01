@@ -574,8 +574,8 @@ single-file binaries that need no Python installation: `linux-amd64`, `linux-arm
 executable and run it:
 
 ```bash
-chmod +x autopwn-suite-v2.10.0-linux-amd64
-./autopwn-suite-v2.10.0-linux-amd64 --help
+chmod +x autopwn-suite-v2.11.0-linux-amd64
+./autopwn-suite-v2.11.0-linux-amd64 --help
 ```
 
 The binaries are checksum-verified and Sigstore-signed but not code-signed for Windows or
@@ -600,8 +600,8 @@ It creates a virtual environment in `/opt/autopwn-suite`, installs the package i
 links `/usr/local/bin/autopwn-suite` to it. Run without `sudo`, the script asks for it only where needed and
 the installation then belongs to your account, so `--daemon-install` refuses it and `sudo autopwn-suite`
 would run files you can change; `sudo bash install.sh` makes the installation belong to root. `PREFIX`, `BINDIR`, `APPDIR` and `DESTDIR` are
-honored, and `REQUIREMENTS_FILE=requirements-locked.txt` installs hash-verified dependencies
-(see [Building](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md)).
+honored. It installs only hash-verified packages: by default the lockfile's exact dependencies
+(`REQUIREMENTS_FILE=requirements-locked.txt`; see [Building](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md)).
 
 ### From source
 ```bash
