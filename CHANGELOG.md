@@ -5,6 +5,20 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
+## [Unreleased]
+
+### Functional changes
+
+- A stable release run now updates the AUR package. The release workflow called `publish-aur.yml` without passing
+  it any secrets, so its push job saw no `AUR_SSH_PRIVATE_KEY` and failed for v2.11.0, which was pushed by a
+  manual run instead.
+
+### Security changes
+
+- `publish-pypi.yml` passes its secrets to `publish-aur.yml` with `secrets: inherit`. The called workflow can
+  now reference the Docker Hub secrets too; a test checks that it references only `AUR_SSH_PRIVATE_KEY`, which
+  only its `push` job uses, in the `aur` environment.
+
 ## [2.11.0] - 2026-12-01
 
 ### Functional changes

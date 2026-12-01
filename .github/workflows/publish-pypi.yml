@@ -147,5 +147,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/publish-aur.yml
+    # A called workflow sees no secret its caller does not pass, the aur environment's included; only its push
+    # job references one (AUR_SSH_PRIVATE_KEY).
+    secrets: inherit
     with:
       version: ${{ needs.validate.outputs.version }}
