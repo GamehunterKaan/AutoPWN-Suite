@@ -5,6 +5,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -452,6 +453,15 @@ def test_pypi_upload_skips_existing_files_only_when_a_release_run_is_retried():
     assert "does not require a deployment protection rule" not in docs
     model = (root / "docs/THREAT_MODEL.md").read_text(encoding="utf-8")
     assert "without comparing them" in model and "`pypi` environment admits only `v*` tags" in model
+
+
+def test_the_release_run_passes_secrets_to_the_aur_workflow():
+    """Without them the called workflow's push job saw an empty AUR_SSH_PRIVATE_KEY and v2.11.0 never reached the AUR."""
+    root = Path(__file__).resolve().parents[2]
+    aur_job = (root / ".github/workflows/publish-pypi.yml").read_text(encoding="utf-8").split("\n  aur:\n", 1)[1]
+    assert "uses: ./.github/workflows/publish-aur.yml" in aur_job and "\n    secrets: inherit\n" in aur_job
+    called = (root / ".github/workflows/publish-aur.yml").read_text(encoding="utf-8")
+    assert re.findall(r"secrets\.(\w+)", called) == ["AUR_SSH_PRIVATE_KEY"]
 
 
 def test_pypi_deployment_link_is_the_version_page_without_the_tag_prefix():
