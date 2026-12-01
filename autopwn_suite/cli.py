@@ -59,6 +59,27 @@ def _target_error(exc: ValueError) -> SystemExit:
     return SystemExit(_("Error: {error}").format(error=printable(str(exc), multiline=True)))
 
 
+def _prepare_local_database(db_path, console, log) -> None:
+    """Before an auto scan: refresh a local NVD database that is a day old, and recommend one where there is none
+    or it is too old for auto to search."""
+    status = database_status(db_path)
+    if status["refresh_due"]:
+        console.print(_("Refreshing the local NVD database, last updated {updated_at} ...").format(
+            updated_at=console_safe(status["updated_at"])))
+        try:
+            status = update_database(db_path, lambda msg, current, total: console.print(f"[{current}/{total}] {msg}"))
+        except Exception:
+            log.logger("warning", _("The local NVD database could not be refreshed; the previous one is kept."))
+            status = database_status(db_path)
+    if not status["ready"]:
+        log.logger("info", _("Tip: download the local NVD database with --update-vuln-db. Auto scans then search it "
+                             "instead of NVD, which is faster and needs no API key, and refresh it daily."))
+    elif not status["fresh"]:
+        log.logger("warning", _("The local NVD database was last updated {updated_at}, more than 7 days ago, so this "
+                                "scan searches NVD online. Run --update-vuln-db to update it.").format(
+                                    updated_at=console_safe(status["updated_at"])))
+
+
 def StartScanning(
     args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=None
 ) -> None:
@@ -117,7 +138,8 @@ def StartScanning(
                                                 scan_result=PortScanResults)
                                   if lookup is not None else SearchSploits(host_ports, log, console, console2, apiKey,
                                                                            scan_result=PortScanResults))
-                    if DownloadExploits and VulnsArray and (lookup is None or lookup.source != "offline"):
+                    if DownloadExploits and VulnsArray and (lookup is None or lookup.source != "offline"
+                                                            or lookup.local_preferred):
                         GetExploitsFromArray(VulnsArray, log, console, console2, resolved_host)
 
         if ScanWeb:
@@ -247,6 +269,8 @@ def main() -> None:
     if not hasattr(args, "scan_interval"):
         args.scan_interval = None
     source = "offline" if offline else args.vulnerability_source
+    if source == "auto":
+        _prepare_local_database(db_path, console, log)
     try:
         lookup = VulnerabilityLookup(source, db_path, lazy=True)
     except RuntimeError as exc:

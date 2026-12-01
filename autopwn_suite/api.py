@@ -5,7 +5,7 @@ import shlex
 from json import dumps
 from typing import Any, Dict, List, Type, Union
 
-from autopwn_suite.nist_search import VulnerabilityLookup, searchCPE, searchCVE
+from autopwn_suite.nist_search import VulnerabilityLookup, each_lookup, searchCPE, searchCVE
 from autopwn_suite.nmap_backend import PortScanner
 from autopwn_suite.scanner import HostTimedOut, InitHostInfo, ResolveScanHosts
 from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword
@@ -168,14 +168,16 @@ class AutoScanner:
                     continue
 
                 vulns = {}
-                for ports in (port_scan, udp_scan):
-                    for port_data in ports.values():
-                        if port_data.get("state") != "open":
-                            continue
-                        product = port_data.get("product", "")
-                        vulnerabilities = self.SearchVuln(port_data, apiKey, debug, lookup=lookup)
-                        if vulnerabilities:
-                            vulns.setdefault(product, {}).update(vulnerabilities)
+                open_ports = [port_data for ports in (port_scan, udp_scan) for port_data in ports.values()
+                              if port_data.get("state") == "open"]
+                searches = each_lookup(
+                    lookup, lambda worker, port_data: self.SearchVuln(port_data, apiKey, debug, lookup=worker),
+                    open_ports, fake_logger())
+                for port_data, search in zip(open_ports, searches, strict=True):
+                    product = port_data.get("product", "")
+                    vulnerabilities = search()
+                    if vulnerabilities:
+                        vulns.setdefault(product, {}).update(vulnerabilities)
                 result["vulns"] = vulns
 
         return self.scan_results

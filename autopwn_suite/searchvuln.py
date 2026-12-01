@@ -14,7 +14,7 @@ from autopwn_suite.cpe_match import (
     service_products,
 )
 from autopwn_suite.logger import banner, console_safe
-from autopwn_suite.nist_search import searchCPE, searchCVE
+from autopwn_suite.nist_search import each_lookup, searchCPE, searchCVE
 from autopwn_suite.utils import CheckConnection, get_terminal_width
 
 
@@ -297,15 +297,24 @@ def SearchSploits(HostArray: list, log, console, console2, apiKey=None, *, looku
     with console2.status(
         _("[white]Searching vulnerabilities ...[/white]"), spinner="bouncingBar"
     ) as status:
-        for keyword in keywords:
+        searches = each_lookup(
+            lookup, lambda worker, keyword: (SearchKeyword(keyword, log, apiKey, lookup=worker, cpes=services[keyword])
+                                             if worker is not None else
+                                             SearchKeyword(keyword, log, apiKey, cpes=services[keyword])),
+            keywords, log)
+        for keyword, search in zip(keywords, searches, strict=True):
             status.start()
             status.update(
                 _("[white]Searching vulnerability database for[/white] [red]{keyword}[/red] [white]...[/white]").format(
                     keyword=console_safe(keyword)
                 )
             )
-            ApiResponseCVE = (SearchKeyword(keyword, log, apiKey, lookup=lookup, cpes=services[keyword])
-                              if lookup is not None else SearchKeyword(keyword, log, apiKey, cpes=services[keyword]))
+            try:
+                ApiResponseCVE = search()
+            except KeyboardInterrupt:
+                # A local lookup runs on a worker thread, so the interrupt reaches this one instead of SearchKeyword.
+                log.logger("warning", _("Skipped vulnerability detection for {keyword}").format(keyword=keyword))
+                ApiResponseCVE = []
             status.stop()
             if len(ApiResponseCVE) == 0:
                 continue

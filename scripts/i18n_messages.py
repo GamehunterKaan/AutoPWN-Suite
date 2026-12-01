@@ -26,7 +26,8 @@ POT_FILE = LOCALES / "autopwn.pot"
 
 def _sources() -> list[str]:
     paths = sorted((ROOT / "autopwn_suite").rglob("*.py"))
-    return [str(p.relative_to(ROOT)) for p in paths if "__pycache__" not in str(p)]
+    # POSIX paths: xgettext writes them into the catalogs' location comments as given, on every OS.
+    return [p.relative_to(ROOT).as_posix() for p in paths if "__pycache__" not in str(p)]
 
 
 def extract() -> None:
