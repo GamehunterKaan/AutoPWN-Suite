@@ -19,7 +19,7 @@ below before starting large work.
 
 ## Where the project is today
 
-- **v2.10.0** (2026-11-26) is the supported stable release ([support policy](../SUPPORT.md)).
+- **v2.11.0** (2026-12-01) is the supported stable release ([support policy](../SUPPORT.md)).
 - v2.7.0 (2026-10-19) added the PyPI package and the standalone binaries; v2.8.0 (2026-10-21) added Turkish
   localization, `--check-update` and `--apply-update`, and vulnerability categories in the dashboard;
   v2.8.1 (2026-10-24) added the dashboard's update check and self-update (Settings), and made
@@ -28,7 +28,9 @@ below before starting large work.
   takes the fixed `soupsieve`, and has a checkout's `--apply-update` verify the signed release manifest first;
   v2.9.2 (2026-11-22) fixes AUTOPWN-SA-2026-022 through 024 in the dashboard; v2.10.0 (2026-11-26) fixes the
   AUTOPWN-SA-2026-018 follow-up and several CLI, daemon-install and dashboard bugs, bounds dashboard request
-  bodies, and hardens the NVD client and the local database reads.
+  bodies, and hardens the NVD client and the local database reads; v2.11.0 (2026-12-01) makes local
+  vulnerability lookups faster and keeps the local database up to date, validates dashboard settings, and
+  maintains the AUR package.
 - v2.6.1 (2026-10-16) shipped fixes for AUTOPWN-SA-2026-002 through 005, a
   required dashboard login, signed-release tooling and expanded documentation.
   v2.6.0 and earlier do not have these changes.
