@@ -12,12 +12,18 @@ existing release summaries; they do not retroactively claim artifact signing.
 - A stable release run now updates the AUR package. The release workflow called `publish-aur.yml` without passing
   it any secrets, so its push job saw no `AUR_SSH_PRIVATE_KEY` and failed for v2.11.0, which was pushed by a
   manual run instead.
+- The dashboard's NVD key and email save, test email, test webhook, and profile and schedule save and
+  delete actions show an error toast when the server cannot be reached or answers with a page that is not
+  JSON, such as a proxy's 502 page. They showed nothing and left an unhandled rejection in the console.
+  Deleting a profile or schedule also reports a refused request (for example 403 or 500), which was silent.
 
 ### Security changes
 
 - `publish-pypi.yml` passes its secrets to `publish-aur.yml` with `secrets: inherit`. The called workflow can
   now reference the Docker Hub secrets too; a test checks that it references only `AUR_SSH_PRIVATE_KEY`, which
   only its `push` job uses, in the `aur` environment.
+- No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
+  CSRF handling are unchanged.
 
 ## [2.11.0] - 2026-12-01
 

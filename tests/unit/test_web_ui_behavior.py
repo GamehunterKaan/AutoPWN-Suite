@@ -1610,3 +1610,51 @@ for(const [extra,text] of cases){
   assert.match(nodes.get('update-status').textContent,text);
 }
 """)
+
+
+SETTINGS_ACTIONS = {
+    "saveNistKey()": "Failed to save.",
+    "saveEmailSettings()": "Failed to save.",
+    "testEmail()": "Request failed (502).",
+    "testWebhook()": "Request failed (502).",
+    "saveProfile()": "Request failed (502).",
+    "saveSchedule()": "Request failed (502).",
+    "deleteProfile('p1')": "Request failed (502).",
+    "deleteSchedule('s1')": "Request failed (502).",
+}
+
+
+@pytest.mark.parametrize("action", SETTINGS_ACTIONS)
+@pytest.mark.parametrize("failure", ["unreachable", "html"])
+def test_settings_profile_and_schedule_actions_toast_a_failed_request(action, failure):
+    expected = "Cannot reach server: Failed to fetch" if failure == "unreachable" else SETTINGS_ACTIONS[action]
+    run_js(f"const failure={json.dumps(failure)}, expected={json.dumps(expected)};" + """
+setSettingsLoaded(true);
+confirm=()=>true;
+document.getElementById('pf-name').value='Office';
+document.getElementById('sf-target').value='192.0.2.1';
+document.getElementById('sf-profile').value='p1';
+fetch=async()=>{
+  if(failure==='unreachable') throw new TypeError('Failed to fetch');
+  return {ok:false,status:502,json:async()=>{throw new SyntaxError("Unexpected token '<', \\"<html>\\" is not valid JSON")}};
+};
+await """ + action + """;
+assert.equal(nodes.get('toast-el').textContent,expected);
+assert.equal(nodes.get('toast-el').className,'toast err');
+""")
+
+
+@pytest.mark.parametrize("action", ["deleteProfile('p1')", "deleteSchedule('s1')"])
+def test_a_refused_delete_shows_the_server_error(action):
+    run_js("""
+confirm=()=>true;
+let reloads=0;
+fetch=async(url,opts)=>{
+  if(!opts){reloads++;return {ok:true,json:async()=>[]};}
+  return {ok:false,status:403,json:async()=>({error:'Forbidden by policy'})};
+};
+await """ + action + """;
+assert.equal(nodes.get('toast-el').textContent,'Forbidden by policy');
+assert.equal(nodes.get('toast-el').className,'toast err');
+assert.equal(reloads,0);
+""")
