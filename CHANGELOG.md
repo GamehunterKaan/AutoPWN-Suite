@@ -12,6 +12,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - A stable release run now updates the AUR package. The release workflow called `publish-aur.yml` without passing
   it any secrets, so its push job saw no `AUR_SSH_PRIVATE_KEY` and failed for v2.11.0, which was pushed by a
   manual run instead.
+- `docs/INTERFACES.md` names the web scan delay control `request_delay_ms`, as the code and dashboard do.
+  It listed `min_delay_ms`, which the API rejects as an unknown control.
 - The dashboard's NVD key and email save, test email, test webhook, and profile and schedule save and
   delete actions show an error toast when the server cannot be reached or answers with a page that is not
   JSON, such as a proxy's 502 page. They showed nothing and left an unhandled rejection in the console.
@@ -24,6 +26,7 @@ existing release summaries; they do not retroactively claim artifact signing.
   only its `push` job uses, in the `aur` environment.
 - No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
   CSRF handling are unchanged.
+- No security impact. The interface documentation is corrected; no code changes.
 
 ## [2.11.0] - 2026-12-01
 

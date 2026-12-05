@@ -219,7 +219,7 @@ scan saved before this field existed has no `categories`; its findings appear on
 library's `scan()` results, the command line and the saved reports do not carry categories.
 
 `web_options.checks` maps catalog check names to booleans. Other controls are
-`speed`, `min_delay_ms`, `timeout`, `request_budget`, `max_pages`, `max_urls`,
+`speed`, `request_delay_ms`, `timeout`, `request_budget`, `max_pages`, `max_urls`,
 `max_depth`, `max_endpoints`, `max_parameters`, and `max_response_kb`. Since v2.6.1
 the controls also include boolean `verify_tls` (default `true`): target certificates
 are verified unless it is `false` ("Accept untrusted certificates" in the
