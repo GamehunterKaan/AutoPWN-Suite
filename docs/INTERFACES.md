@@ -148,7 +148,7 @@ the English `"error"` or `"message"` text is unchanged.
 | `GET /api/scans/<scan_id>` | Job ID | One job summary, with the target redacted as above; 404 if absent. |
 | `GET /api/scans/<scan_id>/download` | Job ID | JSON attachment with complete serializable job/results, with the target redacted as above. Private resume checkpoints are excluded. |
 | `POST /api/scan/start` | `target`, scan configuration, optional `api_key` | `{ok,scan_id,message}`; launches background work. 400 for a non-empty `nmap_flags` or a technique or ports outside the structured fields (see Scan and web controls). The message shows the target redacted as above. 409 `update_in_progress` while an update is applied and `update_restart_required` once the checkout's commit differs from the one the dashboard started with, until it is restarted. |
-| `POST /api/scan/stop` | `{scan_id}` | `{ok}`; requests cancellation of a running/stopping job. |
+| `POST /api/scan/stop` | `{scan_id}` | `{ok}`; requests cancellation of a running/stopping job. A body that is valid JSON but not an object is 400 `invalid_json_body`, whatever its content type. |
 | `POST /api/scans/<scan_id>/resume` | Optional `{web_options:{...}}` | `{ok,scan_id,resume_count}`; only incomplete/stopped/error jobs, retaining target and selected checks. 409 `update_in_progress` while an update is applied and `update_restart_required` once the checkout's commit differs from the one the dashboard started with, until it is restarted. |
 | `GET /api/web/catalog` | None | Check descriptions, normalized default controls, numeric bounds, effective offline state. |
 | `GET /api/web/findings` | None | All retained web finding summaries. |

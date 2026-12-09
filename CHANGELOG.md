@@ -18,6 +18,10 @@ existing release summaries; they do not retroactively claim artifact signing.
   delete actions show an error toast when the server cannot be reached or answers with a page that is not
   JSON, such as a proxy's 502 page. They showed nothing and left an unhandled rejection in the console.
   Deleting a profile or schedule also reports a refused request (for example 403 or 500), which was silent.
+- `POST /api/scan/stop` answers 400 `invalid_json_body` when the request body is valid JSON that is not an
+  object (`[1]`, `"x"`, `7`) instead of raising `AttributeError` for a 500. The route parses its body with
+  `force=True`, so a body sent with a content type other than `application/json` skipped the dashboard-wide
+  object check; every other route already refused it.
 
 ### Security changes
 
