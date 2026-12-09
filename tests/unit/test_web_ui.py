@@ -1507,6 +1507,20 @@ class TestAPIScans:
         assert resp.status_code == 200
         assert job.should_stop()
 
+    @pytest.mark.parametrize("body", ["[1]", '"x"', "7", "true", "[]"], ids=["list", "string", "number", "boolean", "empty-list"])
+    def test_stop_scan_refuses_a_json_body_that_is_not_an_object(self, client, body):
+        """The route parses with force=True, so the before_request check (application/json only) misses it."""
+        resp = client.post("/api/scan/stop", data=body, content_type="text/plain")
+        assert resp.status_code == 400
+        assert resp.get_json()["code"] == "invalid_json_body"
+
+    def test_stop_scan_still_accepts_a_missing_body(self, client, wu):
+        job = wu.ScanJob("run2", "t", {})
+        wu._register_scan(job)
+        resp = client.post("/api/scan/stop", data="", content_type="text/plain")
+        assert resp.status_code == 404
+        assert resp.get_json()["code"] == "scan_not_found"
+
     def test_scan_detail_not_found(self, client):
         resp = client.get("/api/scans/nonexistent")
         assert resp.status_code == 404

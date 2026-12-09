@@ -2494,8 +2494,12 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
 
     @app.route("/api/scan/stop", methods=["POST"])
     def api_scan_stop():
-        body    = request.get_json(force=True, silent=True) or {}
-        scan_id = body.get("scan_id", "")
+        body    = request.get_json(force=True, silent=True)
+        if body is not None and not isinstance(body, dict):
+            # force=True parses a body whatever its content type, so the before_request check
+            # (which only sees application/json) does not cover this route.
+            return jsonify({"error": "JSON body must be an object", "code": "invalid_json_body"}), 400
+        scan_id = (body or {}).get("scan_id", "")
         if not isinstance(scan_id, str):
             return jsonify({"error": "scan_id must be a string", "code": "invalid_scan_id_type"}), 400
         scan_id = scan_id.strip()
