@@ -275,7 +275,7 @@ def main() -> None:
         lookup = VulnerabilityLookup(source, db_path, lazy=True)
     except RuntimeError as exc:
         raise SystemExit(str(exc)) from exc
-    no_hosts = None
+    no_hosts = failure = None
     try:
         if lookup.local:
             console.print(_("Local NVD database: {count} CVEs; updated {updated_at}. Findings are possible vulnerabilities.").format(
@@ -295,11 +295,18 @@ def main() -> None:
             SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg)
         except OSError:
             log.logger("error", _("The recorded output could not be saved."))
-        raise SystemExit(str(exc)) from exc
+        # With a scan interval (the daemon) a failed round also waits for the next one: exiting now would make
+        # systemd restart the service after 5 seconds and scan the network again and again while the failure lasts.
+        if not (args.scan_interval and args.scan_interval > 0):
+            raise SystemExit(str(exc)) from exc
+        failure = exc
     finally:
         lookup.close()
 
-    if no_hosts is not None:
+    if failure is not None:
+        # The text a single run exits with, on stderr now and not after the wait; the exit status follows it.
+        print(str(failure), file=sys.stderr, flush=True)
+    elif no_hosts is not None:
         console.print(str(no_hosts))  # nothing was scanned: no report and no output file
     else:
         # Only an offline mode the operator chose suppresses the report; an automatic fallback to the local
@@ -311,6 +318,8 @@ def main() -> None:
     if args.scan_interval and args.scan_interval > 0:
         console.print(_("Sleeping for {seconds} seconds...").format(seconds=args.scan_interval))
         sleep(args.scan_interval)
+    if failure is not None:
+        raise SystemExit(1) from failure
 
 
 def _write_utf8_when_redirected() -> None:

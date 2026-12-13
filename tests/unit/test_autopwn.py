@@ -8,6 +8,7 @@ from unittest.mock import DEFAULT, MagicMock, patch
 import pytest
 
 from autopwn_suite.cli import StartScanning, main
+from autopwn_suite.scanner import PortScanFailed
 from autopwn_suite.utils import GetHostsToScan, NoHostsFound
 
 
@@ -205,6 +206,62 @@ class TestEmptyDiscovery:
     def test_discovery_without_hosts_raises_the_dedicated_exit(self):
         with pytest.raises(NoHostsFound, match="No hosts found!"):
             GetHostsToScan([], MagicMock())
+
+
+@pytest.mark.unit
+class TestFailedRound:
+    """With a scan interval (the daemon) a scan that fails also waits for the next round: it exited at once,
+    so systemd restarted the service after 5 seconds and a lasting failure scanned the network continuously."""
+
+    FAILURES = [RuntimeError("NVD lookup failed: HTTP 429"), PortScanFailed("Error: Nmap scan failed")]
+
+    @staticmethod
+    def run_main(scan_interval, failure, during_sleep=None, save_failure=None):
+        args = MagicMock(
+            version=False, config=None, daemon_install=False, daemon_uninstall=False, create_config=False,
+            no_color=True, web=False, web_reset_account=False, offline=False, update_vuln_db=False,
+            vuln_db_status=False, vulnerability_source="auto", vuln_db=None, scan_interval=scan_interval)
+        with patch("autopwn_suite.cli.cli", return_value=args), patch.multiple(
+                "autopwn_suite.cli", print_banner=DEFAULT, InitAutomation=DEFAULT, InitArgsTarget=DEFAULT,
+                InitArgsScanType=DEFAULT, InitArgsMode=DEFAULT, InitArgsAPI=DEFAULT, InitReport=DEFAULT,
+                ParamPrint=DEFAULT, StartScanning=DEFAULT, InitializeReport=DEFAULT, SaveOutput=DEFAULT,
+                sleep=DEFAULT) as mocks:
+            mocks["InitReport"].return_value = (None, None)
+            mocks["StartScanning"].side_effect = failure
+            mocks["sleep"].side_effect = during_sleep
+            mocks["SaveOutput"].side_effect = save_failure
+            with pytest.raises(SystemExit) as stopped:
+                main()
+        return mocks, stopped.value
+
+    @pytest.mark.parametrize("failure", FAILURES, ids=["lookup", "nmap"])
+    def test_a_daemon_waits_for_its_next_round_and_then_exits_with_status_1(self, failure, capsys):
+        shown_before_the_wait = []
+
+        mocks, stopped = self.run_main(3600, failure, lambda seconds: shown_before_the_wait.append(capsys.readouterr().err))
+
+        mocks["sleep"].assert_called_once_with(3600)
+        # The reason is on stderr when the round fails, not an interval later, and the status is still a failure.
+        assert shown_before_the_wait == [f"{failure}\n"]
+        assert stopped.code == 1 and stopped.__cause__ is failure
+        # As in a single run: the output recorded so far is saved once and no report is sent.
+        mocks["SaveOutput"].assert_called_once()
+        mocks["InitializeReport"].assert_not_called()
+
+    @pytest.mark.parametrize("scan_interval", [None, 0])
+    @pytest.mark.parametrize("failure", FAILURES, ids=["lookup", "nmap"])
+    def test_a_single_run_still_ends_at_once_with_the_message(self, failure, scan_interval):
+        mocks, stopped = self.run_main(scan_interval, failure)
+
+        assert stopped.code == str(failure)
+        mocks["sleep"].assert_not_called()
+        mocks["SaveOutput"].assert_called_once()
+
+    def test_an_output_that_cannot_be_saved_does_not_skip_the_wait(self):
+        mocks, stopped = self.run_main(60, self.FAILURES[0], save_failure=OSError("disk full"))
+
+        mocks["sleep"].assert_called_once_with(60)
+        assert stopped.code == 1
 
 
 @pytest.mark.unit
