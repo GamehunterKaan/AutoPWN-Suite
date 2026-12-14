@@ -405,9 +405,9 @@ online lookups. Use `--offline` (or `--vuln-source offline`) to avoid trying NVD
 Missing or invalid local data fails explicitly rather than reporting a clean vulnerability scan:
 when NVD fails and no local database is ready, the scan stops with exit status 1 and a message that
 names both failures, and the output recorded so far is still saved. A scan whose host discovery fails
-saves its output the same way and ends with that error's text; a failed Nmap port scan ends the scan with
-its error text and saves nothing. A saved partial report goes to the usual output file, so it replaces an
-earlier report with the same name. With a scan interval (the [daemon](#install-daemon)), a scan that fails
+or whose Nmap port scan fails saves its output the same way and ends with that error's text; a target or
+option that validation refuses ends the scan with its error text before anything is scanned and saves
+nothing. A saved partial report goes to the usual output file, so it replaces an earlier report with the same name. With a scan interval (the [daemon](#install-daemon)), a scan that fails
 prints its error, waits for the interval and only then exits with status 1, so the service is not restarted
 into a new scan at once.
 Stored data remains usable without an expiry; its update time is shown in scan logs and dashboard

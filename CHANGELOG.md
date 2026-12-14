@@ -27,6 +27,9 @@ existing release summaries; they do not retroactively claim artifact signing.
   it after five seconds and a lasting failure, such as no route to the NVD, turned an hourly scan into
   continuous scanning. The reason is printed when the round fails and the output recorded so far is still
   saved; a run without a scan interval exits at once with the message, as before.
+- `README.md` says that a failed Nmap port scan saves the output recorded so far, as the CLI has done since
+  the port scan failure got its own exception. It said such a scan saves nothing, which holds only for a
+  target or option that validation refuses before anything is scanned.
 
 ### Security changes
 
@@ -38,6 +41,7 @@ existing release summaries; they do not retroactively claim artifact signing.
   security impact: what a scan sends, the saved output and the reports are unchanged.
 - No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
   CSRF handling are unchanged.
+- No security impact. The README describes which failed scans save their output; no code changes.
 - No security impact. The interface documentation is corrected; no code changes.
 
 ## [2.11.0] - 2026-12-01
