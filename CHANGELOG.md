@@ -22,12 +22,20 @@ existing release summaries; they do not retroactively claim artifact signing.
   object (`[1]`, `"x"`, `7`) instead of raising `AttributeError` for a 500. The route parses its body with
   `force=True`, so a body sent with a content type other than `application/json` skipped the dashboard-wide
   object check; every other route already refused it.
+- A daemon whose scan fails (an NVD lookup or Nmap failure) waits for its next scan interval before it exits
+  with status 1, as it already did when discovery found no hosts. It exited at once, so systemd restarted
+  it after five seconds and a lasting failure, such as no route to the NVD, turned an hourly scan into
+  continuous scanning. The reason is printed when the round fails and the output recorded so far is still
+  saved; a run without a scan interval exits at once with the message, as before.
 
 ### Security changes
 
 - `publish-pypi.yml` passes its secrets to `publish-aur.yml` with `secrets: inherit`. The called workflow can
   now reference the Docker Hub secrets too; a test checks that it references only `AUR_SSH_PRIVATE_KEY`, which
   only its `push` job uses, in the `aur` environment.
+- A failed daemon round no longer repeats the Nmap scan of the configured targets every five seconds; the
+  daemon sends at most one scan per interval whether a round succeeds, finds no hosts or fails. No other
+  security impact: what a scan sends, the saved output and the reports are unchanged.
 - No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
   CSRF handling are unchanged.
 - No security impact. The interface documentation is corrected; no code changes.
