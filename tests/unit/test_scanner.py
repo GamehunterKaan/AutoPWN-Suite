@@ -132,11 +132,43 @@ class TestPortScan:
     def test_port_scan_as_root_keeps_customflags_verbatim(self, mock_is_root, mock_port_scanner):
         mock_log = MagicMock()
 
-        PortScan("127.0.0.1", mock_log, customflags="-sA -O")
+        PortScan("127.0.0.1", mock_log, customflags="-sA -p 80")
 
         arguments = mock_port_scanner.scan.call_args.kwargs["arguments"].split()
-        assert arguments.count("-sA") == 1 and arguments.count("-O") == 2
+        assert arguments.count("-sA") == 1 and arguments.count("-p") == 1
+        assert arguments.count("-O") == 1  # the scanner's own, added because os_detection defaults to True
         mock_log.logger.assert_called_once_with("info", "Scanning 127.0.0.1 for open ports ...")
+
+    @patch("autopwn_suite.scanner.is_root", return_value=True)
+    def test_os_detection_runs_only_when_the_caller_asks_for_it(self, mock_is_root, mock_port_scanner):
+        """The dashboard passes its checkbox; an unchecked box left the scanner's -O in the command line."""
+        mock_log = MagicMock()
+
+        PortScan("127.0.0.1", mock_log, os_detection=False)
+
+        arguments = mock_port_scanner.scan.call_args.kwargs["arguments"].split()
+        assert "-O" not in arguments
+
+    @patch("autopwn_suite.scanner.is_root", return_value=True)
+    def test_os_detection_runs_once_even_when_customflags_carry_it(self, mock_is_root, mock_port_scanner):
+        """A "-O" in customflags is the same option, not a second one: the command line carries exactly one."""
+        mock_log = MagicMock()
+
+        PortScan("127.0.0.1", mock_log, customflags="-sA -O", os_detection=True)
+
+        arguments = mock_port_scanner.scan.call_args.kwargs["arguments"].split()
+        assert arguments.count("-O") == 1
+
+    @patch("autopwn_suite.scanner.is_root", return_value=True)
+    def test_a_customflags_os_flag_is_dropped_when_os_detection_is_off(self, mock_is_root, mock_port_scanner):
+        """Otherwise a caller that turns OS detection off would still send the probes with a -O in customflags."""
+        mock_log = MagicMock()
+
+        PortScan("127.0.0.1", mock_log, customflags="-sA -O -p 80", os_detection=False)
+
+        arguments = mock_port_scanner.scan.call_args.kwargs["arguments"].split()
+        assert "-O" not in arguments
+        assert "-sA" in arguments and "-p" in arguments and "80" in arguments
 
 
 @pytest.mark.unit

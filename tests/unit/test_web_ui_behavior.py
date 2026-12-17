@@ -558,6 +558,51 @@ assert.match(nodes.get('f-nmap-preview').value,/-sT/);
 """)
 
 
+def test_the_os_detection_preview_follows_the_checkbox_and_never_repeats_the_flag():
+    # #157: the preview always carried -O, so it showed OS fingerprinting for an unticked box, and the old dedup
+    # removed the checkbox's own flag instead.
+    run_js(r"""
+document.getElementById('f-target').value='192.0.2.1';
+document.getElementById('f-ports').value='22,80';
+document.getElementById('f-scantech').value='-sT';
+const os=document.getElementById('f-os');
+for (const checked of [false, true, false]) {
+  os.checked=checked;
+  updateNmapPreview();
+  const preview=nodes.get('f-nmap-preview').value;
+  assert.equal((preview.match(/(^|\s)-O(\s|$)/g)||[]).length, checked?1:0, preview);
+  assert.doesNotMatch(preview,/-O -O/);
+  // The flag sits between -Pn and -T, where the scanner puts its own.
+  assert.match(preview, checked ? /-Pn -O -T / : /-Pn -T /);
+  assert.match(preview,/-p 22,80$/);
+}
+// The profile form's preview follows its own checkbox the same way.
+document.getElementById('pf-scantech').value='-sT';
+document.getElementById('pf-speed').value='3';
+const pfos=document.getElementById('pf-os');
+for (const checked of [true, false]) {
+  pfos.checked=checked;
+  updateProfilePreview();
+  const preview=nodes.get('pf-nmap-preview').value;
+  assert.equal((preview.match(/(^|\s)-O(\s|$)/g)||[]).length, checked?1:0, preview);
+  assert.match(preview, checked ? /-Pn -O -T / : /-Pn -T /);
+}
+""")
+
+
+def test_a_scan_card_shows_the_os_flag_only_when_the_job_enabled_it():
+    run_js(r"""
+const base={target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00:00:00Z',host_count:0,port_count:0,vuln_count:0};
+scans={on:{...base,id:'on',config:{mode:'normal',speed:3,scan_technique:'-sT',os_detection:true}},
+       off:{...base,id:'off',config:{mode:'normal',speed:3,scan_technique:'-sT',os_detection:false}}};
+renderScans();
+const cards=nodes.get('tc-scans').children;
+const on=cards[0].children[0].innerHTML, off=cards[1].children[0].innerHTML;
+assert.match(on,/-Pn -O -T 3/);
+assert.doesNotMatch(off,/-O/);
+""")
+
+
 def test_a_profile_saved_with_nmap_options_shows_a_notice_and_never_applies_or_resends_them():
     run_js("""
 const shown=[];

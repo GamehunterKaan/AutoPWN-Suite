@@ -13,12 +13,19 @@ let lastHostsStr = '';
 let pollBusy = false;
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
-function _buildNmapBase(target, mode, speed, to, technique) {
+function _buildNmapBase(target, mode, speed, to, technique, osDetection) {
   // Pick the scan type flag: user-selected technique replaces default -sS
   const scanType = technique || '-sS';
-  let cmd = `nmap ${target} ${scanType} -sV --host-timeout ${to} -Pn -O -T ${speed}`;
+  // -O sits where the scanner puts it, between -Pn and -T, and only when OS detection is on.
+  const os = osDetection ? ' -O' : '';
+  let cmd = `nmap ${target} ${scanType} -sV --host-timeout ${to} -Pn${os} -T ${speed}`;
   if (mode === 'evade') cmd += ' -f -g 53 --data-length 10';
   return cmd;
+}
+function _withNmapFlags(base, flags) {
+  // The preview shows the arguments the scanner builds: its own base, then the structured flags once.
+  const combined = flags.join(' ').trim();
+  return combined ? `${base} ${combined}` : base;
 }
 function updateNmapPreview() {
   const target = document.getElementById('f-target').value.trim() || '<target>';
@@ -27,26 +34,17 @@ function updateNmapPreview() {
   const to = document.getElementById('f-timeout').value || 240;
   const tech = document.getElementById('f-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
+  const os = document.getElementById('f-os');
 
-  const base = _buildNmapBase(target, mode, speed, to, technique);
+  const base = _buildNmapBase(target, mode, speed, to, technique, !!(os && os.checked));
 
   const flags = [];
   const ports = document.getElementById('f-ports');
   if (ports && ports.value.trim()) flags.push('-p ' + ports.value.trim());
   const vint = document.getElementById('f-vint');
   if (vint && vint.value) flags.push('--version-intensity ' + vint.value);
-  const os = document.getElementById('f-os');
-  if (os && os.checked) flags.push('-O');
 
-  const combinedFlags = flags.join(' ').trim();
-  let previewCmd = base;
-  if (combinedFlags) {
-    let previewFlags = combinedFlags;
-    if (previewCmd.includes('-O') && previewFlags.includes('-O')) {
-      previewFlags = previewFlags.replace(/(^|\s)-O(\s|$)/g, ' ').trim();
-    }
-    if (previewFlags) previewCmd += ' ' + previewFlags;
-  }
+  const previewCmd = _withNmapFlags(base, flags);
 
   const previewEl = document.getElementById('f-nmap-preview');
   if (previewEl) previewEl.value = previewCmd.trim();
@@ -57,26 +55,17 @@ function updateProfilePreview() {
   const to = document.getElementById('pf-timeout').value || 240;
   const tech = document.getElementById('pf-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
+  const os = document.getElementById('pf-os');
 
-  const base = _buildNmapBase('<target>', mode, speed, to, technique);
+  const base = _buildNmapBase('<target>', mode, speed, to, technique, !!(os && os.checked));
 
   const flags = [];
   const ports = document.getElementById('pf-ports');
   if (ports && ports.value.trim()) flags.push('-p ' + ports.value.trim());
   const vint = document.getElementById('pf-vint');
   if (vint && vint.value) flags.push('--version-intensity ' + vint.value);
-  const os = document.getElementById('pf-os');
-  if (os && os.checked) flags.push('-O');
 
-  const combinedFlags = flags.join(' ').trim();
-  let previewCmd = base;
-  if (combinedFlags) {
-    let previewFlags = combinedFlags;
-    if (previewCmd.includes('-O') && previewFlags.includes('-O')) {
-      previewFlags = previewFlags.replace(/(^|\s)-O(\s|$)/g, ' ').trim();
-    }
-    if (previewFlags) previewCmd += ' ' + previewFlags;
-  }
+  const previewCmd = _withNmapFlags(base, flags);
 
   const previewEl = document.getElementById('pf-nmap-preview');
   if (previewEl) previewEl.value = previewCmd.trim();
@@ -797,7 +786,7 @@ function renderScans(){
   jobs.forEach(job=>{
     const running = job.status==='running'||job.status==='stopping';
     const c = job.config||{};
-    let base = _buildNmapBase(job.target, c.mode||'normal', c.speed??3, c.host_timeout||240, c.scan_technique||'');
+    let base = _buildNmapBase(job.target, c.mode||'normal', c.speed??3, c.host_timeout||240, c.scan_technique||'', !!c.os_detection);
     if(c.ports) base += ' -p ' + c.ports;
     if(c.version_intensity != null && c.version_intensity !== '') base += ' --version-intensity ' + c.version_intensity;
     if(c.scan_ports === false && c.scan_web) base = window.i18n.t('scan.website_scan_summary', {count: Object.values(c.web_options?.checks || {}).filter(Boolean).length});
