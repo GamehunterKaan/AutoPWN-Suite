@@ -123,7 +123,7 @@ def StartScanning(
         web_scan_result = None
         if ScanPorts:
             PortScanResults = PortScan(
-                host, log, args.speed, args.host_timeout, scanmode, args.nmap_flags
+                host, log, args.speed, args.host_timeout, scanmode, args.nmap_flags, os_detection=True
             )
             PortArray = AnalyseScanResults(PortScanResults, log, console, host)
             web_ports = PortArray

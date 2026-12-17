@@ -196,7 +196,9 @@ spaces inside, `T:`/`U:` prefixes or `-` shorthand; `version_intensity` is an in
 fields are integers. A value outside these lists is refused with
 400, so no field can carry an Nmap option or a second argument, and a target whose parts start with `-`
 is refused as well. In a job's `config`, `nmap_flags` is the argument string the dashboard built from
-those fields. A profile or schedule saved by an earlier release that holds Nmap options, or a technique
+those fields. `os_detection` decides whether the port scan passes Nmap `-O`: `true` adds it once, `false`
+runs the scan without it, and the command line never carries more than one. A profile or schedule saved by
+an earlier release that holds Nmap options, or a technique
 or ports outside the lists above, is kept as it was and never used: at startup a copy of the file is
 set aside as `<name>.corrupt-<UTC timestamp>` (one copy of an identical file), a schedule that uses it is
 disabled when it next comes due with one log line that names the reason, and nothing scans with it.

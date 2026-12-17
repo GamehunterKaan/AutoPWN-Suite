@@ -9,6 +9,10 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- The dashboard's OS Detection checkbox now decides whether a port scan runs Nmap's `-O`. The scanner added it
+  whenever it ran as root, so an unticked box still sent OS fingerprinting probes, and ticking it only gave Nmap a
+  second `-O`. The scan form's preview and the scan cards showed `-O` for the same reason and now follow the
+  setting; the command line keeps at most one. The CLI is unchanged: it still runs `-O` as root.
 - A stable release run now updates the AUR package. The release workflow called `publish-aur.yml` without passing
   it any secrets, so its push job saw no `AUR_SSH_PRIVATE_KEY` and failed for v2.11.0, which was pushed by a
   manual run instead.
@@ -41,6 +45,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   security impact: what a scan sends, the saved output and the reports are unchanged.
 - No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
   CSRF handling are unchanged.
+- No security impact. A scan from the dashboard no longer sends OS fingerprinting probes when its OS Detection
+  checkbox is unticked; sign-in, the routes and the arguments built from the structured fields are unchanged.
 - No security impact. The README describes which failed scans save their output; no code changes.
 - No security impact. The interface documentation is corrected; no code changes.
 

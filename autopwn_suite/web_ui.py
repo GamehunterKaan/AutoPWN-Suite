@@ -1662,6 +1662,7 @@ def _run_scan(job: ScanJob) -> None:
                 nm = job._network_results.get(host_ip)
                 if nm is None:
                     nm = PortScan(host_ip, log, speed, host_timeout, scanmode, nmap_flags,
+                                  os_detection=bool(config.get("os_detection")),
                                   progress=lambda task, percent: job.set_progress("port_scan", task, percent=percent),
                                   should_stop=job.should_stop)
                     job.record_nmap_command(nm.scan_command())

@@ -92,7 +92,7 @@ def PortScan(
     host_timeout=240,
     mode=ScanMode.Normal,
     customflags="",
-    *, progress=None, should_stop=None,
+    *, os_detection=True, progress=None, should_stop=None,
 ) -> PortScanner:
 
     log.logger("info", _("Scanning {target} for open ports ...").format(target=target))
@@ -103,14 +103,20 @@ def PortScan(
     import re as _re
     _has_scan_type = bool(_re.search(r'-s[STAUWMNFX]', customflags))
     default_scan = [] if _has_scan_type else ["-sS"]
+    # The caller decides whether OS detection runs: the dashboard passes its checkbox, and the CLI passes True, which
+    # keeps the -O it has always run as root. A "-O" that customflags carries is taken out here and added back below
+    # only when it was asked for, so one setting runs the option once instead of leaving it on with the setting off.
+    os_flag = _re.compile(r'(?<!\S)-O(?!\S)')
+    os_scan = ["-O"] if os_detection else []
     try:
         if is_root():
+            customflags = os_flag.sub("", customflags)
             base_flags = default_scan + [
                 "-sV",
                 "--host-timeout",
                 str(host_timeout),
                 "-Pn",
-                "-O",
+                *os_scan,
                 "-T",
                 str(scanspeed),
             ]
