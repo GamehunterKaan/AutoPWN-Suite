@@ -26,10 +26,21 @@
    binaries, and signs/verifies the image digest, the release manifest and the
    binary checksums using GitHub OIDC and Cosign. A second workflow publishes the
    same commit to PyPI.
+   Approve the Windows binary's signing request in SignPath when the run submits it: the `authenticode` job
+   waits up to an hour, and nothing is pushed to Docker Hub or uploaded to the release before it succeeds. If
+   it times out, re-run the failed jobs, which submits a new request.
 5. Check every publishing/signing/upload step succeeds. Download the uploaded
    artifacts and independently verify signatures/hashes with the procedure below
    before claiming signed distribution. A configured workflow alone is not proof
    that an existing release is signed. Confirm the new version appears on PyPI.
+
+One-time SignPath setup: the SignPath Foundation organization holds the project `AutoPWN-Suite` with the
+repository URL, GitHub.com linked as its trusted build system, the artifact configuration `initial` (a single
+PE file), the policies `release-signing` (the SignPath Foundation certificate in SignPath's HSM, approval
+required, trusted build system and origin verification required) and `test-signing` (a test certificate), and the
+CI user `CI builds`, which may submit to both. Its API token is stored only as the `SIGNPATH_API_TOKEN` secret of
+the GitHub environment `signpath`; restrict that environment's deployment rules to `v*` tags and `main`, as for
+`aur`. Everyone with access to the SignPath organization or the repository uses multi-factor authentication.
 
 One-time PyPI setup (the project `autopwn-suite` already exists and is owned by the
 maintainer account): add a trusted publisher on pypi.org with owner
@@ -69,9 +80,21 @@ built it (`scripts/smoke_install.py`: version check, then the dashboard serves i
 sign-in page), and `scripts/binary_sbom.py` writes a CycloneDX SBOM of that
 platform's bundled Python packages, PyInstaller and the interpreter. Because the inputs are pinned and no
 library of the runner is bundled, anyone can rebuild a binary and compare its SHA-256 with `SHA256SUMS`
-([how](BUILDING.md#rebuilding-a-standalone-binary)). The binaries
-are not code-signed for Windows (Authenticode) or macOS (notarization); release
-signatures are Sigstore signatures only. The signing job is the only job in
+([how](BUILDING.md#rebuilding-a-standalone-binary)); the signed Windows binary is compared with
+`scripts/authenticode.py` instead. The macOS binary is not notarized.
+
+The `authenticode` job signs the Windows binary with Authenticode before anything is pushed or published. It
+uploads the double-built exe as an artifact of the run and submits it to SignPath (organization
+`a4fc2ecf-2c42-43a9-9b75-fadff88b5a9b`, project `AutoPWN-Suite`, artifact configuration `initial`): a stable
+version goes to the `release-signing` policy and the SignPath Foundation certificate, a prerelease to the
+`test-signing` policy and its test certificate, which Windows does not trust. For `release-signing`, SignPath
+checks that the artifact comes from a GitHub-hosted run of this repository and waits until an approver approves
+the request; the job waits up to an hour. The job then requires, for a stable release, a valid signature
+whose signer is SignPath Foundation, checks with `scripts/authenticode.py` that the signed file is the
+double-built binary plus a signature and nothing else, smoke-tests the signed file and reports its SHA-256. The
+`sign` job publishes that file in place of the unsigned one and checks its hash before it writes `SHA256SUMS` and
+the manifest. The `authenticode` job holds only `SIGNPATH_API_TOKEN`, a secret of the `signpath` environment, and
+`contents: read` and `actions: read`. The Sigstore signing job is the only job in
 `publish-docker.yml` that holds `id-token:write`; keep signing there so the
 certificate identity stays the `publish-docker.yml` workflow.
 
@@ -349,8 +372,11 @@ chmod +x autopwn-suite-vVERSION-linux-amd64
 ```
 
 On macOS use `shasum -a 256 -c` and on Windows compare `Get-FileHash` output with
-the matching `SHA256SUMS` line. The binaries are not signed for Windows or macOS:
-SmartScreen warns about an unrecognized app, and macOS may need
+the matching `SHA256SUMS` line. From v2.11.1 the Windows binary of a stable release is also
+Authenticode-signed: `Get-AuthenticodeSignature autopwn-suite-vVERSION-windows-amd64.exe` reports `Valid` and a
+signer whose subject starts with `CN=SignPath Foundation`. SmartScreen can still warn about an unrecognized app
+until the certificate builds up reputation. A prerelease's Windows binary carries a test signature that Windows
+does not trust. The macOS binary is not notarized, and macOS may need
 `xattr -d com.apple.quarantine <file>` after you have verified it.
 
 The provenance attests the manifest, which in turn binds every file's hash. It records the

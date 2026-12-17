@@ -1127,3 +1127,29 @@ def test_the_nvd_retry_pause_is_bounded_for_any_retry_after_header():
         pause = _retry_delay(response, rng.randint(0, 2), rng.choice([0.1, 8]))
         assert isinstance(pause, (int, float)) and not isinstance(pause, bool) and 0 <= pause <= _RETRY_LIMIT
     assert _retry_delay(SimpleNamespace(status_code=429, headers={"Retry-After": "7"}), 0, 0.1) == 7
+
+def test_the_signed_binary_check_only_reports_a_reason_or_raises_value_error():
+    """SignPath returns the signed Windows binary; the release compares it with the build before publishing it."""
+    from tests.unit.test_authenticode import authenticode, pe_file, sign
+    rng = random.Random(SEED)
+    unsigned = pe_file()
+    signed = sign(unsigned)
+    outcomes = set()
+    for _ in range(3000):
+        data = bytearray(rng.choice([signed, unsigned]))
+        for _ in range(rng.randint(1, 4)):
+            action = rng.choice(["flip", "truncate", "append", "header"])
+            if action == "flip" and data:
+                data[rng.randrange(len(data))] = rng.randrange(256)
+            elif action == "truncate":
+                del data[rng.randrange(len(data) + 1):]
+            elif action == "append":
+                data += bytes(rng.randrange(256) for _ in range(rng.randint(1, 9)))
+            elif len(data) >= 0x40:
+                data[rng.randrange(0x40, min(len(data), 0x40 + 24 + 240))] = rng.choice([0, 0xFF, 0x0B, 0x02, 0x10])
+        try:
+            reason = authenticode.compare(unsigned, bytes(data))
+            outcomes.add("match" if reason is None else "refused")
+        except ValueError:
+            outcomes.add("invalid")
+    assert outcomes == {"match", "refused", "invalid"}

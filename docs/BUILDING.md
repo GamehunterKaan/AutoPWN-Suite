@@ -240,6 +240,19 @@ python scripts/build_binary.py --target linux-amd64 --work-dir "$HOME/autopwn-bu
 sha256sum autopwn-suite    # compare with the autopwn-suite-vVERSION-linux-amd64 line of the signed SHA256SUMS
 ```
 
+The Windows binary of a release (from v2.11.1) is Authenticode-signed after this build. Signing appends the
+signature, pads the file before it to a multiple of 8 bytes and rewrites the PE checksum, and removing the signature
+leaves the padding and the checksum, so the published file's SHA-256 never equals a rebuild's. Check its line in the
+signed `SHA256SUMS` first, then compare it with your Windows rebuild:
+
+```sh
+python scripts/authenticode.py autopwn-suite.exe autopwn-suite-vVERSION-windows-amd64.exe
+```
+
+It exits 0 only when the published file is the rebuilt binary plus a signature: every other byte, including the
+headers apart from the checksum and the signature's location, must match. The release workflow runs the same
+check against its own build before it publishes the signed file.
+
 Limits: the build must run on the target platform (Windows binaries on Windows, macOS binaries on
 macOS, and so on); the Linux binaries link the C library and zlib of the machine that runs them,
 which is not an input of the build; a changed interpreter archive, requirement or PyInstaller

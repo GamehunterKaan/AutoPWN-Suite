@@ -9,6 +9,11 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- The Windows binary of a stable release is Authenticode-signed with the SignPath Foundation certificate through
+  SignPath ([code signing policy](https://github.com/GamehunterKaan/AutoPWN-Suite#code-signing-policy)); a prerelease's Windows binary gets SignPath's
+  test signature, which Windows does not trust. The release notes carry SignPath's attribution. To compare a
+  rebuild with the signed file, `scripts/authenticode.py` checks that it is the build plus a signature and
+  nothing else ([how](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md#rebuilding-a-standalone-binary)). The macOS binary is still not notarized.
 - The dashboard's OS Detection checkbox now decides whether a port scan run as root uses Nmap's `-O`; without root
   the scanner still drops `-O` with a warning. The scanner added it whenever it ran as root, so an unticked box
   still sent OS fingerprinting probes, and ticking it only gave Nmap a second `-O`. The scan form's preview and the scan cards showed `-O` for the same reason and now follow the
@@ -42,6 +47,13 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Security changes
 
+- A new `authenticode` job in `publish-docker.yml` submits the double-built Windows binary to SignPath with the
+  new `SIGNPATH_API_TOKEN` secret of the `signpath` environment, the only secret it holds (with `contents: read`
+  and `actions: read`). For a stable release SignPath verifies that the binary is an artifact of a GitHub-hosted
+  run of this repository and signs it only after an approver approves. The job requires a valid SignPath
+  Foundation signature, refuses a signed file that differs from the build outside the signature, and smoke-tests
+  it; the Docker push and the Sigstore signing wait for it, and `SHA256SUMS` and the signed manifest bind the
+  signed file, whose hash the signing job checks.
 - `publish-pypi.yml` passes its secrets to `publish-aur.yml` with `secrets: inherit`. The called workflow can
   now reference the Docker Hub secrets too; a test checks that it references only `AUR_SSH_PRIVATE_KEY`, which
   only its `push` job uses, in the `aur` environment.

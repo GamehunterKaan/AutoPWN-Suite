@@ -580,9 +580,10 @@ chmod +x autopwn-suite-v2.11.1-linux-amd64
 ./autopwn-suite-v2.11.1-linux-amd64 --help
 ```
 
-The binaries are checksum-verified and Sigstore-signed but not code-signed for Windows or
-macOS, so on first run Windows SmartScreen shows an "unrecognized app" warning
-(**More info**, then **Run anyway**) and macOS may block the file until you run
+The binaries are checksum-verified and Sigstore-signed. From v2.11.1 the Windows binary of a stable
+release is also Authenticode-signed by SignPath Foundation (see [Code signing policy](#code-signing-policy));
+Windows SmartScreen can still show an "unrecognized app" warning while the certificate builds up reputation
+(**More info**, then **Run anyway**). The macOS binary is not notarized, so macOS may block the file until you run
 `xattr -d com.apple.quarantine <file>`. Only do this for a file whose signature and
 checksum you verified. Rename the file to `autopwn-suite` and place it on your `PATH`
 if you want the short command.
@@ -829,6 +830,27 @@ running the locally built image. The Compose file runs a published image.
 
 Pull requests with suggested changes and fixes are welcome directly: you do not need to open an issue or ask first. [Click here for more info!](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/.github/CONTRIBUTING.md)
 
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+The Windows binary of each stable release, from v2.11.1, is signed through SignPath. The release workflow builds
+it twice from the reviewed, tagged source and requires identical bytes, SignPath checks that the file comes from
+that workflow run of this repository, and the release workflow checks that the signed file is the build plus a
+signature before it publishes it ([how releases are built and signed](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/RELEASING.md)).
+
+- Committers and reviewers: the [members of the project](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/GOVERNANCE.md#members-with-sensitive-access).
+  Every change reaches `main` through a pull request approved by a person who is neither its author nor its last
+  pusher.
+- Approvers: [Kaan Gültekin (@GamehunterKaan)](https://github.com/GamehunterKaan) approves each signing request.
+
+Privacy: AutoPWN Suite collects no telemetry and sends nothing to its authors. Besides the targets its operator
+scans, it contacts online services for the features its operator uses: the NVD for vulnerability data,
+Exploit-DB for exploit downloads, GitHub, PyPI and Sigstore for update checks and updates (the dashboard checks
+GitHub automatically unless that switch is off), connectivity checks, automatic Nmap installation, and the email
+server and webhook its operator configures. Offline mode turns these off.
 
 ## License
 

@@ -27,7 +27,9 @@ workflow receive OIDC and only publication receives release-write permissions. D
 Hub push/sign access uses the repository secrets `DOCKERHUB_USERNAME` and
 `DOCKERHUB_TOKEN`. The AUR package is pushed by the `push` job of `publish-aur.yml`
 with the SSH key `AUR_SSH_PRIVATE_KEY` of the `aur` environment; it can change only
-that AUR package. An OIDC identity signs release artifacts through Sigstore; no
+that AUR package. The `authenticode` job of `publish-docker.yml` submits the Windows binary to
+SignPath with the API token `SIGNPATH_API_TOKEN` of the `signpath` environment; SignPath signs it with the SignPath
+Foundation certificate only after the owner approves the request. An OIDC identity signs release artifacts through Sigstore; no
 long-lived signing key is stored. The Scorecard workflow (`scorecard.yml`) uses its
 OIDC token only to publish its results to the OpenSSF API and has
 `security-events: write` only to upload them to code scanning; it holds no secret and
