@@ -5,7 +5,7 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
-## [2.11.1] - 2026-12-17
+## [2.11.1-rc.1] - 2026-12-18
 
 ### Functional changes
 
