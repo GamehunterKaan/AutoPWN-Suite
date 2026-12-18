@@ -96,7 +96,10 @@ scratch and fails unless both binaries are identical. The script:
 
 `packaging/autopwn-suite.spec` bundles the dashboard assets, the data files, the two
 sources the proof-of-concept generator reads as text, `LICENSE`, `NOTICE` and the
-metadata of every bundled package, and runs the interpreter in UTF-8 mode. It leaves out what
+metadata of every bundled package, and runs the interpreter in UTF-8 mode. The Windows binary gets the project
+logo as its icon from `packaging/autopwn-suite.ico`, which holds `images/logo.png` at 16 to 256 pixels
+(regenerate it with Pillow: `Image.open("images/logo.png").save("packaging/autopwn-suite.ico", sizes=[(16, 16), (24, 24),
+(32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])`). It leaves out what
 the installer recorded about the build machine (`RECORD`, `INSTALLER`: they hold the path of the
 virtual environment), the build machine's `libgcc_s` (every glibc system provides it) and the Windows Universal
 C Runtime (Windows 10 provides it; PyInstaller copies it only when the Windows SDK is installed). The
