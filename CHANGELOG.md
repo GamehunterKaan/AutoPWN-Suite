@@ -5,13 +5,19 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
-## [Unreleased]
+## [2.11.1-rc.1] - 2026-12-18
 
 ### Functional changes
 
-- The dashboard's OS Detection checkbox now decides whether a port scan runs Nmap's `-O`. The scanner added it
-  whenever it ran as root, so an unticked box still sent OS fingerprinting probes, and ticking it only gave Nmap a
-  second `-O`. The scan form's preview and the scan cards showed `-O` for the same reason and now follow the
+- The Windows binary of a stable release is Authenticode-signed with the SignPath Foundation certificate through
+  SignPath ([code signing policy](https://github.com/GamehunterKaan/AutoPWN-Suite#code-signing-policy)); a prerelease's Windows binary gets SignPath's
+  test signature, which Windows does not trust. The release notes carry SignPath's attribution. To compare a
+  rebuild with the signed file, `scripts/authenticode.py` checks that it is the build plus a signature and
+  nothing else ([how](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md#rebuilding-a-standalone-binary)). The macOS binary is still not notarized.
+- The Windows binary shows the AutoPWN Suite logo as its icon instead of PyInstaller's default icon.
+- The dashboard's OS Detection checkbox now decides whether a port scan run as root uses Nmap's `-O`; without root
+  the scanner still drops `-O` with a warning. The scanner added it whenever it ran as root, so an unticked box
+  still sent OS fingerprinting probes, and ticking it only gave Nmap a second `-O`. The scan form's preview and the scan cards showed `-O` for the same reason and now follow the
   setting; the command line keeps at most one. The CLI is unchanged: it still runs `-O` as root.
 - A stable release run now updates the AUR package. The release workflow called `publish-aur.yml` without passing
   it any secrets, so its push job saw no `AUR_SSH_PRIVATE_KEY` and failed for v2.11.0, which was pushed by a
@@ -25,7 +31,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `POST /api/scan/stop` answers 400 `invalid_json_body` when the request body is valid JSON that is not an
   object (`[1]`, `"x"`, `7`) instead of raising `AttributeError` for a 500. The route parses its body with
   `force=True`, so a body sent with a content type other than `application/json` skipped the dashboard-wide
-  object check; every other route already refused it.
+  object check; every other route already refused it, or read a falsy one (`[]`, `0`, `""`, `false`) as an
+  empty object.
 - A daemon whose scan fails (an NVD lookup or Nmap failure) waits for its next scan interval before it exits
   with status 1, as it already did when discovery found no hosts. It exited at once, so systemd restarted
   it after five seconds and a lasting failure, such as no route to the NVD, turned an hourly scan into
@@ -33,15 +40,29 @@ existing release summaries; they do not retroactively claim artifact signing.
   saved; a run without a scan interval exits at once with the message, as before.
 - `README.md` says that a failed Nmap port scan saves the output recorded so far, as the CLI has done since
   the port scan failure got its own exception. It said such a scan saves nothing, which holds only for a
-  target or option that validation refuses before anything is scanned.
+  target or Nmap option that validation refuses.
+- Documentation corrections: `docs/INTERFACES.md` says that `os_detection` adds `-O` only as root (without root
+  the scanner drops it with a warning) and that `POST /api/scan/stop` accepts a `null` body. `README.md` says
+  that a refused Nmap option ends a scan after host discovery and that a daemon exits at once on a refused
+  target or option. `docs/CONTINUITY.md` says that the sign jobs use the Docker Hub secrets too.
 
 ### Security changes
 
+- A new `authenticode` job in `publish-docker.yml` submits the double-built Windows binary to SignPath with the
+  new `SIGNPATH_API_TOKEN` secret of the `signpath` environment, the only secret it holds (with `contents: read`
+  and `actions: read`). For a stable release SignPath verifies that the binary is an artifact of a GitHub-hosted
+  run of this repository and signs it only after an approver approves. The job requires a valid SignPath
+  Foundation signature, refuses a signed file that differs from the build outside the signature, and smoke-tests
+  it; the Docker push and the Sigstore signing wait for it, and `SHA256SUMS` and the signed manifest bind the
+  signed file, whose hash the signing job checks.
+- No security impact. The Windows binary carries the project logo as its icon; the build stays reproducible and
+  bundles nothing else.
 - `publish-pypi.yml` passes its secrets to `publish-aur.yml` with `secrets: inherit`. The called workflow can
   now reference the Docker Hub secrets too; a test checks that it references only `AUR_SSH_PRIVATE_KEY`, which
   only its `push` job uses, in the `aur` environment.
 - A failed daemon round no longer repeats the Nmap scan of the configured targets every five seconds; the
-  daemon sends at most one scan per interval whether a round succeeds, finds no hosts or fails. No other
+  daemon sends at most one scan per interval whether a round succeeds, finds no hosts or fails in a lookup,
+  host discovery or the port scan (a refused target or Nmap option still exits at once). No other
   security impact: what a scan sends, the saved output and the reports are unchanged.
 - No security impact. The dashboard only reports failed requests it already sent; requests, sign-in and
   CSRF handling are unchanged.
@@ -49,6 +70,7 @@ existing release summaries; they do not retroactively claim artifact signing.
   checkbox is unticked; sign-in, the routes and the arguments built from the structured fields are unchanged.
 - No security impact. The README describes which failed scans save their output; no code changes.
 - No security impact. The interface documentation is corrected; no code changes.
+- No security impact. The README, interface and continuity documentation are corrected; no code changes.
 
 ## [2.11.0] - 2026-12-01
 

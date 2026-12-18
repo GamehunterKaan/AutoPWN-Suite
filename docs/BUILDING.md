@@ -96,7 +96,10 @@ scratch and fails unless both binaries are identical. The script:
 
 `packaging/autopwn-suite.spec` bundles the dashboard assets, the data files, the two
 sources the proof-of-concept generator reads as text, `LICENSE`, `NOTICE` and the
-metadata of every bundled package, and runs the interpreter in UTF-8 mode. It leaves out what
+metadata of every bundled package, and runs the interpreter in UTF-8 mode. The Windows binary gets the project
+logo as its icon from `packaging/autopwn-suite.ico`, which holds `images/logo.png` at 16 to 256 pixels
+(regenerate it with Pillow: `Image.open("images/logo.png").save("packaging/autopwn-suite.ico", sizes=[(16, 16), (24, 24),
+(32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])`). It leaves out what
 the installer recorded about the build machine (`RECORD`, `INSTALLER`: they hold the path of the
 virtual environment), the build machine's `libgcc_s` (every glibc system provides it) and the Windows Universal
 C Runtime (Windows 10 provides it; PyInstaller copies it only when the Windows SDK is installed). The
@@ -239,6 +242,19 @@ python scripts/build_binary.py --target linux-amd64 --work-dir "$HOME/autopwn-bu
   --source-date-epoch "$(git log -1 --format=%ct)" --output autopwn-suite
 sha256sum autopwn-suite    # compare with the autopwn-suite-vVERSION-linux-amd64 line of the signed SHA256SUMS
 ```
+
+The Windows binary of a release (from v2.11.1) is Authenticode-signed after this build. Signing appends the
+signature, pads the file before it to a multiple of 8 bytes and rewrites the PE checksum, and removing the signature
+leaves the padding and the checksum, so the published file's SHA-256 never equals a rebuild's. Check its line in the
+signed `SHA256SUMS` first, then compare it with your Windows rebuild:
+
+```sh
+python scripts/authenticode.py autopwn-suite.exe autopwn-suite-vVERSION-windows-amd64.exe
+```
+
+It exits 0 only when the published file is the rebuilt binary plus a signature: every other byte, including the
+headers apart from the checksum and the signature's location, must match. The release workflow runs the same
+check against its own build before it publishes the signed file.
 
 Limits: the build must run on the target platform (Windows binaries on Windows, macOS binaries on
 macOS, and so on); the Linux binaries link the C library and zlib of the machine that runs them,

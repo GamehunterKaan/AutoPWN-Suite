@@ -88,6 +88,86 @@ jobs:
       source-artifact: release-source
       source-date-epoch: ${{ needs.validate.outputs.source_date_epoch }}
 
+  authenticode:
+    # SignPath signs the Windows binary with an Authenticode certificate. The job holds only the SignPath token, which
+    # lives in the signpath environment; SignPath verifies that the binary is an artifact of this run on a
+    # GitHub-hosted runner of this repository, and a release needs a SignPath approver's approval before it is signed.
+    needs: [validate, binaries]
+    runs-on: windows-2022
+    environment: signpath
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha256: ${{ steps.check.outputs.sha256 }}
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binary-windows-amd64
+          path: ${{ runner.temp }}/unsigned
+      - name: Choose the signing policy
+        id: policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only a stable release gets the SignPath Foundation certificate; a prerelease is signed with the test one.
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then slug=release-signing; else slug=test-signing; fi
+          printf 'slug=%s\nname=autopwn-suite-v%s-windows-amd64.exe\n' "$slug" "$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          path: ${{ runner.temp }}/unsigned/${{ steps.policy.outputs.name }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: a4fc2ecf-2c42-43a9-9b75-fadff88b5a9b
+          project-slug: AutoPWN-Suite
+          signing-policy-slug: ${{ steps.policy.outputs.slug }}
+          artifact-configuration-slug: initial
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed
+          skip-decompress: true
+      - name: Check the signature, that the signed file is the reproducible build, and that it runs
+        id: check
+        shell: pwsh
+        env:
+          POLICY: ${{ steps.policy.outputs.slug }}
+          NAME: ${{ steps.policy.outputs.name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $unsigned = Join-Path $env:RUNNER_TEMP "unsigned/$env:NAME"
+          $signed = Join-Path $env:RUNNER_TEMP "signed/$env:NAME"
+          $signature = Get-AuthenticodeSignature -LiteralPath $signed
+          if ($signature.SignatureType -ne 'Authenticode' -or -not $signature.SignerCertificate) { throw 'The binary carries no Authenticode signature.' }
+          # The test certificate does not chain to a trusted root, so only the release certificate must verify.
+          if ($env:POLICY -eq 'release-signing' -and ($signature.Status -ne 'Valid' -or
+              $signature.SignerCertificate.Subject -notmatch '(^|, )CN=SignPath Foundation(,|$)')) {
+            throw "The release signature does not verify as SignPath Foundation: $($signature.Status)"
+          }
+          python scripts/authenticode.py $unsigned $signed
+          if ($LASTEXITCODE -ne 0) { throw 'The signed binary is not the reproducible build.' }
+          python scripts/smoke_install.py $env:VERSION $signed
+          if ($LASTEXITCODE -ne 0) { throw 'The signed binary failed its smoke test.' }
+          "sha256=$((Get-FileHash -LiteralPath $signed -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: authenticode-windows-amd64
+          path: ${{ runner.temp }}/signed/${{ steps.policy.outputs.name }}
+          if-no-files-found: error
+          retention-days: 7
+
   build:
     needs: [validate, source-security]
     runs-on: ubuntu-latest
@@ -159,7 +239,7 @@ jobs:
           if-no-files-found: error
 
   push:
-    needs: [validate, build, dynamic-analysis, binaries]
+    needs: [validate, build, dynamic-analysis, binaries, authenticode]
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
@@ -195,7 +275,7 @@ jobs:
           printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
 
   sign:
-    needs: [validate, push, binaries]
+    needs: [validate, push, binaries, authenticode]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -219,6 +299,12 @@ jobs:
           pattern: binary-*
           path: assets
           merge-multiple: true
+      - name: Replace the unsigned Windows binary with the signed one
+        run: rm "assets/autopwn-suite-$RELEASE_TAG-windows-amd64.exe"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: authenticode-windows-amd64
+          path: assets
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -230,8 +316,10 @@ jobs:
         env:
           IMAGE: ${{ needs.validate.outputs.image }}
           DIGEST: ${{ needs.push.outputs.digest }}
+          SIGNED_SHA256: ${{ needs.authenticode.outputs.sha256 }}
         run: |
           set -euo pipefail
+          echo "$SIGNED_SHA256  assets/autopwn-suite-$RELEASE_TAG-windows-amd64.exe" | sha256sum --check --strict
           python scripts/release_assets.py manifest --tag "$RELEASE_TAG" --output assets --image "$IMAGE" --digest "$DIGEST" --binaries
           identity="https://github.com/$GITHUB_WORKFLOW_REF"
           cosign sign --yes "$IMAGE@$DIGEST"

@@ -25,6 +25,13 @@ quarterly, on role changes, and immediately after a suspected compromise.
   `publish-pypi.yml` with `secrets: inherit`, because a called workflow otherwise sees
   no secret, not even its environment's; the Docker Hub secrets thereby become
   available to it too, and a test keeps `AUR_SSH_PRIVATE_KEY` the only secret it references.
+  The Windows binary is signed through SignPath with `SIGNPATH_API_TOKEN`, the API token of the SignPath CI user
+  `CI builds`, a submitter of the `AutoPWN-Suite` project's signing policies. It is stored only as a
+  secret of the `signpath` environment, and only the `authenticode` job of `publish-docker.yml` references it; a
+  test keeps it there. With the token, a release signature still needs an artifact of a GitHub-hosted run of this
+  repository and an approver's approval in SignPath; the `test-signing` policy checks neither, but its test
+  certificate is not trusted by Windows. If it leaks, revoke it
+  in SignPath (the CI user's page), create a new one and replace the secret.
   The CodeQL workflows use only their job token: `codeql-upload.yml` holds `security-events: write` to
   upload a pull request's results and holds no secret; it never checks out pull request code.
 - Never commit secrets, recovery codes, private keys, `.env` values, scanner

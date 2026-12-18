@@ -66,6 +66,9 @@ executable = EXE(  # noqa: F821
     # whenever output is redirected, because rich then writes through the legacy console code page.
     [("X utf8", None, "OPTION")],
     name="autopwn-suite",
+    # The project logo (images/logo.png) at 16 to 256 pixels; without it Windows shows PyInstaller's icon. The
+    # other binaries are built without one, as before.
+    icon=str(root / "packaging" / "autopwn-suite.ico") if os.name == "nt" else None,
     console=True,
     upx=False,
 )
