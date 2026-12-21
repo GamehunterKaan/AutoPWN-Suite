@@ -346,6 +346,16 @@ class TestConfigPrecedence:
     def test_flags_win_where_the_config_key_has_another_name(self, temp_file, config, argv, attribute, expected):
         assert getattr(self.load(temp_file, config, *argv), attribute) == expected
 
+    def test_a_typed_host_file_wins_over_a_config_target(self, temp_file):
+        hosts = temp_file("hosts.txt", "192.0.2.1\n")
+        args = self.load(temp_file, "[AUTOPWN]\ntarget = 192.0.2.99\n", "-hf", str(hosts))
+        assert InitArgsTarget(args, MagicMock()) == ["192.0.2.1"]
+
+    @pytest.mark.parametrize("config", ["[REPORT]\noutput = from_config\n", "[REPORT]\noutput = from_config\noutputfolder = other\n"])
+    def test_a_typed_output_folder_wins_over_a_config_output(self, temp_file, config):
+        args = self.load(temp_file, config, "-of", "typed")
+        assert (args.output, args.output_folder) == (self.load(temp_file, "[AUTOPWN]\n").output, "typed")
+
     def test_the_config_file_wins_over_an_environment_default(self, temp_file, monkeypatch):
         monkeypatch.setenv("AUTOPWN_WEB_PORT", "9090")
         assert self.load(temp_file, "[WEBUI]\nport = 9191\n").web_port == 9191

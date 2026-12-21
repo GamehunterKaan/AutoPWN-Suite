@@ -832,6 +832,9 @@ def InitArgsConf(args, log) -> None:
         return
 
     typed_flags = getattr(args, "typed_flags", frozenset())
+    # A target is used before a host file and an output path before an output folder, so a typed flag also
+    # replaces the config option that would be used before it.
+    replaced_by = {"target": "host_file", "output": "output_folder"}
 
     try:
         # Secrets, paths, Nmap flags and webhook URLs are case sensitive and may
@@ -911,7 +914,7 @@ def InitArgsConf(args, log) -> None:
                     raise ValueError(_("Invalid value for {section}.{option}").format(section=section, option=option))
                 if attribute == "report" and value in ("", "none"):
                     value = None
-                if attribute not in typed_flags:
+                if attribute not in typed_flags and replaced_by.get(attribute) not in typed_flags:
                     setattr(args, attribute, value)
 
     except FileNotFoundError:

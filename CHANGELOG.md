@@ -12,7 +12,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
   the built-in defaults. A config value applies only when its flag was not typed, so `-c scan.conf --mode evade`
   runs in evade mode with `mode = normal` in the file, and a flag typed with its default value (`--mode normal`)
-  wins too. The file used to replace every typed flag. A command that relies on the file overriding a flag must
+  wins too. A typed `-hf` also replaces a `target` in the file, and a typed `-of` an `output`. The file used to
+  replace every typed flag. A command that relies on the file overriding a flag must
   drop that flag. The installed daemon passes only `-c`, so its scans are unchanged (#134).
 
 ### Security changes
