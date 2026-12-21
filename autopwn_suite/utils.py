@@ -8,7 +8,7 @@ except ImportError:
     from ctypes import windll
 import json
 import os
-from argparse import ArgumentParser, ArgumentTypeError
+from argparse import SUPPRESS, ArgumentParser, ArgumentTypeError
 from configparser import ConfigParser
 from configparser import Error as ConfigError
 from datetime import datetime
@@ -428,7 +428,13 @@ def cli():
         metavar="PORT",
     )
 
-    return argparser.parse_args()
+    args = argparser.parse_args()
+    # Without defaults a second parse holds only the flags that were typed, which InitArgsConf must not replace.
+    # Comparing values with the defaults would miss a flag typed with its default value.
+    for action in argparser._actions:
+        action.default = SUPPRESS
+    args.typed_flags = frozenset(vars(argparser.parse_args()))
+    return args
 
 
 class fake_logger:
@@ -822,8 +828,14 @@ def GetHostsToScan(hosts, console) -> list[str]:
 
 
 def InitArgsConf(args, log) -> None:
+    """Apply the config file to the options whose flag was not typed: flags > config file > defaults."""
     if not args.config:
         return
+
+    typed_flags = getattr(args, "typed_flags", frozenset())
+    # A target is used before a host file and an output path before an output folder, so a typed flag also
+    # replaces the config option that would be used before it.
+    replaced_by = {"target": "host_file", "output": "output_folder"}
 
     try:
         # Secrets, paths, Nmap flags and webhook URLs are case sensitive and may
@@ -903,7 +915,8 @@ def InitArgsConf(args, log) -> None:
                     raise ValueError(_("Invalid value for {section}.{option}").format(section=section, option=option))
                 if attribute == "report" and value in ("", "none"):
                     value = None
-                setattr(args, attribute, value)
+                if attribute not in typed_flags and replaced_by.get(attribute) not in typed_flags:
+                    setattr(args, attribute, value)
 
     except FileNotFoundError:
         log.logger("error", _("Config file not found!"))

@@ -306,6 +306,67 @@ method = email
 
 
 @pytest.mark.unit
+class TestConfigPrecedence:
+    """Command-line flags win over the config file, which wins over the built-in defaults."""
+
+    def load(self, temp_file, config, *argv):
+        from autopwn_suite.utils import cli
+        path = temp_file("precedence.ini", config)
+        with patch("sys.argv", ["autopwn.py", "-c", str(path), *argv]):
+            args = cli()
+        InitArgsConf(args, MagicMock())
+        return args
+
+    def test_a_typed_flag_wins_over_the_config_file(self, temp_file):
+        assert self.load(temp_file, "[AUTOPWN]\nmode = normal\n", "--mode", "evade").mode == "evade"
+
+    def test_a_config_value_applies_when_its_flag_is_not_typed(self, temp_file):
+        assert self.load(temp_file, "[AUTOPWN]\nmode = noise\n", "--speed", "5").mode == "noise"
+
+    def test_the_default_applies_when_neither_sets_the_option(self, temp_file):
+        assert self.load(temp_file, "[AUTOPWN]\nspeed = 5\n").mode == "normal"
+
+    @pytest.mark.parametrize("argv", [
+        ("--mode", "normal"), ("--mode=normal",), ("-m", "normal"), ("-mnormal",), ("--mod", "normal"),
+    ])
+    def test_a_flag_typed_with_its_default_value_wins(self, temp_file, argv):
+        assert self.load(temp_file, "[AUTOPWN]\nmode = evade\n", *argv).mode == "normal"
+
+    @pytest.mark.parametrize("config, argv, attribute, expected", [
+        ("[AUTOPWN]\nhostfile = config.txt\n", ("--host-file", "typed.txt"), "host_file", "typed.txt"),
+        ("[AUTOPWN]\napikey = config\n", ("--api", "typed"), "api", "typed"),
+        ("[AUTOPWN]\nauto = false\n", ("--yes-please",), "yes_please", True),
+        ("[AUTOPWN]\noffline = false\n", ("--offline",), "offline", True),
+        ("[AUTOPWN]\noutput_type = svg\n", ("--output-type", "txt"), "output_type", "txt"),
+        ("[REPORT]\noutputtype = svg\n", ("--output-type", "txt"), "output_type", "txt"),
+        ("[REPORT]\nmethod = none\n", ("--report", "webhook"), "report", "webhook"),
+        ("[REPORT]\nemail_port = 25\n", ("--report-email-server-port", "587"), "report_email_server_port", 587),
+        ("[WEBUI]\nhost = 0.0.0.0\n", ("--web-host", "127.0.0.1"), "web_host", "127.0.0.1"),
+    ])
+    def test_flags_win_where_the_config_key_has_another_name(self, temp_file, config, argv, attribute, expected):
+        assert getattr(self.load(temp_file, config, *argv), attribute) == expected
+
+    def test_a_typed_host_file_wins_over_a_config_target(self, temp_file):
+        hosts = temp_file("hosts.txt", "192.0.2.1\n")
+        args = self.load(temp_file, "[AUTOPWN]\ntarget = 192.0.2.99\n", "-hf", str(hosts))
+        assert InitArgsTarget(args, MagicMock()) == ["192.0.2.1"]
+
+    @pytest.mark.parametrize("config", ["[REPORT]\noutput = from_config\n", "[REPORT]\noutput = from_config\noutputfolder = other\n"])
+    def test_a_typed_output_folder_wins_over_a_config_output(self, temp_file, config):
+        args = self.load(temp_file, config, "-of", "typed")
+        assert (args.output, args.output_folder) == (self.load(temp_file, "[AUTOPWN]\n").output, "typed")
+
+    def test_the_config_file_wins_over_an_environment_default(self, temp_file, monkeypatch):
+        monkeypatch.setenv("AUTOPWN_WEB_PORT", "9090")
+        assert self.load(temp_file, "[WEBUI]\nport = 9191\n").web_port == 9191
+
+    def test_an_invalid_config_value_is_refused_even_when_a_flag_overrides_it(self, temp_file):
+        with pytest.raises(SystemExit) as exit_:
+            self.load(temp_file, "[AUTOPWN]\nmode = invalid\n", "--mode", "evade")
+        assert exit_.value.code == 1
+
+
+@pytest.mark.unit
 class TestInitArgsTarget:
     """Tests for the InitArgsTarget function."""
 
