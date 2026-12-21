@@ -5,6 +5,22 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
+## [Unreleased]
+
+### Functional changes
+
+- **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
+  the built-in defaults. A config value applies only when its flag was not typed, so `-c scan.conf --mode evade`
+  runs in evade mode with `mode = normal` in the file, and a flag typed with its default value (`--mode normal`)
+  wins too. The file used to replace every typed flag. A command that relies on the file overriding a flag must
+  drop that flag. The installed daemon passes only `-c`, so its scans are unchanged (#134).
+
+### Security changes
+
+- A config file no longer cancels a restriction typed on the command line, such as `--offline` with
+  `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
+  wins over `insecure_tls = false` in the file (#134).
+
 ## [2.11.1-rc.1] - 2026-12-18
 
 ### Functional changes
