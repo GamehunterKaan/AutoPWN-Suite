@@ -251,8 +251,8 @@ def GenerateKeywords(HostArray: list, scan_result=None) -> list:
     return list(_services(HostArray, scan_result))
 
 
-def SearchKeyword(keyword: str, log, apiKey=None, *, lookup=None, cpes=()) -> list:
-
+def SearchKeyword(keyword: str, log, apiKey=None, *, lookup=None, cpes=(), on_skipped=None) -> list:
+    """The CVEs of one keyword; `on_skipped(keyword)` is called when the search was interrupted or failed."""
     try:
         ApiResponseCVE = FindVulnerabilities(
             keyword, lambda term: lookup.search(term, log, apiKey) if lookup is not None
@@ -268,10 +268,15 @@ def SearchKeyword(keyword: str, log, apiKey=None, *, lookup=None, cpes=()) -> li
     else:
         return ApiResponseCVE
 
+    if on_skipped is not None:
+        on_skipped(keyword)
     return []
 
 
-def SearchSploits(HostArray: list, log, console, console2, apiKey=None, *, lookup=None, scan_result=None) -> list:
+def SearchSploits(HostArray: list, log, console, console2, apiKey=None, *, lookup=None, scan_result=None,
+                  on_found=None, on_skipped=None) -> list:
+    """Search and print the CVEs of the services; `on_found(keyword, cves)` also receives each result, and
+    `on_skipped(keyword)` each keyword whose search did not finish (None: no search was possible)."""
     if not HostArray:
         return []
     VulnsArray = []
@@ -279,6 +284,8 @@ def SearchSploits(HostArray: list, log, console, console2, apiKey=None, *, looku
     term_width = get_terminal_width()
 
     if lookup is None and not CheckConnection(log):
+        if on_skipped is not None:
+            on_skipped(None)
         return []
 
     services = _services(HostArray, scan_result)
@@ -293,14 +300,16 @@ def SearchSploits(HostArray: list, log, console, console2, apiKey=None, *, looku
         _("Searching vulnerability database for {count} keyword(s) ...").format(count=len(keywords)),
     )
 
+    skipped = {"on_skipped": on_skipped} if on_skipped is not None else {}
     printed_banner = False
     with console2.status(
         _("[white]Searching vulnerabilities ...[/white]"), spinner="bouncingBar"
     ) as status:
         searches = each_lookup(
-            lookup, lambda worker, keyword: (SearchKeyword(keyword, log, apiKey, lookup=worker, cpes=services[keyword])
+            lookup, lambda worker, keyword: (SearchKeyword(keyword, log, apiKey, lookup=worker, cpes=services[keyword],
+                                                           **skipped)
                                              if worker is not None else
-                                             SearchKeyword(keyword, log, apiKey, cpes=services[keyword])),
+                                             SearchKeyword(keyword, log, apiKey, cpes=services[keyword], **skipped)),
             keywords, log)
         for keyword, search in zip(keywords, searches, strict=True):
             status.start()
@@ -315,9 +324,13 @@ def SearchSploits(HostArray: list, log, console, console2, apiKey=None, *, looku
                 # A local lookup runs on a worker thread, so the interrupt reaches this one instead of SearchKeyword.
                 log.logger("warning", _("Skipped vulnerability detection for {keyword}").format(keyword=keyword))
                 ApiResponseCVE = []
+                if on_skipped is not None:
+                    on_skipped(keyword)
             status.stop()
             if len(ApiResponseCVE) == 0:
                 continue
+            if on_found is not None:
+                on_found(keyword, ApiResponseCVE)
 
             if not printed_banner:
                 banner(_("Possible vulnerabilities for {target}").format(target=target), "red", console)

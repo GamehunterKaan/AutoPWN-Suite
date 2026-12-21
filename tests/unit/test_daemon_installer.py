@@ -329,6 +329,18 @@ class TestCreateConfig:
         parser.read(config_path, encoding="utf-8")
         assert parser[section][option] == expected
 
+    def test_create_config_offers_json_and_the_loader_accepts_it(self, mock_console, tmp_path):
+        answers = self._webhook_answers()
+        answers[12] = "json"
+        mock_console.input.side_effect = answers
+        config_path = tmp_path / "autopwn-daemon.conf"
+
+        assert CreateConfig(mock_console, str(config_path)) is True
+
+        args = SimpleNamespace(config=str(config_path))
+        InitArgsConf(args, MagicMock())
+        assert args.output_type == "json"
+
     def test_create_config_creates_the_file_for_its_owner_only(self, mock_console, tmp_path):
         """The file holds the SMTP password, NVD key or webhook URL, so it is never created group/world readable."""
         mock_console.input.side_effect = self._webhook_answers()

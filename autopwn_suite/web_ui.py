@@ -1798,17 +1798,12 @@ def _run_host_web(job, ip, endpoints, log, console, *, offline=False):
     return failed
 
 
-def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, lookup=None) -> bool:
-    """Record one actual host. Return whether its vulnerability lookup failed."""
-    from autopwn_suite.nist_search import each_lookup, searchCPE, searchCVE
-    from autopwn_suite.scanner import AnalyseScanResults
-    from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword, port_cpes
-
+def record_ports(job, nm, ip, rows, scan_vulns) -> list:
+    """Record what Nmap observed of one host; `rows` are its open ports as AnalyseScanResults returns them."""
     h = job.get_or_create_host(ip)
     nm_host = nm[ip]
     addresses = nm_host.get("addresses", {})
     os_matches = nm_host.get("osmatch", [])
-    rows = AnalyseScanResults(nm, log, silent, ip)
     ports = [{"port": row[1], "service": row[2], "product": row[3],
               "version": row[4], "protocol": row[5] if len(row) > 5 else "tcp"}
              for row in rows if len(row) >= 5]
@@ -1819,6 +1814,26 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
         h["ports"] = ports
         h["lookup_status"] = "not_run" if scan_vulns else "skipped"
         h["observed_at"] = datetime.now(timezone.utc).isoformat()
+    return ports
+
+
+def cve_finding(cve, keyword, port) -> dict:
+    """One CVE of a service as the scan record and its export hold it."""
+    return {"cve": cve.CVEID, "description": cve.description,
+            "severity": (cve.severity or "unknown").lower(), "cvss": cve.severity_score or 0,
+            "keyword": keyword, "port": port["port"], "protocol": port["protocol"],
+            "categories": list(cve.categories),
+            "data_source": cve.data_source, "database_updated_at": cve.database_updated_at}
+
+
+def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, lookup=None) -> bool:
+    """Record one actual host. Return whether its vulnerability lookup failed."""
+    from autopwn_suite.nist_search import each_lookup, searchCPE, searchCVE
+    from autopwn_suite.scanner import AnalyseScanResults
+    from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword, port_cpes
+
+    h = job.get_or_create_host(ip)
+    ports = record_ports(job, nm, ip, AnalyseScanResults(nm, log, silent, ip), scan_vulns)
     for port in ports:
         _log(job, f"    ├─ {port['port']}/{port['protocol']}  {port['service']}  {port['product']} {port['version']}".rstrip())
     if not scan_vulns or not ports or job.should_stop():
@@ -1866,13 +1881,8 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
                              completed=lookup_index + 1, total=len(tasks))
             continue
         for cve in cves:
-            severity = (cve.severity or "unknown").lower()
-            findings.append({"cve": cve.CVEID, "description": cve.description,
-                             "severity": severity, "cvss": cve.severity_score or 0,
-                             "keyword": keyword, "port": port["port"], "protocol": port["protocol"],
-                             "categories": list(cve.categories),
-                             "data_source": cve.data_source, "database_updated_at": cve.database_updated_at})
-            _log(job, f"    └─ {cve.CVEID} [{severity.upper()}] CVSS:{cve.severity_score}", "warning")
+            findings.append(cve_finding(cve, keyword, port))
+            _log(job, f"    └─ {cve.CVEID} [{findings[-1]['severity'].upper()}] CVSS:{cve.severity_score}", "warning")
         with job._lock:
             h["vulns"] = list(findings)
         job.set_progress("vulnerabilities", f"Checked {keyword}", percent=100 * (lookup_index + 1) / len(tasks),

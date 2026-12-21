@@ -5,6 +5,19 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
+## [Unreleased]
+
+### Functional changes
+
+- `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
+  daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
+  CVEs, web findings and coverage. The other output types are unchanged (#142).
+
+### Security changes
+
+- The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
+  or webhook URL, and records the class of an exception instead of its text (#142).
+
 ## [2.11.1-rc.1] - 2026-12-18
 
 ### Functional changes
