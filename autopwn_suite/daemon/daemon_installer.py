@@ -180,7 +180,7 @@ def CreateConfig(console, config_filename=""):
     output_type = _get_menu_choice(
         console,
         _("Enter [cyan]output type[/cyan] (Leave empty for html): "),
-        {"html": _("HTML report"), "txt": _("Plain text"), "svg": _("SVG image")},
+        {"html": _("HTML report"), "txt": _("Plain text"), "svg": _("SVG image"), "json": "JSON"},
         default="html"
     )
 

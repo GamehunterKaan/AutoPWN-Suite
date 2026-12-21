@@ -6,6 +6,7 @@ try:
     import distro
 except ImportError:
     from ctypes import windll
+import json
 import os
 from argparse import SUPPRESS, ArgumentParser, ArgumentTypeError
 from configparser import ConfigParser
@@ -303,7 +304,7 @@ def cli():
         default="html",
         type=str,
         required=False,
-        choices=["html", "txt", "svg"],
+        choices=["html", "txt", "svg", "json"],
     )
     reportargs.add_argument(
         "-of",
@@ -906,7 +907,7 @@ def InitArgsConf(args, log) -> None:
                 choices = {
                     "scan_type": ("", "arp", "ping"),
                     "mode": ("normal", "noise", "evade"),
-                    "output_type": ("html", "txt", "svg"),
+                    "output_type": ("html", "txt", "svg", "json"),
                     "report": ("", "none", "email", "webhook"),
                     "vulnerability_source": ("auto", "online", "offline"),
                 }
@@ -1147,7 +1148,8 @@ def _report_name(target) -> str:
     return "multihost" if isinstance(target, list) else sub(r"[^A-Za-z0-9._-]", "_", redact_target(target))[:100]
 
 
-def SaveOutput(console, out_type, output_file, output_folder, target) -> None:
+def SaveOutput(console, out_type, output_file, output_folder, target, results=None) -> None:
+    """Save the recorded console output, or for `json` the `results` of the scan."""
     if output_file:
         # User provided a path, use it directly
         full_path = output_file
@@ -1172,6 +1174,9 @@ def SaveOutput(console, out_type, output_file, output_folder, target) -> None:
         console.save_svg(full_path)
     elif out_type == "txt":
         console.save_text(full_path)
+    elif out_type == "json":
+        with open(full_path, "w", encoding="utf-8") as output:
+            json.dump(results, output, indent=2)
 
     console.print(_("Report saved to [cyan]{path}[/cyan]").format(path=full_path))
 

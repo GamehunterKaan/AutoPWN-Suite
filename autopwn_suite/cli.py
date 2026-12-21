@@ -11,6 +11,7 @@ from autopwn_suite import __version__, i18n
 from autopwn_suite.banners import print_banner
 from autopwn_suite.daemon.daemon_installer import CreateConfig, InstallDaemon, UninstallDaemon
 from autopwn_suite.getexploits import GetExploitsFromArray
+from autopwn_suite.json_report import CliScanJob
 from autopwn_suite.logger import Logger, console_safe
 from autopwn_suite.nist_search import VulnerabilityLookup
 from autopwn_suite.nmap_progress import check_targets
@@ -81,7 +82,7 @@ def _prepare_local_database(db_path, console, log) -> None:
 
 
 def StartScanning(
-    args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=None
+    args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=None, job=None
 ) -> None:
 
     offline = getattr(args, "offline", False) is True or getattr(args, "vulnerability_source", None) == "offline"
@@ -116,6 +117,8 @@ def StartScanning(
     ScanWeb = False if offline else WebScan()
     if offline:
         DownloadExploits = False
+    if job is not None:
+        job.config.update(scan_ports=ScanPorts, scan_vulns=ScanPorts and ScanVulns, scan_web=ScanWeb)
 
     for host in Targets:
         web_targets = [host]
@@ -129,15 +132,20 @@ def StartScanning(
             web_ports = PortArray
             web_scan_result = PortScanResults
             web_targets = ResolveScanHosts(PortScanResults, host)
+            if job is not None:
+                job.record_scan(PortScanResults, host, web_targets, PortArray, ScanVulns)
             if ScanVulns:
                 for resolved_host in web_targets:
                     host_ports = [row for row in PortArray if row[0] == resolved_host]
                     if not host_ports:
                         continue
+                    record = job.lookup_callbacks(PortScanResults, resolved_host) if job is not None else {}
                     VulnsArray = (SearchSploits(host_ports, log, console, console2, apiKey, lookup=lookup,
-                                                scan_result=PortScanResults)
+                                                scan_result=PortScanResults, **record)
                                   if lookup is not None else SearchSploits(host_ports, log, console, console2, apiKey,
-                                                                           scan_result=PortScanResults))
+                                                                           scan_result=PortScanResults, **record))
+                    if job is not None:
+                        job.finish_lookup(resolved_host)
                     if DownloadExploits and VulnsArray and (lookup is None or lookup.source != "offline"
                                                             or lookup.local_preferred):
                         GetExploitsFromArray(VulnsArray, log, console, console2, resolved_host)
@@ -145,10 +153,11 @@ def StartScanning(
         if ScanWeb:
             for resolved_host in web_targets:
                 for endpoint in web_endpoints(resolved_host, web_ports, web_scan_result):
+                    record = job.web_callbacks(resolved_host, endpoint) if job is not None else {}
                     if getattr(args, "insecure_tls", False) is True:
-                        webvuln(endpoint, log, console, controls={"verify_tls": False})
+                        webvuln(endpoint, log, console, controls={"verify_tls": False}, **record)
                     else:
-                        webvuln(endpoint, log, console)
+                        webvuln(endpoint, log, console, **record)
 
     console.print(
         "{time} - Scan completed.".format(
@@ -275,12 +284,18 @@ def main() -> None:
         lookup = VulnerabilityLookup(source, db_path, lazy=True)
     except RuntimeError as exc:
         raise SystemExit(str(exc)) from exc
+    job = None
+    if args.output_type == "json":
+        job = CliScanJob(targetarg, {
+            "mode": scanmode.name.lower(), "scan_type": scantype.name.lower(), "speed": args.speed,
+            "host_timeout": args.host_timeout, "skip_discovery": args.skip_discovery, "nmap_flags": args.nmap_flags,
+            "vulnerability_source": source})
     no_hosts = failure = None
     try:
         if lookup.local:
             console.print(_("Local NVD database: {count} CVEs; updated {updated_at}. Findings are possible vulnerabilities.").format(
                 count=lookup.local.metadata['count'], updated_at=console_safe(lookup.local.metadata['updated_at'])))
-        StartScanning(args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=lookup)
+        StartScanning(args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=lookup, job=job)
     except NoHostsFound as exc:
         # With a scan interval (the daemon) an empty discovery is a finished round: exiting would make systemd
         # restart the service after 5 seconds, which discovers again and again instead of waiting.
@@ -292,7 +307,8 @@ def main() -> None:
         # reason stays the exit text on stderr (the lookup has logged its own); it is not added to the report.
         log.logger("warning", _("The scan did not finish; saving the output recorded so far."))
         try:
-            SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg)
+            SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg,
+                       job.finish(exc) if job is not None else None)
         except OSError:
             log.logger("error", _("The recorded output could not be saved."))
         # With a scan interval (the daemon) a failed round also waits for the next one: exiting now would make
@@ -313,7 +329,8 @@ def main() -> None:
         # database (lookup.source) concerns NVD, not SMTP or the webhook.
         if not offline:
             InitializeReport(ReportMethod, ReportObject, log, console)
-        SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg)
+        SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg,
+                   job.finish() if job is not None else None)
 
     if args.scan_interval and args.scan_interval > 0:
         console.print(_("Sleeping for {seconds} seconds...").format(seconds=args.scan_interval))
