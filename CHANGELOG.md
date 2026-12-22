@@ -12,7 +12,7 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
-    - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
+  - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
 
 ### Security changes
 
@@ -28,7 +28,7 @@ existing release summaries; they do not retroactively claim artifact signing.
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
 
-- Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
+- No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
 
 ## [2.11.1-rc.1] - 2026-12-18
 
