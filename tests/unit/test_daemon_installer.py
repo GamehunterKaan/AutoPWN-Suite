@@ -499,7 +499,6 @@ class TestCopyFiles:
         monkeypatch.setattr(sys, "executable", "/usr/bin/python3")
         monkeypatch.setattr(daemon_installer, "_service_files_are_root_controlled", lambda install_path: True)
         monkeypatch.setattr(daemon_installer, "_service_can_import_package", lambda install_path: True)
-
     @staticmethod
     def _paths(mock_path, config_exists=True, same_file=False):
         """Mock Path so the install directory, service file and log file are distinguishable."""
