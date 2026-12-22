@@ -27,7 +27,6 @@ existing release summaries; they do not retroactively claim artifact signing.
 - A config file no longer cancels a restriction typed on the command line, such as `--offline` with
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
-
 - No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
 
 ## [2.11.1-rc.1] - 2026-12-18
