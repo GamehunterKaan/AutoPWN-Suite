@@ -28,17 +28,23 @@
       showingSessionError = false;
     }
   }
+  function reportSessionError(error) {
+    if(!unauthorized) session = undefined;
+    if(!message.textContent || showingSessionError) {
+      message.textContent = error.message;
+      showingSessionError = true;
+    }
+  }
   function ensureSession() {
     if(!session) {
       session = loadSession();
-      session.catch(error => {
-        if(!unauthorized) session = undefined;
-        if(!message.textContent || showingSessionError) {
-          message.textContent = error.message;
-          showingSessionError = true;
-        }
-      });
+      session.catch(reportSessionError);
     }
+    return session;
+  }
+  function refreshSession() {
+    session = loadSession();
+    session.catch(reportSessionError);
     return session;
   }
   const initial = ensureSession();
@@ -46,19 +52,45 @@
   window.fetch = async (input, options = {}) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, window.location.href);
     if(url.origin !== window.location.origin) return nativeFetch(input, options);
-    await ensureSession();
-    const headers = new Headers(options.headers || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
-    const method = (options.method || input.method || 'GET').toUpperCase();
-    headers.set('X-App-Language', window.i18n.getLang());
-    if(!['GET','HEAD','OPTIONS'].includes(method)) headers.set('X-CSRF-Token', csrf);
-    const response = await nativeFetch(input, {...options, headers, credentials:'same-origin'});
-    if(response.status === 401) expired();
-    return response;
+
+    const send = async (csrfRecoveryAttempt) => {
+      await ensureSession();
+      const headers = new Headers(options.headers || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
+      const method = (options.method || input.method || 'GET').toUpperCase();
+      headers.set('X-App-Language', window.i18n.getLang());
+      if(!['GET','HEAD','OPTIONS'].includes(method)) headers.set('X-CSRF-Token', csrf);
+      const requestInput = input instanceof Request ? input.clone() : input;
+      let response = await nativeFetch(requestInput, {...options, headers, credentials:'same-origin'});
+      if(response.status === 401) expired();
+
+      if(response.status === 403 && !csrfRecoveryAttempt && !['GET','HEAD','OPTIONS'].includes(method)) {
+        let code = '';
+        try {
+          code = (await response.clone().json()).code || '';
+        } catch {}
+        if(code === 'csrf_invalid') {
+          await refreshSession();
+          response = await send(true);
+        }
+      }
+      return response;
+    };
+
+    return send(false);
   };
   document.getElementById('auth-logout').addEventListener('click', async () => {
     try {
       const response = await fetch('/api/auth/logout', {method:'POST'});
-      if(response.ok || response.status === 401) expired();
+      if(response.ok || response.status === 401) {
+        expired();
+        return;
+      }
+      let errorMessage = window.i18n.t('auth.logout_failed');
+      try {
+        const result = await response.json();
+        if(result?.error) errorMessage = result.error;
+      } catch {}
+      throw new Error(errorMessage);
     } catch(error) { window.toast?.(error.message, false); }
   });
   document.getElementById('account-form').addEventListener('submit', async event => {

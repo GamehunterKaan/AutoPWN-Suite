@@ -342,7 +342,10 @@ def install_auth(app, static_dir, account_path):
                 return jsonify({"error": "Authentication required."}), 401
             return redirect("/login")
         if request.method not in ("GET", "HEAD", "OPTIONS") and not csrf_valid(g.dashboard_session):
-            return jsonify({"error": "Invalid or missing CSRF token. Refresh the page and retry."}), 403
+            return jsonify({
+                "error": "Invalid or missing CSRF token. Refresh the page and retry.",
+                "code": "csrf_invalid",
+            }), 403
 
     @app.after_request
     def private_responses(response):

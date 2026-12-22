@@ -27,7 +27,7 @@ const localStorage={store:new Map(),getItem(key){return this.store.has(key)?this
 const navigator={language:'en-US'};
 const html=fs.readFileSync(path.join(path.dirname(process.argv[1]),process.argv[1].endsWith('login.js')?'login.html':'index.html'),'utf8');
 for(const match of html.matchAll(/\bid="([^"]+)"/g))document.getElementById(match[1]);
-function reply(status,data){return {status,ok:status>=200&&status<300,json:async()=>data}};
+function reply(status,data){const response={status,ok:status>=200&&status<300,json:async()=>data};response.clone=()=>reply(status,data);return response;}
 let responseHandler=async()=>reply(200,{username:'admin',csrf_token:'a'.repeat(43)});
 const nativeFetch=async(input,options={})=>{calls.push([input,options]);return responseHandler(input,options)};
 const context=vm.createContext({document,localStorage,navigator,URL,Headers,Request,console,assert,fetch:nativeFetch,nodes,handlers,calls,redirects,reply,
@@ -123,6 +123,44 @@ assert.equal(nodes.get('account-password').value,'one');
 assert.equal(nodes.get('account-confirm-password').value,'two');
 assert.equal(nodes.get('account-message').textContent,i18n.t('auth.passwords_mismatch'));
 """, "setResponse(async()=>reply(502,{}));")
+
+
+def test_stale_csrf_token_refreshes_session_and_retries_mutation_once():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+let stopPosts = 0;
+setResponse(async(input, options) => {
+  if(input === '/api/auth/session') return reply(200,{username:'admin',csrf_token:'b'.repeat(43)});
+  if(input === '/api/scan/stop' && options.method === 'POST') {
+    stopPosts += 1;
+    return stopPosts === 1
+      ? reply(403,{code:'csrf_invalid',error:'stale token'})
+      : reply(200,{ok:true});
+  }
+  return reply(404,{error:'unexpected request'});
+});
+const response = await fetch('/api/scan/stop',{method:'POST'});
+assert.equal(response.status,200);
+assert.equal(stopPosts,2);
+const stopCalls = calls.filter(call => call[0] === '/api/scan/stop');
+assert.equal(stopCalls[0][1].headers.get('X-CSRF-Token'),'a'.repeat(43));
+assert.equal(stopCalls[1][1].headers.get('X-CSRF-Token'),'b'.repeat(43));
+assert.equal(calls.filter(call => call[0] === '/api/auth/session').length,2);
+""")
+
+
+def test_failed_logout_shows_server_error_without_redirect():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+window.toastMessages = [];
+window.toast = (message, ok) => window.toastMessages.push([message, ok]);
+setResponse(async input => input === '/api/auth/logout'
+  ? reply(500,{error:'logout unavailable'})
+  : reply(404,{error:'unexpected request'}));
+await handlers['auth-logout:click']();
+assert.deepEqual(window.toastMessages,[['logout unavailable',false]]);
+assert.equal(redirects.length,0);
+""")
 
 
 def test_expired_bootstrap_redirects_and_prevents_dashboard_requests():
