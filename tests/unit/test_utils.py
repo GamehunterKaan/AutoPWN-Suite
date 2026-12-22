@@ -766,6 +766,7 @@ class TestNmapInstallation:
     def test_zypper_global_option_precedes_subcommand(self):
         """zypper only accepts --non-interactive before the subcommand."""
         import inspect
+
         import autopwn_suite.utils as u
         src = inspect.getsource(u.install_nmap_linux)
         assert "\"zypper\", \"install\", \"nmap\", \"--non-interactive\"" not in src
