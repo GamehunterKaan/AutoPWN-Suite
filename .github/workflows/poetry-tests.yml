@@ -26,14 +26,14 @@ jobs:
           python-version: '3.11'
 
   - name: Install Poetry
-        uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
-        with:
-        version: '2.5.1'
-        virtualenvs-in-project: true
+      uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
+      with:
+      version: '2.5.1'
+      virtualenvs-in-project: true
   
 
     - name: Set up cache
-    uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .venv
         key: venv-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('**/poetry.lock') }}
