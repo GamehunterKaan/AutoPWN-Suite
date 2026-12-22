@@ -1,67 +1,56 @@
 name: Poetry Unit Tests
-
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
-
+    branches: [main]
 permissions:
   contents: read
-
 jobs:
   test:
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
-    - name: Set up Python
-      id: setup-python
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
           python-version: '3.11'
-
-  - name: Install Poetry
-      uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
-      with:
-      version: '2.5.1'
-      virtualenvs-in-project: true
-  
-
-    - name: Set up cache
-          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .venv
-        key: venv-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('**/poetry.lock') }}
-
-    - name: Validate lockfile
-      run: poetry check --lock
-
-    - name: Install dependencies
-      run: poetry install --extras update
-
-    - name: Check coding standards, JavaScript syntax and locked container inputs
-      run: |
-        poetry run ruff check .
-        node --check autopwn_suite/web_ui_static/app.js
-        node --check autopwn_suite/web_ui_static/web_security.js
-        node --check autopwn_suite/web_ui_static/auth.js
-        node --check autopwn_suite/web_ui_static/login.js
-        npx --yes eslint@10.12.0 --config eslint.config.mjs autopwn_suite/web_ui_static
-        poetry run python scripts/export_locked_requirements.py --check
-
-    - name: Install system Nmap and gettext
-      run: |
-        sudo apt-get update
-        sudo apt-get install --no-install-recommends -y nmap gettext
-
-    - name: Check translation catalogs are up to date
-      run: poetry run python scripts/i18n_messages.py check --lang tr
-
-    # pytest-xdist runs the suite on every CPU of the runner; coverage is combined across the workers.
-    - name: Run tests
-      run: poetry run pytest -n auto
+      - name: Install Poetry
+        uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
+        with:
+          version: '2.5.1'
+          virtualenvs-in-project: true
+      - name: Set up cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('**/poetry.lock') }}
+          restore-keys: |
+            venv-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-
+      - name: Validate lockfile
+        run: poetry check --lock
+      - name: Install dependencies
+        run: poetry install --extras update
+      - name: Check coding standards, JavaScript syntax and locked container inputs
+        run: |
+          poetry run ruff check .
+          node --check autopwn_suite/web_ui_static/app.js
+          node --check autopwn_suite/web_ui_static/web_security.js
+          node --check autopwn_suite/web_ui_static/auth.js
+          node --check autopwn_suite/web_ui_static/login.js
+          npx --yes eslint@10.12.0 --config eslint.config.mjs autopwn_suite/web_ui_static
+          poetry run python scripts/export_locked_requirements.py --check
+      - name: Install system Nmap and gettext
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y nmap gettext
+      - name: Check translation catalogs are up to date
+        run: poetry run python scripts/i18n_messages.py check --lang tr
+      # pytest-xdist runs the suite on every CPU of the runner; coverage is combined across the workers.
+      - name: Run tests
+        run: poetry run pytest -n auto
