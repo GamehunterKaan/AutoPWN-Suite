@@ -20,10 +20,10 @@ jobs:
         persist-credentials: false
 
     - name: Set up Python
-        id: setup-python
+      id: setup-python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.11'
+        with:
+          python-version: '3.11'
 
     - name: Install Poetry
         uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
