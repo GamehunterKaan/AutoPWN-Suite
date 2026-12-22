@@ -3,6 +3,7 @@
 """
 Unit tests for the daemon installer in autopwn_suite/daemon/daemon_installer.py.
 """
+import errno
 import os
 import re
 import shlex
@@ -423,6 +424,13 @@ class TestInstallDaemon:
     """Tests for the InstallDaemon function."""
 
     @pytest.fixture(autouse=True)
+    def systemctl_path(self, monkeypatch):
+        """The result of the systemctl lookup, so that no test depends on whether this host has systemd."""
+        which = MagicMock(return_value="/usr/bin/systemctl")
+        monkeypatch.setattr(shutil, "which", which)
+        return which
+
+    @pytest.fixture(autouse=True)
     def installable(self, monkeypatch):
         """The preflight touches /opt and the interpreter; its own tests live in TestCopyFiles and TestCheckInstallable."""
         check = MagicMock(return_value=True)
@@ -446,6 +454,26 @@ class TestInstallDaemon:
         assert str(installable.call_args.args[1]) == str(Path("/opt/autopwn-suite"))
         mock_create_config.assert_not_called()
         mock_copy_files.assert_not_called()
+
+    @patch("autopwn_suite.daemon.daemon_installer.CopyFiles")
+    @patch("autopwn_suite.daemon.daemon_installer.CreateConfig")
+    @patch("autopwn_suite.daemon.daemon_installer.print_banner")
+    @patch("autopwn_suite.daemon.daemon_installer.system", return_value="Linux")
+    @patch("autopwn_suite.daemon.daemon_installer.is_root", return_value=True)
+    def test_install_refuses_a_host_without_systemctl_before_asking_any_question(
+        self, mock_is_root, mock_system, mock_banner, mock_create_config, mock_copy_files, mock_console,
+        installable, systemctl_path
+    ):
+        """Without systemd (a container, Alpine) the wizard asked everything and then ended in a traceback (#199)."""
+        systemctl_path.return_value = None
+
+        assert InstallDaemon(mock_console) is False
+
+        systemctl_path.assert_called_once_with("systemctl")
+        installable.assert_not_called()  # it creates the install directory
+        mock_create_config.assert_not_called()
+        mock_copy_files.assert_not_called()
+        assert "systemctl was not found" in mock_console.print.call_args.args[0]
 
     @patch("autopwn_suite.daemon.daemon_installer.CopyFiles")
     @patch("autopwn_suite.daemon.daemon_installer.CreateConfig")
@@ -1114,6 +1142,7 @@ def test_install_daemon_reports_whether_the_service_was_installed(monkeypatch, m
                               ("_check_installable", lambda console, path: True), ("CreateConfig", lambda console, name: True),
                               ("CopyFiles", lambda console: copied)):
         monkeypatch.setattr(daemon_installer, name, replacement)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     assert InstallDaemon(mock_console) is installed
 
 
@@ -1126,6 +1155,7 @@ def test_install_daemon_reports_a_refusal(monkeypatch, mock_console, refusal):
                               ("CreateConfig", lambda console, name: refusal != "config-not-written"),
                               ("CopyFiles", lambda console: pytest.fail("nothing may be installed after a refusal"))):
         monkeypatch.setattr(daemon_installer, name, replacement)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     assert InstallDaemon(mock_console) is False
 
 
@@ -1153,6 +1183,46 @@ def test_copy_files_returns_true_only_when_every_step_succeeded(staged_install):
     assert CopyFiles(staged_install.console) is True
     staged_install.systemctl.side_effect = subprocess.CalledProcessError(1, "systemctl")
     assert CopyFiles(staged_install.console) is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("error", [
+    FileNotFoundError(errno.ENOENT, "No such file or directory"),
+    OSError(errno.EROFS, "Read-only file system"),
+])
+def test_a_unit_file_that_cannot_be_written_is_reported(staged_install, monkeypatch, error):
+    """Only PermissionError was caught, so a host without /etc/systemd/system ended in a traceback (#199)."""
+    monkeypatch.setattr(daemon_installer, "open", MagicMock(side_effect=error), raising=False)
+
+    assert CopyFiles(staged_install.console) is None
+
+    staged_install.systemctl.assert_not_called()
+    message = staged_install.console.print.call_args.args[0]
+    assert "Could not write" in message and error.strerror in message
+
+
+@pytest.mark.unit
+def test_a_permission_error_on_the_unit_file_still_prints_the_unit(staged_install, monkeypatch):
+    monkeypatch.setattr(daemon_installer, "open", MagicMock(side_effect=PermissionError(errno.EACCES, "denied")), raising=False)
+
+    assert CopyFiles(staged_install.console) is None
+
+    staged_install.systemctl.assert_not_called()
+    printed = [c.args[0] for c in staged_install.console.print.call_args_list]
+    assert any("Permission denied writing" in line for line in printed)
+    assert "ExecStart=" in printed[-1]
+
+
+@pytest.mark.unit
+def test_a_systemctl_that_cannot_be_started_is_reported(staged_install):
+    """Only CalledProcessError was caught; a missing program raises FileNotFoundError (#199)."""
+    staged_install.systemctl.side_effect = FileNotFoundError(errno.ENOENT, "No such file or directory", "systemctl")
+
+    assert CopyFiles(staged_install.console) is None
+
+    printed = " ".join(str(c) for c in staged_install.console.print.call_args_list)
+    assert "Systemctl command failed" in printed
+    assert "installation complete" not in printed
 
 
 @pytest.mark.unit
