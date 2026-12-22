@@ -1,5 +1,5 @@
-# SPDX-FileCopyrightText: 2026 AutoPWN Suite contributors
 # SPDX-License-Identifier: Apache-2.0
+# Copyright 2022-2026 Kaan Gültekin
 
 """Regression tests for the Poetry test workflow cache."""
 
