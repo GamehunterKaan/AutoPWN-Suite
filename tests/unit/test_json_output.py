@@ -20,7 +20,7 @@ HOST = "192.168.1.10"  # the host of nmap_observation
 
 @pytest.fixture
 def scan(tmp_path, monkeypatch):
-    """Run main() with a fake Nmap and return the JSON report it saved."""
+    """Run main() with a fake Nmap and return the JSON or SARIF report it saved."""
     monkeypatch.setattr("autopwn_suite.utils.DontAskForConfirmation", False)  # -y sets it; restored afterwards.
     monkeypatch.setattr(autopwn, "Console", lambda **kwargs: Console(file=io.StringIO(), **kwargs))
     monkeypatch.setattr(autopwn, "check_nmap", MagicMock())
@@ -31,14 +31,15 @@ def scan(tmp_path, monkeypatch):
     monkeypatch.setattr(autopwn, "sleep", MagicMock())
 
     def run(*argv, exits=False):
-        report = tmp_path / "report.json"
+        report = tmp_path / "report"
         monkeypatch.setattr("sys.argv", ["autopwn.py", "-y", "--skip-discovery", "-sed", "-o", str(report), *argv])
         if exits:
             with pytest.raises(SystemExit):
                 autopwn.main()
         else:
             autopwn.main()
-        return json.loads(report.read_text(encoding="utf-8"))
+        saved, = tmp_path.glob("report.*")
+        return json.loads(saved.read_text(encoding="utf-8"))
     return run
 
 

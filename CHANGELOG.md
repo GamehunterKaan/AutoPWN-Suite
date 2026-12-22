@@ -12,12 +12,18 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
+- `--output-type sarif` (INI `output_type = sarif`, also offered by the daemon's configuration wizard) saves the CVEs
+  and web findings of a CLI or daemon scan as a SARIF 2.1.0 log for code-scanning tools. A scan that stopped still
+  saves a valid log, marked `executionSuccessful: false` (#142).
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
 
 ### Security changes
 
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
+- The SARIF report is made from the JSON report, so it redacts the same target, holds no credential and names only the
+  class of an exception. Text from a scanned host or a CVE record cannot add a link to its messages. It lists hosts
+  and possible vulnerabilities: check who can read the code-scanning alerts before uploading it (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
   the built-in defaults. A config value applies only when its flag was not typed, so `-c scan.conf --mode evade`
   runs in evade mode with `mode = normal` in the file, and a flag typed with its default value (`--mode normal`)

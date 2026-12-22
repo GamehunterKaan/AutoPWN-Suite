@@ -329,9 +329,10 @@ class TestCreateConfig:
         parser.read(config_path, encoding="utf-8")
         assert parser[section][option] == expected
 
-    def test_create_config_offers_json_and_the_loader_accepts_it(self, mock_console, tmp_path):
+    @pytest.mark.parametrize("output_type", ["json", "sarif"])
+    def test_create_config_offers_json_and_sarif_and_the_loader_accepts_them(self, mock_console, tmp_path, output_type):
         answers = self._webhook_answers()
-        answers[12] = "json"
+        answers[12] = output_type
         mock_console.input.side_effect = answers
         config_path = tmp_path / "autopwn-daemon.conf"
 
@@ -339,7 +340,7 @@ class TestCreateConfig:
 
         args = SimpleNamespace(config=str(config_path))
         InitArgsConf(args, MagicMock())
-        assert args.output_type == "json"
+        assert args.output_type == output_type
 
     def test_create_config_creates_the_file_for_its_owner_only(self, mock_console, tmp_path):
         """The file holds the SMTP password, NVD key or webhook URL, so it is never created group/world readable."""
