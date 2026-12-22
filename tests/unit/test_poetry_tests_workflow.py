@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 AutoPWN Suite contributors
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 """Regression tests for the Poetry test workflow cache."""
 
