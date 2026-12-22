@@ -751,7 +751,7 @@ class TestNmapInstallation:
             ("arch", ["/usr/bin/sudo", "pacman", "-S", "nmap", "--noconfirm"]),
             ("fedora", ["/usr/bin/sudo", "dnf", "install", "nmap", "-y"]),
             ("centos", ["/usr/bin/sudo", "yum", "install", "nmap", "-y"]),
-            ("opensuse", ["/usr/bin/sudo", "zypper", "install", "nmap", "--non-interactive"]),
+            ("opensuse", ["/usr/bin/sudo", "zypper", "--non-interactive", "install", "nmap"]),
         ]
     )
     def test_install_nmap_linux_distros(self, mock_check_call, distro_name, expected_command):
@@ -762,6 +762,14 @@ class TestNmapInstallation:
             from autopwn_suite.utils import install_nmap_linux
             install_nmap_linux(mock_log)
             mock_check_call.assert_called_once_with(expected_command, stderr=DEVNULL, env=None)
+
+    def test_zypper_global_option_precedes_subcommand(self):
+        """zypper only accepts --non-interactive before the subcommand."""
+        import inspect
+        import autopwn_suite.utils as u
+        src = inspect.getsource(u.install_nmap_linux)
+        assert "\"zypper\", \"install\", \"nmap\", \"--non-interactive\"" not in src
+        assert src.count("\"zypper\", \"--non-interactive\", \"install\", \"nmap\"") == 2
 
     @pytest.mark.parametrize("distro_name", ["ubuntu", "arch", "fedora", "centos", "opensuse"])
     @patch("autopwn_suite.utils.check_call")
