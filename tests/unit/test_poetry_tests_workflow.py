@@ -3,7 +3,7 @@
 from pathlib import Path
 
 
-def test_poetry_virtualenv_is_cached_from_project_directory() -> None:
+def test_poetry_virtualenvs_directory_is_cached() -> None:
     workflow = (
         Path(__file__).resolve().parents[2]
         / ".github"
@@ -11,8 +11,6 @@ def test_poetry_virtualenv_is_cached_from_project_directory() -> None:
         / "poetry-tests.yml"
     ).read_text(encoding="utf-8")
 
-    assert "virtualenvs-in-project: true" in workflow
-    assert "path: .venv" in workflow
-    assert workflow.index("virtualenvs-in-project: true") < workflow.index(
-        "actions/cache@"
-    )
+    assert "~/.cache/pypoetry/virtualenvs" in workflow
+    assert "path: .venv" not in workflow
+    assert "virtualenvs-in-project" not in workflow
