@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
@@ -412,8 +413,11 @@ WantedBy=multi-user.target
         with open(SERVICE_PATH, "w", newline="\n") as fh:
             fh.write(service_content)
         console.print(_("[green]Service file written to {path}[/green]").format(path=SERVICE_PATH))
-    except PermissionError:
-        console.print(_("[red]Permission denied writing {path}. Run this script as root or use sudo.[/red]").format(path=SERVICE_PATH))
+    except OSError as e:
+        if isinstance(e, PermissionError):
+            console.print(_("[red]Permission denied writing {path}. Run this script as root or use sudo.[/red]").format(path=SERVICE_PATH))
+        else:
+            console.print(_("[red]Could not write systemd service file {path}: {error}[/red]").format(path=SERVICE_PATH, error=e))
         console.print(_("[yellow]Here’s the unit content to save manually:[/yellow]"))
         console.print(service_content)
         return
@@ -428,7 +432,7 @@ WantedBy=multi-user.target
         subprocess.check_call(["systemctl", "restart", "autopwn-daemon.service"], env=child_environment())
         console.print(_("[green]Service enabled and started successfully.[/green]"))
         console.print(_("[blue]Check status with: sudo systemctl status autopwn-daemon.service[/blue]"))
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         console.print(_("[red]Systemctl command failed: {error}[/red]").format(error=e))
         console.print(_("[yellow]You may need to run manually: sudo systemctl daemon-reload && sudo systemctl enable autopwn-daemon.service && sudo systemctl restart autopwn-daemon.service[/yellow]"))
         return
@@ -443,6 +447,9 @@ def InstallDaemon(console) -> bool:
     """Install the service. False when it was refused or a step failed, so the command exits with status 1."""
     if not is_root() or not system().lower() == "linux":
         console.print(_("Daemon can only be installed on [cyan]Linux[/cyan] and as [cyan]root[/cyan]!"))
+        return False
+    if shutil.which("systemctl") is None:
+        console.print(_("[red]systemd (systemctl) was not found. Daemon installation requires systemd on Linux.[/red]"))
         return False
     print_banner(console)
     # Refuse an unusable installation first: the wizard below writes a configuration that can hold secrets.
