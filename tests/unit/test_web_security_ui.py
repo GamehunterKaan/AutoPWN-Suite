@@ -189,6 +189,31 @@ resolveOld();await flush();assert.equal(nodes.get('web-detail-title').textConten
 """)
 
 
+def test_poc_loads_when_tab_opened_before_finding_details_arrive():
+    run_js("""
+let resolveDetail;const original=fetch;
+fetch=async(url,opts)=>url==='/api/web/findings/job/slow'?await new Promise(resolve=>{resolveDetail=()=>resolve({ok:true,json:async()=>({...row,id:'slow'})})}):original(url,opts);
+const before=calls.length;
+await emit('click','',{webAction:'open',scan:'job',id:'slow'});await flush();
+await emit('click','',{webAction:'detail-tab',panel:'poc'});await flush();
+assert.equal(calls.slice(before).filter(([url])=>url.includes('/poc?')).length,0);
+assert.equal(nodes.get('web-poc-code').textContent,'');
+resolveDetail();await flush();
+const pocCalls=calls.slice(before).filter(([url])=>url.includes('/poc?'));
+assert.equal(pocCalls.length,1);
+assert.equal(pocCalls[0][0],'/api/web/findings/job/slow/poc?format=python');
+assert.equal(nodes.get('web-poc-code').textContent,'<script>POC IS TEXT</script>');
+""")
+
+
+def test_opening_finding_on_overview_tab_does_not_prefetch_poc():
+    run_js("""
+const before=calls.length;
+await emit('click','',{webAction:'open',scan:'job',id:'finding'});await flush();
+assert.equal(calls.slice(before).filter(([url])=>url.includes('/poc?')).length,0);
+""")
+
+
 def test_scan_and_profile_forms_send_selected_controls_to_backend():
     run_app_js("""
 window.webSecurity={validateControls:()=>'',readControls:()=>({scan_web:true,scan_ports:false,scan_vulns:false,web_options:{timeout:7}}),setControls:(prefix,c)=>{window.loaded=c}};
