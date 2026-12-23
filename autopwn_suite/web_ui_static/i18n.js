@@ -318,6 +318,7 @@
       'auth.passwords_mismatch': 'New passwords do not match.',
       'auth.account_updated': 'Account updated. Other sessions have been signed out.',
       'auth.account_update_failed': 'Account could not be updated.',
+      'auth.logout_failed': 'Sign out failed. Please try again.',
       'progress.preparing': 'Preparing scan',
       'progress.discovering': 'Discovering hosts',
       'progress.port_scan': 'Port and service scan',
@@ -544,6 +545,7 @@
       'toast.could_not_load_web_controls': 'Could not load web controls: {detail}',
 
       'err.generic': 'Something went wrong.',
+      'err.csrf_invalid': 'Your session expired. Review the form and try again.',
       'err.scan_not_found': 'Scan not found',
       'err.invalid_json_body': 'JSON body must be an object',
       'err.resume_fields_restricted': 'Only web limits and speed may be changed when resuming.',
@@ -946,6 +948,7 @@
       'auth.passwords_mismatch': 'Yeni şifreler eşleşmiyor.',
       'auth.account_updated': 'Hesap güncellendi. Diğer oturumlar kapatıldı.',
       'auth.account_update_failed': 'Hesap güncellenemedi.',
+      'auth.logout_failed': 'Çıkış yapılamadı. Lütfen tekrar deneyin.',
       'progress.preparing': 'Tarama hazırlanıyor',
       'progress.discovering': 'Hostlar keşfediliyor',
       'progress.port_scan': 'Port ve servis taraması',
@@ -1172,6 +1175,7 @@
       'toast.could_not_load_web_controls': 'Web kontrolleri yüklenemedi: {detail}',
 
       'err.generic': 'Bir şeyler ters gitti.',
+      'err.csrf_invalid': 'Oturumunuzun süresi doldu. Formu kontrol edip tekrar deneyin.',
       'err.scan_not_found': 'Tarama bulunamadı',
       'err.invalid_json_body': 'JSON gövdesi bir nesne olmalı',
       'err.resume_fields_restricted': 'Sürdürülürken yalnızca web limitleri ve hız değiştirilebilir.',
