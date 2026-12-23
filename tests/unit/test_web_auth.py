@@ -122,8 +122,11 @@ def test_cross_origin_login_and_admin_requests_are_rejected(dashboard_login, ori
 @pytest.mark.parametrize("method,path", [("PUT", "/api/settings"), ("POST", "/api/scan/stop"), ("DELETE", "/api/profiles/missing"), ("POST", "/api/auth/logout")])
 def test_all_mutations_require_csrf_even_without_a_body(dashboard_login, method, path):
     client, _ = logged_in(dashboard_login)
-    assert client.open(path, method=method).status_code == 403
-    assert client.open(path, method=method, headers={"X-CSRF-Token": "é"}).status_code == 403
+    missing = client.open(path, method=method)
+    invalid = client.open(path, method=method, headers={"X-CSRF-Token": "é"})
+    assert missing.status_code == invalid.status_code == 403
+    assert missing.get_json()["code"] == "csrf_invalid"
+    assert invalid.get_json()["code"] == "csrf_invalid"
     assert client.get("/api/auth/session").status_code == 200
 
 

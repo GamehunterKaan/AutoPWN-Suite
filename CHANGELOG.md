@@ -9,6 +9,10 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- A dashboard tab that still holds an old CSRF token after another tab signs in again can recover without a manual
+  reload: CSRF rejections now include `code: csrf_invalid`, `auth.js` refreshes `/api/auth/session` and retries
+  non-account mutations once. Account updates are not replayed automatically, preventing a stale username form from
+  undoing a change made in another tab; a failed sign-out also displays the localized server error (#207).
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
@@ -16,9 +20,14 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
   before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
   for a reason other than permissions, or a `systemctl` that cannot be started, is reported the same way (#199).
+- openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
 
 ### Security changes
 
+- No security impact: CSRF validation, session revocation and same-origin checks are unchanged; the browser refreshes
+  its current session token and retries safe-to-replay requests after the server explicitly returns `csrf_invalid`,
+  while account form submissions remain user-confirmed (#207).
+- The zypper command fix has no security impact.
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
