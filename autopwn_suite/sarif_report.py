@@ -4,9 +4,11 @@
 import hashlib
 import json
 from re import fullmatch
-from urllib.parse import quote, unquote_to_bytes, urlsplit
+from re import sub as re_sub
+from urllib.parse import quote, unquote, unquote_to_bytes, urlsplit
 
 from autopwn_suite import __version__
+from autopwn_suite.text import printable
 from autopwn_suite.web.details import describe_finding
 
 SCHEMA = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
@@ -70,6 +72,22 @@ def _cve_result(host, port, cve) -> dict:
         {key: cve[key] for key in ("keyword", "data_source", "database_updated_at") if cve[key]})
 
 
+def _web_fingerprint(finding) -> str:
+    """The same key for the same finding in every scan. `finding["id"]` is not: it covers the probed URL, and the XSS,
+    redirect and boolean SQL probes put a random value in the tested parameter, the directory check one in a path."""
+    def name(text):  # the finding holds the printable name, its URL the percent-encoded one
+        return printable(unquote(text))
+
+    parameter = finding.get("parameter")
+    base, question, query = finding["url"].partition("?")
+    base = re_sub(r"__autopwn_missing_[0-9a-f]{24}", "__autopwn_missing_", base)
+    if parameter:
+        pairs = [pair.partition("=") for pair in query.split("&")]
+        query = "&".join(key + equals + ("" if name(key) == name(parameter) else value) for key, equals, value in pairs)
+    identity = json.dumps([finding["type"], base + question + query, parameter, finding.get("evidence")])
+    return hashlib.sha256(identity.encode()).hexdigest()[:24]
+
+
 def _web_rule(finding) -> dict:
     details = describe_finding(finding)
     tags = ["security", "web"]
@@ -97,7 +115,7 @@ def _web_result(finding) -> dict:
     evidence = f": {finding['evidence']}" if finding.get("evidence") else ""
     return _result(
         finding["type"], severity, f"{describe_finding(finding)['title']} at {url}{parameter}{evidence}",
-        _location(host, port, "tcp", path, url, "endpoint"), finding["id"],
+        _location(host, port, "tcp", path, url, "endpoint"), _web_fingerprint(finding),
         {key: finding[key] for key in ("confidence", "observed_at") if finding.get(key)})
 
 

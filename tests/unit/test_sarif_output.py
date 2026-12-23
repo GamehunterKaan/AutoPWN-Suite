@@ -7,8 +7,8 @@ The OASIS schema is not vendored (110 KB, under the OASIS IPR policy) and no JSO
 import json
 import re
 from datetime import datetime
-from unittest.mock import MagicMock
-from urllib.parse import urlsplit
+from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -16,8 +16,13 @@ import autopwn_suite.cli as autopwn
 from autopwn_suite import __version__
 from autopwn_suite.json_report import CliScanJob
 from autopwn_suite.sarif_report import sarif_log
+from autopwn_suite.web.boolean_sqli import BooleanSQLIScanner
+from autopwn_suite.web.dirbust import dirbust
 from autopwn_suite.web.findings import finding
+from autopwn_suite.web.http import ProbeClient
+from autopwn_suite.web.probes import check_redirects
 from autopwn_suite.web.runtime import ScanContext
+from autopwn_suite.web.xss import XSSScanner
 from tests.unit.test_json_output import HOST
 from tests.unit.test_json_output import scan as scan  # Shared pytest fixtures.
 from tests.unit.test_json_output import two_services as two_services
@@ -230,3 +235,50 @@ def test_a_url_a_host_chose_stays_a_relative_path_below_its_host(report, url, ur
     result["web_findings"][0]["url"] = url
     run = check_structure(sarif_log(result))
     assert uris(run) == [uri] and run["results"][0]["level"] == "note"
+
+
+def fingerprints(log):
+    return [row["partialFingerprints"]["primaryLocationLineHash"] for row in check_structure(log)["results"]]
+
+
+@pytest.mark.parametrize("kind", ["XSS", "OPEN_REDIRECT", "SQLI_BOOLEAN", "ERROR_DISCLOSURE"])
+def test_a_probe_with_a_random_value_keeps_its_fingerprint_in_the_next_scan(report, web_response, kind):
+    """The real probes run twice against the same vulnerable page; only their random values differ."""
+    def respond(url, **kwargs):
+        value = parse_qs(urlsplit(url).query).get("next", [""])[0]
+        if kind == "XSS":
+            return web_response(f"<p>{value}</p>", url=url, headers={"Content-Type": "text/html"})
+        if kind == "OPEN_REDIRECT":
+            return web_response(url=url, status=302, headers={"Location": value})
+        if kind == "ERROR_DISCLOSURE":
+            return web_response('Traceback (most recent call last):\n  File "app.py"', url=url, status=500)
+        condition = re.search(r"(\d+)=(\d+)", value)
+        return web_response("no rows" if condition and condition[1] != condition[2] else "Account list: " + "alice, bob, carol; " * 20, url=url)
+
+    def probe():
+        url, log, console = "http://a.test/go?next=1&page=2", MagicMock(), MagicMock()
+        client = ProbeClient(url, log)
+        with (patch("autopwn_suite.web.xss.scoped_get", side_effect=lambda get, url, **kwargs: respond(url)),
+              patch("autopwn_suite.web.dirbust.get", side_effect=respond),
+              patch("autopwn_suite.web.http.request", side_effect=lambda method, url, **kwargs: respond(url))):
+            found = {"XSS": lambda: XSSScanner(log, console).test_xss(url),
+                     "OPEN_REDIRECT": lambda: check_redirects(client, url, console),
+                     "SQLI_BOOLEAN": lambda: BooleanSQLIScanner(client, console).test(url),
+                     "ERROR_DISCLOSURE": lambda: dirbust("http://a.test/", console, log)}[kind]()
+        return [row for row in found if row["type"] == kind][:1]
+
+    first, second = report(web=probe()), report(web=probe())
+    assert first["web_findings"][0]["url"] != second["web_findings"][0]["url"]
+    assert first["web_findings"][0]["id"] != second["web_findings"][0]["id"]  # the dashboard's ID is unchanged
+    assert fingerprints(sarif_log(first)) == fingerprints(sarif_log(second)) != []
+
+
+def test_only_the_value_of_the_tested_parameter_is_left_out_of_the_fingerprint(report):
+    def key(url="http://a.test/go?next=1&page=2", evidence="e", parameter="next", kind="XSS"):
+        return fingerprints(sarif_log(report(web=[finding(kind, url, evidence, parameter=parameter)])))[0]
+    assert key() == key("http://a.test/go?next=other&page=2")
+    others = [key("http://a.test/go?next=1&page=3"), key("http://a.test/x?next=1&page=2"), key("http://b.test/go?next=1&page=2"),
+              key(evidence="f"), key(parameter="page"), key(parameter=None), key(kind="SQLI")]
+    assert len({key(), *others}) == len(others) + 1
+    # A name with a character that `printable` removes is encoded in the URL and shorter in `parameter`.
+    assert key("http://a.test/go?ne\u200bxt=1", parameter="ne\u200bxt") == key("http://a.test/go?ne\u200bxt=2", parameter="ne\u200bxt")
