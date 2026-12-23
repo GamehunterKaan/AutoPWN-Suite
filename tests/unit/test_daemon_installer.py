@@ -496,6 +496,7 @@ class TestCopyFiles:
 
     @pytest.fixture(autouse=True)
     def root_controlled(self, monkeypatch):
+        monkeypatch.setattr(sys, "executable", "/usr/bin/python3")
         monkeypatch.setattr(daemon_installer, "_service_files_are_root_controlled", lambda install_path: True)
         monkeypatch.setattr(daemon_installer, "_service_can_import_package", lambda install_path: True)
 

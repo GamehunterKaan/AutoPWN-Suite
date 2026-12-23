@@ -16,12 +16,15 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
+- Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
+- openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
 
 ### Security changes
 
 - No security impact: CSRF validation, session revocation and same-origin checks are unchanged; the browser refreshes
   its current session token and retries safe-to-replay requests after the server explicitly returns `csrf_invalid`,
   while account form submissions remain user-confirmed (#207).
+- The zypper command fix has no security impact.
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
@@ -33,6 +36,7 @@ existing release summaries; they do not retroactively claim artifact signing.
 - A config file no longer cancels a restriction typed on the command line, such as `--offline` with
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
+- No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
 
 ## [2.11.1-rc.1] - 2026-12-18
 
