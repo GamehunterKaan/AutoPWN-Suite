@@ -284,6 +284,27 @@ def test_resume_api_keeps_job_results_and_rejects_duplicate_launch(dashboard):
     assert wu._get_scan("job") is job
 
 
+def test_launch_and_resume_mark_job_error_when_worker_thread_cannot_start(dashboard):
+    wu, client = dashboard
+    with patch.object(wu.threading, "Thread") as thread:
+        thread.return_value.start.side_effect = RuntimeError("can't start new thread")
+        with pytest.raises(RuntimeError):
+            wu._launch_scan(wu._profile_config({"scan_web": True, "scan_ports": False}) | {"target": "http://example.com/"})
+    failed = wu._all_scans()[0]
+    assert failed.status == "error"
+    assert "RuntimeError" in failed.error
+
+    job = wu.ScanJob("resume-fail", "http://example.com/", {"scan_web": True, "web_options": {}})
+    job.mark_done("partial")
+    wu._register_scan(job)
+    with patch.object(wu.threading, "Thread") as thread:
+        thread.return_value.start.side_effect = RuntimeError("can't start new thread")
+        with pytest.raises(RuntimeError):
+            client.post("/api/scans/resume-fail/resume", json={})
+    assert job.status == "error"
+    assert "RuntimeError" in job.error
+
+
 @pytest.mark.parametrize("body", [{"web_options": {"speed": 7}}, {"web_options": {"checks": {"sqli": False}}}, {"target": "elsewhere"}, []])
 def test_invalid_resume_is_atomic(dashboard, body):
     wu, client = dashboard
