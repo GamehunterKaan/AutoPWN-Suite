@@ -966,7 +966,7 @@ def install_nmap_linux(log) -> None:
             )
         elif distro_ in ["sles", "opensuse"]:
             check_call(
-                ["/usr/bin/sudo", "zypper", "install", "nmap", "--non-interactive"],
+                ["/usr/bin/sudo", "zypper", "--non-interactive", "install", "nmap"],
                 stderr=DEVNULL,
                 env=child_environment(),
             )
@@ -996,7 +996,7 @@ def install_nmap_linux(log) -> None:
             "2": ["/usr/bin/sudo", "dnf", "install", "nmap", "-y"],
             "3": ["/usr/bin/sudo", "yum", "install", "nmap", "-y"],
             "4": ["/usr/bin/sudo", "pacman", "-S", "nmap", "--noconfirm"],
-            "5": ["/usr/bin/sudo", "zypper", "install", "nmap", "--non-interactive"],
+            "5": ["/usr/bin/sudo", "zypper", "--non-interactive", "install", "nmap"],
         }
         if _distro_choice_ in pkg_cmds:
             try:

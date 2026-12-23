@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AutoPWN Suite\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 00:50+0300\n"
+"POT-Creation-Date: 2026-12-22 22:51+0100\n"
 "PO-Revision-Date: 2026-10-20 03:52+0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,24 +17,24 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: autopwn_suite/cli.py:59 autopwn_suite/scanner.py:146
-#: autopwn_suite/scanner.py:148
+#: autopwn_suite/cli.py:60 autopwn_suite/scanner.py:152
+#: autopwn_suite/scanner.py:154
 #, fuzzy, python-brace-format
 msgid "Error: {error}"
 msgstr "Hata: {error}"
 
-#: autopwn_suite/cli.py:67
+#: autopwn_suite/cli.py:68
 #, fuzzy, python-brace-format
 msgid "Refreshing the local NVD database, last updated {updated_at} ..."
 msgstr "Yerel NVD veritabanı yenileniyor; son güncelleme: {updated_at} ..."
 
-#: autopwn_suite/cli.py:72
+#: autopwn_suite/cli.py:73
 #, fuzzy
 msgid ""
 "The local NVD database could not be refreshed; the previous one is kept."
 msgstr "Yerel NVD veritabanı yenilenemedi; önceki veritabanı korunuyor."
 
-#: autopwn_suite/cli.py:75
+#: autopwn_suite/cli.py:76
 #, fuzzy
 msgid ""
 "Tip: download the local NVD database with --update-vuln-db. Auto scans then "
@@ -45,7 +45,7 @@ msgstr ""
 "taramalar o zaman NVD yerine onu kullanır; bu daha hızlıdır, API anahtarı "
 "gerektirmez ve veritabanı her gün yenilenir."
 
-#: autopwn_suite/cli.py:78
+#: autopwn_suite/cli.py:79
 #, fuzzy, python-brace-format
 msgid ""
 "The local NVD database was last updated {updated_at}, more than 7 days ago, "
@@ -55,17 +55,17 @@ msgstr ""
 "güncellendi; bu yüzden bu tarama NVD'yi çevrimiçi kullanıyor. Güncellemek "
 "için --update-vuln-db çalıştırın."
 
-#: autopwn_suite/cli.py:175
+#: autopwn_suite/cli.py:184
 #, fuzzy, python-brace-format
 msgid "AutoPWN Suite v{version}"
 msgstr "AutoPWN Suite v{version}"
 
-#: autopwn_suite/cli.py:195
+#: autopwn_suite/cli.py:204
 #, fuzzy
 msgid "Dashboard account could not be reset. Check access to AUTOPWN_DATA_DIR."
 msgstr "Panel hesabı sıfırlanamadı. AUTOPWN_DATA_DIR erişimini kontrol edin."
 
-#: autopwn_suite/cli.py:203
+#: autopwn_suite/cli.py:212
 #, fuzzy
 msgid ""
 "Database downloads require internet. Run --update-vuln-db without --offline."
@@ -73,18 +73,18 @@ msgstr ""
 "Veritabanı indirmeleri internet gerektirir. --update-vuln-db komutunu --"
 "offline olmadan çalıştırın."
 
-#: autopwn_suite/cli.py:207
+#: autopwn_suite/cli.py:216
 #, fuzzy, python-brace-format
 msgid "Database update failed; previous database preserved: {error}"
 msgstr ""
 "Veritabanı güncellemesi başarısız oldu; önceki veritabanı korundu: {error}"
 
-#: autopwn_suite/cli.py:209
+#: autopwn_suite/cli.py:218
 #, fuzzy, python-brace-format
 msgid "Stored {count} CVEs at {path}; updated {updated_at}."
 msgstr "{path} konumunda {count} CVE saklandı; güncelleme: {updated_at}."
 
-#: autopwn_suite/cli.py:216
+#: autopwn_suite/cli.py:225
 #, fuzzy
 msgid ""
 "The database was built by an earlier version and has no CPE product index, "
@@ -94,7 +94,7 @@ msgstr ""
 "taramalar daha az CVE buluyor. Eklemek için bağlıyken --update-vuln-db "
 "komutunu çalıştırın."
 
-#: autopwn_suite/cli.py:222
+#: autopwn_suite/cli.py:231
 #, fuzzy
 msgid ""
 "Updates require internet. Run --check-update or --apply-update without --"
@@ -103,14 +103,14 @@ msgstr ""
 "Güncellemeler internet gerektirir. --check-update veya --apply-update "
 "komutunu --offline olmadan çalıştırın."
 
-#: autopwn_suite/cli.py:243
+#: autopwn_suite/cli.py:252
 #, fuzzy
 msgid ""
 "[red]Flask not found. Install it with: pip install flask flask-cors[/red]"
 msgstr ""
 "[red]Flask bulunamadı. Şununla kurun: pip install flask flask-cors[/red]"
 
-#: autopwn_suite/cli.py:252
+#: autopwn_suite/cli.py:261
 #, fuzzy
 msgid ""
 "\n"
@@ -119,7 +119,7 @@ msgstr ""
 "\n"
 "Web arayüzü kapatıldı."
 
-#: autopwn_suite/cli.py:260
+#: autopwn_suite/cli.py:269
 #, fuzzy
 msgid ""
 "Specify --target or --host-file in offline mode; use IP addresses for "
@@ -128,7 +128,7 @@ msgstr ""
 "Çevrimdışı modda --target veya --host-file belirtin; ağdan yalıtılmış "
 "taramalar için IP adresleri kullanın."
 
-#: autopwn_suite/cli.py:281
+#: autopwn_suite/cli.py:296
 #, fuzzy, python-brace-format
 msgid ""
 "Local NVD database: {count} CVEs; updated {updated_at}. Findings are "
@@ -137,47 +137,47 @@ msgstr ""
 "Yerel NVD veritabanı: {count} CVE; güncelleme: {updated_at}. Bulgular olası "
 "zafiyetlerdir."
 
-#: autopwn_suite/cli.py:293
+#: autopwn_suite/cli.py:308
 #, fuzzy
 msgid "The scan did not finish; saving the output recorded so far."
 msgstr "Tarama tamamlanmadı; şu ana kadar kaydedilen çıktı saklanıyor."
 
-#: autopwn_suite/cli.py:297
+#: autopwn_suite/cli.py:313
 #, fuzzy
 msgid "The recorded output could not be saved."
 msgstr "Kaydedilen çıktı saklanamadı."
 
-#: autopwn_suite/cli.py:312
+#: autopwn_suite/cli.py:336
 #, fuzzy, python-brace-format
 msgid "Sleeping for {seconds} seconds..."
 msgstr "{seconds} saniye bekleniyor..."
 
-#: autopwn_suite/cli.py:331 autopwn_suite/utils.py:620
+#: autopwn_suite/cli.py:357 autopwn_suite/utils.py:627
 #, fuzzy
 msgid "Ctrl+C pressed. Exiting."
 msgstr "Ctrl+C algılandı. Çıkılıyor."
 
-#: autopwn_suite/daemon/daemon_installer.py:42
+#: autopwn_suite/daemon/daemon_installer.py:43
 #, fuzzy, python-brace-format
 msgid "  [cyan]{key}[/cyan]. {value}"
 msgstr "  [cyan]{key}[/cyan]. {value}"
 
-#: autopwn_suite/daemon/daemon_installer.py:43
+#: autopwn_suite/daemon/daemon_installer.py:44
 #, fuzzy, python-brace-format
 msgid "Enter your choice ({choices}): "
 msgstr "Seçiminizi girin ({choices}): "
 
-#: autopwn_suite/daemon/daemon_installer.py:48
+#: autopwn_suite/daemon/daemon_installer.py:49
 #, fuzzy, python-brace-format
 msgid "[red]Invalid choice. Please enter one of {choices}.[/red]"
 msgstr "[red]Geçersiz seçim. Lütfen {choices} içinden birini girin.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:60
+#: autopwn_suite/daemon/daemon_installer.py:61
 #, fuzzy
 msgid "[red]Invalid input. Please enter a whole number.[/red]"
 msgstr "[red]Geçersiz giriş. Lütfen bir tam sayı girin.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:65
+#: autopwn_suite/daemon/daemon_installer.py:66
 #, fuzzy, python-brace-format
 msgid ""
 "[red]Out of range. Please enter a whole number that is at least {minimum} "
@@ -186,7 +186,7 @@ msgstr ""
 "[red]Aralık dışında. Lütfen en az {minimum} ve en çok {maximum} olan bir tam "
 "sayı girin.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:67
+#: autopwn_suite/daemon/daemon_installer.py:68
 #, fuzzy, python-brace-format
 msgid ""
 "[red]Out of range. Please enter a whole number that is at least {minimum}.[/"
@@ -194,7 +194,7 @@ msgid ""
 msgstr ""
 "[red]Aralık dışında. Lütfen en az {minimum} olan bir tam sayı girin.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:69
+#: autopwn_suite/daemon/daemon_installer.py:70
 #, fuzzy, python-brace-format
 msgid ""
 "[red]Out of range. Please enter a whole number that is at most {maximum}.[/"
@@ -202,23 +202,23 @@ msgid ""
 msgstr ""
 "[red]Aralık dışında. Lütfen en çok {maximum} olan bir tam sayı girin.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:82
+#: autopwn_suite/daemon/daemon_installer.py:83
 #, fuzzy
 msgid "[red]Invalid email format. Please enter a valid email address.[/red]"
 msgstr ""
 "[red]Geçersiz e-posta biçimi. Lütfen geçerli bir e-posta adresi girin.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:90
+#: autopwn_suite/daemon/daemon_installer.py:91
 #, fuzzy
 msgid "[red]This field cannot be empty.[/red]"
 msgstr "[red]Bu alan boş bırakılamaz.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:118
+#: autopwn_suite/daemon/daemon_installer.py:119
 #, fuzzy
 msgid "Welcome to AutoPWN Suite Config Creator!"
 msgstr "AutoPWN Suite Yapılandırma Oluşturucusuna hoş geldiniz!"
 
-#: autopwn_suite/daemon/daemon_installer.py:120
+#: autopwn_suite/daemon/daemon_installer.py:121
 #, fuzzy
 msgid ""
 "Enter the scan interval in [cyan]seconds[/cyan] (Set to 0 for no interval - "
@@ -227,42 +227,42 @@ msgstr ""
 "Tarama aralığını [cyan]saniye[/cyan] cinsinden girin (daemon olarak "
 "kullanmıyorsanız aralık olmaması için 0 girin): "
 
-#: autopwn_suite/daemon/daemon_installer.py:124
+#: autopwn_suite/daemon/daemon_installer.py:125
 #, fuzzy
 msgid "Would you like to enable email or webhook notifications?"
 msgstr "E-posta veya webhook bildirimlerini etkinleştirmek ister misiniz?"
 
-#: autopwn_suite/daemon/daemon_installer.py:125
+#: autopwn_suite/daemon/daemon_installer.py:126
 #, fuzzy
 msgid "Email"
 msgstr "E-posta"
 
-#: autopwn_suite/daemon/daemon_installer.py:125
+#: autopwn_suite/daemon/daemon_installer.py:126
 #, fuzzy
 msgid "Webhook"
 msgstr "Webhook"
 
-#: autopwn_suite/daemon/daemon_installer.py:125
+#: autopwn_suite/daemon/daemon_installer.py:126
 #, fuzzy
 msgid "None"
 msgstr "Hiçbiri"
 
-#: autopwn_suite/daemon/daemon_installer.py:130
+#: autopwn_suite/daemon/daemon_installer.py:131
 #, fuzzy
 msgid "Enter your [cyan]email address[/cyan]: "
 msgstr "[cyan]E-posta adresinizi[/cyan] girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:131
+#: autopwn_suite/daemon/daemon_installer.py:132
 #, fuzzy
 msgid "Enter your [cyan]email password[/cyan]: "
 msgstr "[cyan]E-posta şifrenizi[/cyan] girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:132
+#: autopwn_suite/daemon/daemon_installer.py:133
 #, fuzzy
 msgid "Enter the email address to [cyan]send the report to[/cyan]: "
 msgstr "Raporun [cyan]gönderileceği[/cyan] e-posta adresini girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:133
+#: autopwn_suite/daemon/daemon_installer.py:134
 #, fuzzy
 msgid ""
 "Enter the email address to [cyan]send from[/cyan] (leave empty to use login "
@@ -271,42 +271,42 @@ msgstr ""
 "[cyan]Gönderen[/cyan] e-posta adresini girin (oturum açma e-postasını "
 "kullanmak için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:134
+#: autopwn_suite/daemon/daemon_installer.py:135
 #, fuzzy
 msgid "Enter the [cyan]email server[/cyan] to send the report from: "
 msgstr "Raporun gönderileceği [cyan]e-posta sunucusunu[/cyan] girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:135
+#: autopwn_suite/daemon/daemon_installer.py:136
 #, fuzzy
 msgid "Enter the [cyan]email port[/cyan] to send the report from: "
 msgstr "Raporun gönderileceği [cyan]e-posta portunu[/cyan] girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:136
+#: autopwn_suite/daemon/daemon_installer.py:137
 #, fuzzy
 msgid "[green]Email notifications enabled.[/green]"
 msgstr "[green]E-posta bildirimleri etkinleştirildi.[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:139
+#: autopwn_suite/daemon/daemon_installer.py:140
 #, fuzzy
 msgid "Enter your [cyan]webhook URL[/cyan]: "
 msgstr "[cyan]Webhook URL'nizi[/cyan] girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:140
+#: autopwn_suite/daemon/daemon_installer.py:141
 #, fuzzy
 msgid "[green]Webhook notifications enabled.[/green]"
 msgstr "[green]Webhook bildirimleri etkinleştirildi.[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:143
+#: autopwn_suite/daemon/daemon_installer.py:144
 #, fuzzy
 msgid "[yellow]No notifications enabled.[/yellow]"
 msgstr "[yellow]Hiçbir bildirim etkinleştirilmedi.[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:145
+#: autopwn_suite/daemon/daemon_installer.py:146
 #, fuzzy
 msgid "Enter your [cyan]target[/cyan] (Leave empty for auto detection): "
 msgstr "[cyan]Hedefinizi[/cyan] girin (otomatik algılama için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:146
+#: autopwn_suite/daemon/daemon_installer.py:147
 msgid ""
 "Enter [cyan]host file[/cyan] (Leave empty for none - ignored when a target "
 "is set): "
@@ -314,100 +314,100 @@ msgstr ""
 "[cyan]Host dosyasını[/cyan] girin (yoksa boş bırakın - hedef girilmişse yok "
 "sayılır): "
 
-#: autopwn_suite/daemon/daemon_installer.py:151
+#: autopwn_suite/daemon/daemon_installer.py:152
 #, fuzzy
 msgid "Would you like to [cyan]skip discovery[/cyan]? (y/n) "
 msgstr "[cyan]Keşfi atlamak[/cyan] ister misiniz? (y/n) "
 
-#: autopwn_suite/daemon/daemon_installer.py:154
+#: autopwn_suite/daemon/daemon_installer.py:155
 #, fuzzy
 msgid "Enter [cyan]API key[/cyan] (Leave empty for none): "
 msgstr "[cyan]API anahtarını[/cyan] girin (yoksa boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:155
+#: autopwn_suite/daemon/daemon_installer.py:156
 #, fuzzy
 msgid "Enter [cyan]nmap flags[/cyan] (Leave empty for none): "
 msgstr "[cyan]nmap bayraklarını[/cyan] girin (yoksa boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:156
+#: autopwn_suite/daemon/daemon_installer.py:157
 #, fuzzy
 msgid "Enter [cyan]speed[/cyan] (0-5, Leave empty for default): "
 msgstr "[cyan]Hızı[/cyan] girin (0-5, varsayılan için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:161
+#: autopwn_suite/daemon/daemon_installer.py:162
 #, fuzzy
 msgid "Pick [cyan]scan type[/cyan] for host discovery (Leave empty for ARP): "
 msgstr ""
 "Host keşfi için [cyan]tarama türünü[/cyan] seçin (ARP için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:162
+#: autopwn_suite/daemon/daemon_installer.py:163
 #, fuzzy
 msgid "ARP"
 msgstr "ARP"
 
-#: autopwn_suite/daemon/daemon_installer.py:162
+#: autopwn_suite/daemon/daemon_installer.py:163
 #, fuzzy
 msgid "Ping"
 msgstr "Ping"
 
-#: autopwn_suite/daemon/daemon_installer.py:167
+#: autopwn_suite/daemon/daemon_installer.py:168
 #, fuzzy
 msgid "Enter [cyan]host timeout[/cyan] (Leave empty for default): "
 msgstr "[cyan]Host zaman aşımını[/cyan] girin (varsayılan için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:171
+#: autopwn_suite/daemon/daemon_installer.py:172
 #, fuzzy
 msgid "Enter [cyan]Scan Method[/cyan] (Leave empty for Normal): "
 msgstr "[cyan]Tarama Yöntemini[/cyan] girin (Normal için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:172
+#: autopwn_suite/daemon/daemon_installer.py:173
 #, fuzzy
 msgid "Normal"
 msgstr "Normal"
 
-#: autopwn_suite/daemon/daemon_installer.py:172
+#: autopwn_suite/daemon/daemon_installer.py:173
 #, fuzzy
 msgid "Evade"
 msgstr "Kaçınma"
 
-#: autopwn_suite/daemon/daemon_installer.py:177
+#: autopwn_suite/daemon/daemon_installer.py:178
 #, fuzzy
 msgid "Enter [cyan]output folder[/cyan] (Leave empty for default): "
 msgstr "[cyan]Çıktı klasörünü[/cyan] girin (varsayılan için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:182
+#: autopwn_suite/daemon/daemon_installer.py:183
 #, fuzzy
 msgid "Enter [cyan]output type[/cyan] (Leave empty for html): "
 msgstr "[cyan]Çıktı türünü[/cyan] girin (html için boş bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:183
+#: autopwn_suite/daemon/daemon_installer.py:184
 #, fuzzy
 msgid "HTML report"
 msgstr "HTML raporu"
 
-#: autopwn_suite/daemon/daemon_installer.py:183
+#: autopwn_suite/daemon/daemon_installer.py:184
 #, fuzzy
 msgid "Plain text"
 msgstr "Düz metin"
 
-#: autopwn_suite/daemon/daemon_installer.py:183
+#: autopwn_suite/daemon/daemon_installer.py:184
 #, fuzzy
 msgid "SVG image"
 msgstr "SVG görseli"
 
-#: autopwn_suite/daemon/daemon_installer.py:187
+#: autopwn_suite/daemon/daemon_installer.py:188
 #, fuzzy
 msgid "Creating config file..."
 msgstr "Yapılandırma dosyası oluşturuluyor..."
 
-#: autopwn_suite/daemon/daemon_installer.py:224
+#: autopwn_suite/daemon/daemon_installer.py:225
 #, fuzzy
 msgid "Enter [cyan]config file name[/cyan] (Leave empty for autopwn.conf): "
 msgstr ""
 "[cyan]Yapılandırma dosyası adını[/cyan] girin (autopwn.conf için boş "
 "bırakın): "
 
-#: autopwn_suite/daemon/daemon_installer.py:232
+#: autopwn_suite/daemon/daemon_installer.py:233
 #, fuzzy, python-brace-format
 msgid ""
 "[yellow]Config file '{config_file}' already exists. Would you like to "
@@ -416,28 +416,28 @@ msgstr ""
 "[yellow]'{config_file}' yapılandırma dosyası zaten mevcut. Üzerine yazmak "
 "ister misiniz?[/yellow] (y/n): "
 
-#: autopwn_suite/daemon/daemon_installer.py:234
+#: autopwn_suite/daemon/daemon_installer.py:235
 #, fuzzy, python-brace-format
 msgid "[red]Config file '{config_file}' not overwritten.[/red]"
 msgstr "[red]'{config_file}' yapılandırma dosyasının üzerine yazılmadı.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:243
+#: autopwn_suite/daemon/daemon_installer.py:244
 #, fuzzy, python-brace-format
 msgid "[green]Config file '{config_file}' created successfully![/green]"
 msgstr ""
 "[green]'{config_file}' yapılandırma dosyası başarıyla oluşturuldu![/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:298
+#: autopwn_suite/daemon/daemon_installer.py:299
 #, fuzzy, python-brace-format
 msgid "Creating install directory: {path}"
 msgstr "Kurulum dizini oluşturuluyor: {path}"
 
-#: autopwn_suite/daemon/daemon_installer.py:302
+#: autopwn_suite/daemon/daemon_installer.py:303
 #, fuzzy, python-brace-format
 msgid "[red]Failed to create install directory {path}: {error}[/red]"
 msgstr "[red]{path} kurulum dizini oluşturulamadı: {error}[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:307
+#: autopwn_suite/daemon/daemon_installer.py:308
 #, fuzzy, python-brace-format
 msgid ""
 "[red]Refusing to install the daemon: it runs as root, but the interpreter, "
@@ -447,7 +447,7 @@ msgstr ""
 "paket veya {install_path} başka bir kullanıcı tarafından değiştirilebilir.[/"
 "red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:309
+#: autopwn_suite/daemon/daemon_installer.py:310
 #, fuzzy
 msgid ""
 "[yellow]Install AutoPWN Suite as root (for example with 'sudo bash "
@@ -458,7 +458,7 @@ msgstr ""
 "ile veya root'a ait bir dizinde tutulan bağımsız bir ikili dosyayla) ve --"
 "daemon-install komutunu bu kurulumdan çalıştırın.[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:316
+#: autopwn_suite/daemon/daemon_installer.py:317
 #, fuzzy, python-brace-format
 msgid ""
 "[red]Refusing to install the daemon: the service would run '{command}' from "
@@ -469,7 +469,7 @@ msgstr ""
 "konumundan çalıştırırdı, ancak bu yorumlayıcı autopwn_suite'i oradan içe "
 "aktaramıyor.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:320
+#: autopwn_suite/daemon/daemon_installer.py:321
 #, fuzzy
 msgid ""
 "[yellow]A source checkout started with 'python autopwn.py' is not enough. "
@@ -482,42 +482,42 @@ msgstr ""
 "ile veya root'a ait bir dizinde tutulan bağımsız bir ikili dosyayla) ve --"
 "daemon-install komutunu bu kurulumdan çalıştırın.[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:362
+#: autopwn_suite/daemon/daemon_installer.py:363
 #, fuzzy, python-brace-format
 msgid "[red]Configuration file {src} does not exist.[/red]"
 msgstr "[red]{src} yapılandırma dosyası mevcut değil.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:369
+#: autopwn_suite/daemon/daemon_installer.py:370
 #, fuzzy, python-brace-format
 msgid "[green]Configuration available at {dst}[/green]"
 msgstr "[green]Yapılandırma şurada: {dst}[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:371
+#: autopwn_suite/daemon/daemon_installer.py:372
 #, fuzzy, python-brace-format
 msgid "[red]Error copying {src} -> {dst}: {error}[/red]"
 msgstr "[red]{src} -> {dst} kopyalanırken hata: {error}[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:379
+#: autopwn_suite/daemon/daemon_installer.py:380
 #, fuzzy, python-brace-format
 msgid "[green]Created log file: {path}[/green]"
 msgstr "[green]Günlük dosyası oluşturuldu: {path}[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:383
+#: autopwn_suite/daemon/daemon_installer.py:384
 #, fuzzy, python-brace-format
 msgid "[yellow]Warning: could not create log file {path}: {error}[/yellow]"
 msgstr "[yellow]Uyarı: {path} günlük dosyası oluşturulamadı: {error}[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:411
+#: autopwn_suite/daemon/daemon_installer.py:412
 #, fuzzy, python-brace-format
 msgid "Writing systemd service file to {path} ..."
 msgstr "systemd servis dosyası {path} konumuna yazılıyor ..."
 
-#: autopwn_suite/daemon/daemon_installer.py:414
+#: autopwn_suite/daemon/daemon_installer.py:415
 #, fuzzy, python-brace-format
 msgid "[green]Service file written to {path}[/green]"
 msgstr "[green]Servis dosyası {path} konumuna yazıldı[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:416
+#: autopwn_suite/daemon/daemon_installer.py:417
 #, fuzzy, python-brace-format
 msgid ""
 "[red]Permission denied writing {path}. Run this script as root or use sudo.[/"
@@ -526,27 +526,32 @@ msgstr ""
 "[red]{path} konumuna yazma izni reddedildi. Bu betiği root olarak çalıştırın "
 "veya sudo kullanın.[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:417
+#: autopwn_suite/daemon/daemon_installer.py:418
 #, fuzzy
 msgid "[yellow]Here’s the unit content to save manually:[/yellow]"
 msgstr "[yellow]Manuel olarak kaydedilecek birim (unit) içeriği:[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:424
+#: autopwn_suite/daemon/daemon_installer.py:422
+#, fuzzy, python-brace-format
+msgid "[red]Could not write {path}: {error}[/red]"
+msgstr "[red]{path} yazılamadı: {error}[/red]"
+
+#: autopwn_suite/daemon/daemon_installer.py:428
 #, fuzzy
 msgid "Reloading systemd daemon ..."
 msgstr "systemd daemon yeniden yükleniyor ..."
 
-#: autopwn_suite/daemon/daemon_installer.py:426
+#: autopwn_suite/daemon/daemon_installer.py:430
 #, fuzzy
 msgid "Enabling and starting service ..."
 msgstr "Servis etkinleştiriliyor ve başlatılıyor ..."
 
-#: autopwn_suite/daemon/daemon_installer.py:429
+#: autopwn_suite/daemon/daemon_installer.py:433
 #, fuzzy
 msgid "[green]Service enabled and started successfully.[/green]"
 msgstr "[green]Servis başarıyla etkinleştirildi ve başlatıldı.[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:430
+#: autopwn_suite/daemon/daemon_installer.py:434
 #, fuzzy
 msgid ""
 "[blue]Check status with: sudo systemctl status autopwn-daemon.service[/blue]"
@@ -554,12 +559,12 @@ msgstr ""
 "[blue]Durumu kontrol etmek için: sudo systemctl status autopwn-"
 "daemon.service[/blue]"
 
-#: autopwn_suite/daemon/daemon_installer.py:432
+#: autopwn_suite/daemon/daemon_installer.py:436
 #, fuzzy, python-brace-format
 msgid "[red]Systemctl command failed: {error}[/red]"
 msgstr "[red]Systemctl komutu başarısız oldu: {error}[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:433
+#: autopwn_suite/daemon/daemon_installer.py:437
 #, fuzzy
 msgid ""
 "[yellow]You may need to run manually: sudo systemctl daemon-reload && sudo "
@@ -570,12 +575,12 @@ msgstr ""
 "sudo systemctl enable autopwn-daemon.service && sudo systemctl restart "
 "autopwn-daemon.service[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:436
+#: autopwn_suite/daemon/daemon_installer.py:440
 #, fuzzy
 msgid "[green]AutoPWN daemon installation complete.[/green]"
 msgstr "[green]AutoPWN daemon kurulumu tamamlandı.[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:445
+#: autopwn_suite/daemon/daemon_installer.py:449
 #, fuzzy
 msgid ""
 "Daemon can only be installed on [cyan]Linux[/cyan] and as [cyan]root[/cyan]!"
@@ -583,12 +588,21 @@ msgstr ""
 "Daemon yalnızca [cyan]Linux[/cyan] üzerinde ve [cyan]root[/cyan] olarak "
 "kurulabilir!"
 
-#: autopwn_suite/daemon/daemon_installer.py:461
+#: autopwn_suite/daemon/daemon_installer.py:455
+#, fuzzy
+msgid ""
+"[red]The daemon needs systemd, but systemctl was not found. Nothing was "
+"installed.[/red]"
+msgstr ""
+"[red]Daemon için systemd gerekli, ancak systemctl bulunamadı. Hiçbir şey "
+"kurulmadı.[/red]"
+
+#: autopwn_suite/daemon/daemon_installer.py:469
 #, fuzzy
 msgid "[yellow]systemctl could not be run.[/yellow]"
 msgstr "[yellow]systemctl çalıştırılamadı.[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:470
+#: autopwn_suite/daemon/daemon_installer.py:478
 #, fuzzy
 msgid ""
 "Daemon can only be removed on [cyan]Linux[/cyan] and as [cyan]root[/cyan]!"
@@ -596,12 +610,12 @@ msgstr ""
 "Daemon yalnızca [cyan]Linux[/cyan] üzerinde ve [cyan]root[/cyan] olarak "
 "kaldırılabilir!"
 
-#: autopwn_suite/daemon/daemon_installer.py:476
+#: autopwn_suite/daemon/daemon_installer.py:484
 #, fuzzy
 msgid "Stopping and disabling the service ..."
 msgstr "Servis durduruluyor ve devre dışı bırakılıyor ..."
 
-#: autopwn_suite/daemon/daemon_installer.py:478
+#: autopwn_suite/daemon/daemon_installer.py:486
 #, fuzzy
 msgid ""
 "[yellow]The service could not be stopped and disabled; it may not be "
@@ -610,17 +624,17 @@ msgstr ""
 "[yellow]Servis durdurulup devre dışı bırakılamadı; kurulu olmayabilir. Devam "
 "ediliyor.[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:485
+#: autopwn_suite/daemon/daemon_installer.py:493
 #, fuzzy, python-brace-format
 msgid "[red]Could not remove {service_path}: {error}[/red]"
 msgstr "[red]{service_path} kaldırılamadı: {error}[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:488
+#: autopwn_suite/daemon/daemon_installer.py:496
 #, fuzzy, python-brace-format
 msgid "[green]Removed {service_path}[/green]"
 msgstr "[green]{service_path} kaldırıldı[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:490
+#: autopwn_suite/daemon/daemon_installer.py:498
 #, fuzzy
 msgid ""
 "[yellow]systemd was not told about the removal; run: sudo systemctl daemon-"
@@ -629,27 +643,27 @@ msgstr ""
 "[yellow]systemd kaldırmadan haberdar edilmedi; şunu çalıştırın: sudo "
 "systemctl daemon-reload[/yellow]"
 
-#: autopwn_suite/daemon/daemon_installer.py:492
+#: autopwn_suite/daemon/daemon_installer.py:500
 #, fuzzy, python-brace-format
 msgid "No service file at {service_path}."
 msgstr "{service_path} konumunda servis dosyası yok."
 
-#: autopwn_suite/daemon/daemon_installer.py:498
+#: autopwn_suite/daemon/daemon_installer.py:506
 #, fuzzy, python-brace-format
 msgid "[red]Could not remove {config_path}: {error}[/red]"
 msgstr "[red]{config_path} kaldırılamadı: {error}[/red]"
 
-#: autopwn_suite/daemon/daemon_installer.py:501
+#: autopwn_suite/daemon/daemon_installer.py:509
 #, fuzzy, python-brace-format
 msgid "[green]Removed {config_path}[/green]"
 msgstr "[green]{config_path} kaldırıldı[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:503
+#: autopwn_suite/daemon/daemon_installer.py:511
 #, fuzzy
 msgid "[green]AutoPWN daemon removed.[/green]"
 msgstr "[green]AutoPWN daemon kaldırıldı.[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:504
+#: autopwn_suite/daemon/daemon_installer.py:512
 #, fuzzy, python-brace-format
 msgid ""
 "[blue]Left in place: the program, the log file /var/log/autopwn-daemon.log "
@@ -886,7 +900,7 @@ msgstr "Webhook teslimi başarısız oldu: {reason}"
 msgid "Scanning {target} for open ports ..."
 msgstr "{target} açık portlar için taranıyor ..."
 
-#: autopwn_suite/scanner.py:126
+#: autopwn_suite/scanner.py:132
 #, fuzzy, python-brace-format
 msgid ""
 "Not running as root; dropping {flags}, which need raw-socket privileges."
@@ -894,128 +908,128 @@ msgstr ""
 "root olarak çalışılmıyor; ham soket ayrıcalığı gerektiren {flags} "
 "kaldırılıyor."
 
-#: autopwn_suite/scanner.py:166
+#: autopwn_suite/scanner.py:172
 #, fuzzy
 msgid "Ctr+C, aborting."
 msgstr "Ctrl+C, iptal ediliyor."
 
-#: autopwn_suite/scanner.py:177
+#: autopwn_suite/scanner.py:183
 #, fuzzy
 msgid "Creating noise..."
 msgstr "Gürültü oluşturuluyor..."
 
-#: autopwn_suite/scanner.py:185
+#: autopwn_suite/scanner.py:191
 #, fuzzy
 msgid "No hosts found for noise scan."
 msgstr "Gürültü taraması için host bulunamadı."
 
-#: autopwn_suite/scanner.py:189
+#: autopwn_suite/scanner.py:195
 #, fuzzy, python-brace-format
 msgid "Creating noise on the first {limit} of {count} hosts."
 msgstr "Gürültü, {count} hostun ilk {limit} tanesinde oluşturuluyor."
 
-#: autopwn_suite/scanner.py:195
+#: autopwn_suite/scanner.py:201
 #, fuzzy
 msgid "Creating noise ..."
 msgstr "Gürültü oluşturuluyor ..."
 
-#: autopwn_suite/scanner.py:197
+#: autopwn_suite/scanner.py:203
 #, fuzzy, python-brace-format
 msgid "Started creating noise on {host}..."
 msgstr "{host} üzerinde gürültü oluşturulmaya başlandı..."
 
-#: autopwn_suite/scanner.py:208
+#: autopwn_suite/scanner.py:214
 #, fuzzy
 msgid "Noise scan complete!"
 msgstr "Gürültü taraması tamamlandı!"
 
-#: autopwn_suite/scanner.py:211
+#: autopwn_suite/scanner.py:217
 #, fuzzy
 msgid "Noise scan interrupted!"
 msgstr "Gürültü taraması kesintiye uğradı!"
 
-#: autopwn_suite/scanner.py:228
+#: autopwn_suite/scanner.py:234
 #, fuzzy, python-brace-format
 msgid "Scanning {count} target(s) using {scantype} scan ..."
 msgstr "{scantype} taraması kullanılarak {count} hedef taranıyor ..."
 
-#: autopwn_suite/scanner.py:236
+#: autopwn_suite/scanner.py:242
 #, fuzzy, python-brace-format
 msgid "Scanning {target} using {scantype} scan ..."
 msgstr "{target}, {scantype} taraması kullanılarak taranıyor ..."
 
-#: autopwn_suite/scanner.py:322
+#: autopwn_suite/scanner.py:328
 #, fuzzy, python-brace-format
 msgid "Target {target} seems to be offline."
 msgstr "{target} hedefi çevrimdışı görünüyor."
 
-#: autopwn_suite/scanner.py:337 autopwn_suite/scanner.py:341
+#: autopwn_suite/scanner.py:343 autopwn_suite/scanner.py:347
 #, fuzzy, python-brace-format
 msgid "Target {target} seems to be us."
 msgstr "{target} hedefi bizim gibi görünüyor."
 
-#: autopwn_suite/scanner.py:356
+#: autopwn_suite/scanner.py:362
 #, fuzzy, python-brace-format
 msgid "Nmap timed out on {target}; port coverage is incomplete."
 msgstr "Nmap {target} üzerinde zaman aşımına uğradı; port kapsamı eksik."
 
-#: autopwn_suite/scanner.py:360
+#: autopwn_suite/scanner.py:366
 #, fuzzy, python-brace-format
 msgid "Target {target} seems to have no open ports."
 msgstr "{target} hedefinin açık portu yok gibi görünüyor."
 
-#: autopwn_suite/scanner.py:363
+#: autopwn_suite/scanner.py:369
 #, fuzzy, python-brace-format
 msgid "Portscan results for {target}"
 msgstr "{target} için port tarama sonuçları"
 
-#: autopwn_suite/scanner.py:371 autopwn_suite/web_ui.py:1267
+#: autopwn_suite/scanner.py:377 autopwn_suite/web_ui.py:1267
 #, fuzzy
 msgid "Port"
 msgstr "Port"
 
-#: autopwn_suite/scanner.py:372
+#: autopwn_suite/scanner.py:378
 #, fuzzy
 msgid "State"
 msgstr "Durum"
 
-#: autopwn_suite/scanner.py:373 autopwn_suite/web_ui.py:1271
+#: autopwn_suite/scanner.py:379 autopwn_suite/web_ui.py:1271
 #, fuzzy
 msgid "Service"
 msgstr "Servis"
 
-#: autopwn_suite/scanner.py:374 autopwn_suite/web_ui.py:1268
+#: autopwn_suite/scanner.py:380 autopwn_suite/web_ui.py:1268
 #, fuzzy
 msgid "Product"
 msgstr "Ürün"
 
-#: autopwn_suite/scanner.py:375 autopwn_suite/web_ui.py:1277
+#: autopwn_suite/scanner.py:381 autopwn_suite/web_ui.py:1277
 #, fuzzy
 msgid "Version"
 msgstr "Sürüm"
 
-#: autopwn_suite/searchvuln.py:263 autopwn_suite/searchvuln.py:316
+#: autopwn_suite/searchvuln.py:263 autopwn_suite/searchvuln.py:325
 #, fuzzy, python-brace-format
 msgid "Skipped vulnerability detection for {keyword}"
 msgstr "{keyword} için güvenlik açığı tespiti atlandı"
 
-#: autopwn_suite/searchvuln.py:288
+#: autopwn_suite/searchvuln.py:295
 #, fuzzy, python-brace-format
 msgid "Insufficient information for {target}"
 msgstr "{target} için yetersiz bilgi"
 
-#: autopwn_suite/searchvuln.py:293
+#: autopwn_suite/searchvuln.py:300
 #, fuzzy, python-brace-format
 msgid "Searching vulnerability database for {count} keyword(s) ..."
 msgstr ""
 "{count} anahtar kelime için güvenlik açığı veritabanında arama yapılıyor ..."
 
-#: autopwn_suite/searchvuln.py:298
+#: autopwn_suite/searchvuln.py:306
 #, fuzzy
 msgid "[white]Searching vulnerabilities ...[/white]"
 msgstr "[white]Güvenlik açıkları aranıyor ...[/white]"
 
-#: autopwn_suite/searchvuln.py:308
+#: autopwn_suite/searchvuln.py:317
 #, fuzzy, python-brace-format
 msgid ""
 "[white]Searching vulnerability database for[/white] [red]{keyword}[/red] "
@@ -1024,22 +1038,22 @@ msgstr ""
 "[white]Güvenlik açığı veritabanında aranıyor:[/white] [red]{keyword}[/red] "
 "[white]...[/white]"
 
-#: autopwn_suite/searchvuln.py:323
+#: autopwn_suite/searchvuln.py:336
 #, fuzzy, python-brace-format
 msgid "Possible vulnerabilities for {target}"
 msgstr "{target} için olası güvenlik açıkları"
 
-#: autopwn_suite/searchvuln.py:326
+#: autopwn_suite/searchvuln.py:339
 #, fuzzy, python-brace-format
 msgid "┌─ [yellow]{label}[/yellow]"
 msgstr "┌─ [yellow]{label}[/yellow]"
 
-#: autopwn_suite/searchvuln.py:334
+#: autopwn_suite/searchvuln.py:347
 #, fuzzy
 msgid "│\t\t[cyan]Description: [/cyan]"
 msgstr "│\t\t[cyan]Açıklama: [/cyan]"
 
-#: autopwn_suite/searchvuln.py:339
+#: autopwn_suite/searchvuln.py:352
 #, fuzzy, python-brace-format
 msgid ""
 "│\t\t[cyan]Severity: [/cyan]{severity} - {severity_score}\n"
@@ -1361,7 +1375,7 @@ msgstr ""
 "Bu güncelleme bağımlılıkları değiştiriyor: yeniden başlatmadan önce onları "
 "README'deki \"From source\" kurulumunda anlatıldığı gibi yeniden kurun."
 
-#: autopwn_suite/utils.py:85
+#: autopwn_suite/utils.py:86
 #, fuzzy
 msgid ""
 "AutoPWN Suite | A project for scanning vulnerabilities and exploiting "
@@ -1370,27 +1384,27 @@ msgstr ""
 "AutoPWN Suite | Güvenlik açıklarını tarayan ve sistemleri otomatik olarak "
 "istismar eden bir proje."
 
-#: autopwn_suite/utils.py:90
+#: autopwn_suite/utils.py:91
 #, fuzzy
 msgid "Print version and exit."
 msgstr "Sürümü yazdır ve çık."
 
-#: autopwn_suite/utils.py:95
+#: autopwn_suite/utils.py:96
 #, fuzzy
 msgid "Don't ask for anything. (Full automatic mode)"
 msgstr "Hiçbir şey sorma. (Tam otomatik mod)"
 
-#: autopwn_suite/utils.py:103
+#: autopwn_suite/utils.py:104
 #, fuzzy
 msgid "Specify a config file to use. (Default : None)"
 msgstr "Kullanılacak yapılandırma dosyasını belirtin. (Varsayılan: Yok)"
 
-#: autopwn_suite/utils.py:112
+#: autopwn_suite/utils.py:113
 #, fuzzy
 msgid "Disable colors."
 msgstr "Renkleri devre dışı bırak."
 
-#: autopwn_suite/utils.py:124
+#: autopwn_suite/utils.py:125
 #, fuzzy
 msgid ""
 "Interface language. Setting this explicitly remembers it as the default for "
@@ -1401,32 +1415,32 @@ msgstr ""
 "varsayılan olarak hatırlanmasını sağlar. (Varsayılan: AUTOPWN_LANG ortam "
 "değişkeni, son açık seçiminiz, sistem yereli veya İngilizce.)"
 
-#: autopwn_suite/utils.py:132
+#: autopwn_suite/utils.py:133
 #, fuzzy
 msgid "Install the AutoPWN Suite daemon."
 msgstr "AutoPWN Suite daemon'unu kur."
 
-#: autopwn_suite/utils.py:139
+#: autopwn_suite/utils.py:140
 #, fuzzy
 msgid "Uninstall the AutoPWN Suite daemon."
 msgstr "AutoPWN Suite daemon'unu kaldır."
 
-#: autopwn_suite/utils.py:146
+#: autopwn_suite/utils.py:147
 #, fuzzy
 msgid "Create a config file."
 msgstr "Bir yapılandırma dosyası oluştur."
 
-#: autopwn_suite/utils.py:151
+#: autopwn_suite/utils.py:152
 #, fuzzy
 msgid "Scanning"
 msgstr "Tarama"
 
-#: autopwn_suite/utils.py:151
+#: autopwn_suite/utils.py:152
 #, fuzzy
 msgid "Options for scanning"
 msgstr "Tarama seçenekleri"
 
-#: autopwn_suite/utils.py:153
+#: autopwn_suite/utils.py:154
 #, fuzzy
 msgid ""
 "Use only the local vulnerability database; disable internet integrations."
@@ -1434,7 +1448,7 @@ msgstr ""
 "Yalnızca yerel güvenlik açığı veritabanını kullan; internet "
 "entegrasyonlarını devre dışı bırak."
 
-#: autopwn_suite/utils.py:156
+#: autopwn_suite/utils.py:157
 #, fuzzy
 msgid ""
 "CVE lookup source. auto searches a local database updated within 7 days, "
@@ -1445,46 +1459,46 @@ msgstr ""
 "ve son 7 gün içinde güncellenmiş yerel veritabanını kullanır; aksi halde "
 "NVD'yi kullanır ve başarısız olursa yerel veritabanına geri döner."
 
-#: autopwn_suite/utils.py:159
+#: autopwn_suite/utils.py:160
 #, fuzzy
 msgid "Path to a portable vulnerabilities.sqlite3 database."
 msgstr "Taşınabilir bir vulnerabilities.sqlite3 veritabanının yolu."
 
-#: autopwn_suite/utils.py:160
+#: autopwn_suite/utils.py:161
 #, fuzzy
 msgid "Vulnerability database"
 msgstr "Güvenlik açığı veritabanı"
 
-#: autopwn_suite/utils.py:162
+#: autopwn_suite/utils.py:163
 #, fuzzy
 msgid ""
 "Download/update the complete NVD database, then exit. Requires internet."
 msgstr ""
 "Tam NVD veritabanını indir/güncelle, ardından çık. İnternet gerektirir."
 
-#: autopwn_suite/utils.py:164
+#: autopwn_suite/utils.py:165
 #, fuzzy
 msgid "Show local vulnerability database status, then exit."
 msgstr "Yerel güvenlik açığı veritabanı durumunu göster, ardından çık."
 
-#: autopwn_suite/utils.py:165
+#: autopwn_suite/utils.py:166
 #, fuzzy
 msgid "Self-update"
 msgstr "Kendini güncelleme"
 
-#: autopwn_suite/utils.py:165
+#: autopwn_suite/utils.py:166
 #, fuzzy
 msgid "Check for or apply a newer AutoPWN Suite"
 msgstr "Daha yeni bir AutoPWN Suite'i kontrol et veya uygula"
 
-#: autopwn_suite/utils.py:167
+#: autopwn_suite/utils.py:168
 #, fuzzy
 msgid "Check GitHub for a newer AutoPWN Suite, then exit. Requires internet."
 msgstr ""
 "GitHub'da daha yeni bir AutoPWN Suite olup olmadığını kontrol et, ardından "
 "çık. İnternet gerektirir."
 
-#: autopwn_suite/utils.py:170
+#: autopwn_suite/utils.py:171
 #, fuzzy
 msgid ""
 "Fast-forward this git checkout to the latest release/commit (see --update-"
@@ -1495,7 +1509,7 @@ msgstr ""
 "channel), ardından çık. İnternet, bir git checkout ve temiz bir çalışma "
 "ağacı gerektirir."
 
-#: autopwn_suite/utils.py:177
+#: autopwn_suite/utils.py:178
 #, fuzzy
 msgid ""
 "Compare/update against the latest GitHub release tag or the latest commit on "
@@ -1507,18 +1521,18 @@ msgstr ""
 "gelecekteki çalıştırmalar için varsayılan olarak hatırlanmasını sağlar. "
 "(Varsayılan: release veya son açık seçiminiz.)"
 
-#: autopwn_suite/utils.py:183
+#: autopwn_suite/utils.py:184
 #, fuzzy
 msgid "Branch to compare against in commit mode. (Default: main)"
 msgstr "Commit modunda karşılaştırılacak dal (branch). (Varsayılan: main)"
 
-#: autopwn_suite/utils.py:185
+#: autopwn_suite/utils.py:186
 #, fuzzy, python-brace-format
 msgid "GitHub repo to check for updates. (Default: {repo})"
 msgstr ""
 "Güncellemelerin kontrol edileceği GitHub deposu (repo). (Varsayılan: {repo})"
 
-#: autopwn_suite/utils.py:192
+#: autopwn_suite/utils.py:193
 #, fuzzy
 msgid ""
 "Target range to scan. This argument overwrites the hostfile argument. "
@@ -1527,22 +1541,22 @@ msgstr ""
 "Taranacak hedef aralığı. Bu argüman, hostfile argümanının üzerine yazar. "
 "(192.168.0.1 veya 192.168.0.0/24)"
 
-#: autopwn_suite/utils.py:202
+#: autopwn_suite/utils.py:203
 #, fuzzy
 msgid "File containing a list of hosts to scan."
 msgstr "Taranacak host listesini içeren dosya."
 
-#: autopwn_suite/utils.py:210
+#: autopwn_suite/utils.py:211
 #, fuzzy
 msgid "Skips the host discovery phase."
 msgstr "Host keşif aşamasını atlar."
 
-#: autopwn_suite/utils.py:218
+#: autopwn_suite/utils.py:219
 #, fuzzy
 msgid "Scan type."
 msgstr "Tarama türü."
 
-#: autopwn_suite/utils.py:228
+#: autopwn_suite/utils.py:229
 #, fuzzy
 msgid ""
 "Custom nmap flags to use for portscan. (Has to be specified like : -nf=\"-"
@@ -1551,17 +1565,17 @@ msgstr ""
 "Port taraması için kullanılacak özel nmap bayrakları. (Şu şekilde "
 "belirtilmelidir: -nf=\"-O\")"
 
-#: autopwn_suite/utils.py:238
+#: autopwn_suite/utils.py:239
 #, fuzzy
 msgid "Scan speed. (Default : 3)"
 msgstr "Tarama hızı. (Varsayılan: 3)"
 
-#: autopwn_suite/utils.py:247
+#: autopwn_suite/utils.py:248
 #, fuzzy
 msgid "Timeout for every host. (Default :240)"
 msgstr "Her host için zaman aşımı. (Varsayılan: 240)"
 
-#: autopwn_suite/utils.py:256
+#: autopwn_suite/utils.py:257
 #, fuzzy
 msgid ""
 "Specify API key for vulnerability detection for faster scanning. (Default : "
@@ -1570,87 +1584,87 @@ msgstr ""
 "Daha hızlı tarama için güvenlik açığı tespitinde kullanılacak API anahtarını "
 "belirtin. (Varsayılan: Yok)"
 
-#: autopwn_suite/utils.py:266
+#: autopwn_suite/utils.py:267
 #, fuzzy
 msgid "Scan mode."
 msgstr "Tarama modu."
 
-#: autopwn_suite/utils.py:275
+#: autopwn_suite/utils.py:276
 #, fuzzy
 msgid "Noise mode timeout."
 msgstr "Gürültü modu zaman aşımı."
 
-#: autopwn_suite/utils.py:284
+#: autopwn_suite/utils.py:285
 #, fuzzy
 msgid "Skip downloading exploits."
 msgstr "Exploit indirmeyi atla."
 
-#: autopwn_suite/utils.py:290
+#: autopwn_suite/utils.py:291
 #, fuzzy
 msgid "Reporting"
 msgstr "Raporlama"
 
-#: autopwn_suite/utils.py:290
+#: autopwn_suite/utils.py:291
 #, fuzzy
 msgid "Options for reporting"
 msgstr "Raporlama seçenekleri"
 
-#: autopwn_suite/utils.py:294
+#: autopwn_suite/utils.py:295
 #, fuzzy
 msgid "Output file name. Overrides output-folder."
 msgstr "Çıktı dosyası adı. output-folder'ın üzerine yazar."
 
-#: autopwn_suite/utils.py:302
+#: autopwn_suite/utils.py:303
 #, fuzzy
 msgid "Output file type. (Default : html)"
 msgstr "Çıktı dosyası türü. (Varsayılan: html)"
 
-#: autopwn_suite/utils.py:311
+#: autopwn_suite/utils.py:312
 #, fuzzy
 msgid "Output file folder. (Default : outputs/)"
 msgstr "Çıktı dosyası klasörü. (Varsayılan: outputs/)"
 
-#: autopwn_suite/utils.py:319
+#: autopwn_suite/utils.py:320
 #, fuzzy
 msgid "Report sending method."
 msgstr "Rapor gönderme yöntemi."
 
-#: autopwn_suite/utils.py:328
+#: autopwn_suite/utils.py:329
 #, fuzzy
 msgid "Email address to use for sending report."
 msgstr "Rapor göndermek için kullanılacak e-posta adresi."
 
-#: autopwn_suite/utils.py:337
+#: autopwn_suite/utils.py:338
 #, fuzzy
 msgid "Password of the email report is going to be sent from."
 msgstr "Raporun gönderileceği e-postanın şifresi."
 
-#: autopwn_suite/utils.py:346
+#: autopwn_suite/utils.py:347
 #, fuzzy
 msgid "Email address to send report to."
 msgstr "Raporun gönderileceği e-posta adresi."
 
-#: autopwn_suite/utils.py:355
+#: autopwn_suite/utils.py:356
 #, fuzzy
 msgid "Email to send from."
 msgstr "Gönderen e-posta."
 
-#: autopwn_suite/utils.py:364
+#: autopwn_suite/utils.py:365
 #, fuzzy
 msgid "Email server to use for sending report."
 msgstr "Rapor göndermek için kullanılacak e-posta sunucusu."
 
-#: autopwn_suite/utils.py:373
+#: autopwn_suite/utils.py:374
 #, fuzzy
 msgid "Port of the email server."
 msgstr "E-posta sunucusunun portu."
 
-#: autopwn_suite/utils.py:382
+#: autopwn_suite/utils.py:383
 #, fuzzy
 msgid "Webhook to use for sending report."
 msgstr "Rapor göndermek için kullanılacak webhook."
 
-#: autopwn_suite/utils.py:392
+#: autopwn_suite/utils.py:393
 #, fuzzy
 msgid ""
 "Do not verify TLS certificates of scanned websites. Use only for targets you "
@@ -1661,17 +1675,17 @@ msgstr ""
 "imzalı sertifikalara sahip laboratuvar sistemleri gibi güvendiğiniz hedefler "
 "için kullanın. (Varsayılan: sertifikaları doğrula)"
 
-#: autopwn_suite/utils.py:400
+#: autopwn_suite/utils.py:401
 #, fuzzy
 msgid "Web UI"
 msgstr "Web Arayüzü"
 
-#: autopwn_suite/utils.py:400
+#: autopwn_suite/utils.py:401
 #, fuzzy
 msgid "Browser-based dashboard for controlling scans"
 msgstr "Taramaları kontrol etmek için tarayıcı tabanlı kontrol paneli"
 
-#: autopwn_suite/utils.py:402
+#: autopwn_suite/utils.py:403
 #, fuzzy
 msgid ""
 "Reset the dashboard account to admin with a new random password, print it, "
@@ -1680,13 +1694,13 @@ msgstr ""
 "Kontrol paneli hesabını yeni rastgele bir şifreyle admin olarak sıfırla, "
 "şifreyi yazdır, ardından çık."
 
-#: autopwn_suite/utils.py:405
+#: autopwn_suite/utils.py:406
 #, fuzzy
 msgid "Start the web UI dashboard (scans are launched from the browser)."
 msgstr ""
 "Web arayüzü kontrol panelini başlat (taramalar tarayıcıdan başlatılır)."
 
-#: autopwn_suite/utils.py:413
+#: autopwn_suite/utils.py:414
 #, fuzzy
 msgid ""
 "Web UI bind address. Use 0.0.0.0 to listen on all interfaces; remote clients "
@@ -1696,13 +1710,13 @@ msgstr ""
 "bu durumda uzak istemciler HTTPS gerektirir. (Varsayılan: 127.0.0.1, ortam "
 "değişkeni: AUTOPWN_WEB_HOST)"
 
-#: autopwn_suite/utils.py:423
+#: autopwn_suite/utils.py:424
 #, fuzzy
 msgid "Web UI port. (Default: 8080, env: AUTOPWN_WEB_PORT)"
 msgstr ""
 "Web arayüzü portu. (Varsayılan: 8080, ortam değişkeni: AUTOPWN_WEB_PORT)"
 
-#: autopwn_suite/utils.py:550
+#: autopwn_suite/utils.py:557
 #, fuzzy
 msgid ""
 "No API key specified and no api.txt file found. Vulnerability detection is "
@@ -1713,17 +1727,17 @@ msgstr ""
 "tespiti daha yavaş olacak! Kendi NIST API anahtarınızı https://nvd.nist.gov/"
 "developers/request-an-api-key adresinden edinebilirsiniz"
 
-#: autopwn_suite/utils.py:557
+#: autopwn_suite/utils.py:564
 #, fuzzy
 msgid "Permission denied while trying to read api.txt!"
 msgstr "api.txt okunmaya çalışılırken izin reddedildi!"
 
-#: autopwn_suite/utils.py:559
+#: autopwn_suite/utils.py:566
 #, fuzzy, python-brace-format
 msgid "Error reading api.txt: {error}"
 msgstr "api.txt okunurken hata: {error}"
 
-#: autopwn_suite/utils.py:573
+#: autopwn_suite/utils.py:580
 #, fuzzy
 msgid ""
 "You need to be root in order to run arp scan.\n"
@@ -1732,119 +1746,119 @@ msgstr ""
 "ARP taraması çalıştırmak için root olmanız gerekir.\n"
 "Tarama modu Ping Taramasına değiştirildi."
 
-#: autopwn_suite/utils.py:595
+#: autopwn_suite/utils.py:602
 #, fuzzy
 msgid "Host file not found!"
 msgstr "Host dosyası bulunamadı!"
 
-#: autopwn_suite/utils.py:597
+#: autopwn_suite/utils.py:604
 #, fuzzy
 msgid "Permission denied while trying to read host file!"
 msgstr "Host dosyası okunmaya çalışılırken izin reddedildi!"
 
-#: autopwn_suite/utils.py:599
+#: autopwn_suite/utils.py:606
 #, fuzzy
 msgid "Unknown error while trying to read host file!"
 msgstr "Host dosyası okunmaya çalışılırken bilinmeyen hata!"
 
-#: autopwn_suite/utils.py:602
+#: autopwn_suite/utils.py:609
 #, fuzzy
 msgid "Host file contains no targets!"
 msgstr "Host dosyası hiçbir hedef içermiyor!"
 
-#: autopwn_suite/utils.py:615 autopwn_suite/utils.py:618
+#: autopwn_suite/utils.py:622 autopwn_suite/utils.py:625
 #, fuzzy
 msgid "Enter target range to scan : "
 msgstr "Taranacak hedef aralığını girin: "
 
-#: autopwn_suite/utils.py:631
+#: autopwn_suite/utils.py:638
 #, fuzzy
 msgid "Evasion mode enabled!"
 msgstr "Kaçınma modu etkinleştirildi!"
 
-#: autopwn_suite/utils.py:636
+#: autopwn_suite/utils.py:643
 #, fuzzy
 msgid "You must be root to use evasion mode! Switching back to normal mode ..."
 msgstr ""
 "Kaçınma modunu kullanmak için root olmanız gerekir! Normal moda geri "
 "dönülüyor ..."
 
-#: autopwn_suite/utils.py:642
+#: autopwn_suite/utils.py:649
 #, fuzzy
 msgid "Noise mode enabled!"
 msgstr "Gürültü modu etkinleştirildi!"
 
-#: autopwn_suite/utils.py:656
+#: autopwn_suite/utils.py:663
 #, fuzzy
 msgid "Enter your email address : "
 msgstr "E-posta adresinizi girin: "
 
-#: autopwn_suite/utils.py:661
+#: autopwn_suite/utils.py:668
 #, fuzzy
 msgid "Enter your email password : "
 msgstr "E-posta şifrenizi girin: "
 
-#: autopwn_suite/utils.py:666
+#: autopwn_suite/utils.py:673
 #, fuzzy
 msgid "Enter the email address to send the report to : "
 msgstr "Raporun gönderileceği e-posta adresini girin: "
 
-#: autopwn_suite/utils.py:677
+#: autopwn_suite/utils.py:684
 #, fuzzy
 msgid "Enter the email server to send the report from : "
 msgstr "Raporun gönderileceği e-posta sunucusunu girin: "
 
-#: autopwn_suite/utils.py:681
+#: autopwn_suite/utils.py:688
 #, fuzzy
 msgid "Google no longer supports sending mails via SMTP."
 msgstr "Google artık SMTP üzerinden e-posta göndermeyi desteklemiyor."
 
-#: autopwn_suite/utils.py:690
+#: autopwn_suite/utils.py:697
 #, fuzzy
 msgid "Enter the email port to send the report from : "
 msgstr "Raporun gönderileceği e-posta portunu girin: "
 
-#: autopwn_suite/utils.py:696
+#: autopwn_suite/utils.py:703
 #, fuzzy
 msgid "Invalid port number!"
 msgstr "Geçersiz port numarası!"
 
-#: autopwn_suite/utils.py:714
+#: autopwn_suite/utils.py:721
 #, fuzzy
 msgid "Enter your webhook URL : "
 msgstr "Webhook URL'nizi girin: "
 
-#: autopwn_suite/utils.py:729
+#: autopwn_suite/utils.py:736
 #, fuzzy
 msgid "Please answer y or n."
 msgstr "Lütfen y veya n yanıtını verin."
 
-#: autopwn_suite/utils.py:733
+#: autopwn_suite/utils.py:740
 #, fuzzy
 msgid "Do you want to scan ports? [Y/n] : "
 msgstr "Portları taramak ister misiniz? [Y/n] : "
 
-#: autopwn_suite/utils.py:737
+#: autopwn_suite/utils.py:744
 #, fuzzy
 msgid "Do you want to scan for vulnerabilities? [Y/n] : "
 msgstr "Güvenlik açıklarını taramak ister misiniz? [Y/n] : "
 
-#: autopwn_suite/utils.py:744
+#: autopwn_suite/utils.py:751
 #, fuzzy
 msgid "Do you want to download exploits? [Y/n] : "
 msgstr "Exploitleri indirmek ister misiniz? [Y/n] : "
 
-#: autopwn_suite/utils.py:750
+#: autopwn_suite/utils.py:757
 #, fuzzy
 msgid "Do you want to scan for web vulnerabilities? [Y/n] : "
 msgstr "Web güvenlik açıklarını taramak ister misiniz? [Y/n] : "
 
-#: autopwn_suite/utils.py:761
+#: autopwn_suite/utils.py:768
 #, fuzzy, python-brace-format
 msgid "No hosts found! {time} - Scan completed."
 msgstr "Hiçbir host bulunamadı! {time} - Tarama tamamlandı."
 
-#: autopwn_suite/utils.py:783
+#: autopwn_suite/utils.py:790
 #, fuzzy
 msgid ""
 "Enter the index number of the host you would like to enumurate further.\n"
@@ -1856,63 +1870,63 @@ msgstr ""
 "Tüm hostları numaralandırmak için 'all' girin.\n"
 "Çıkmak için 'exit' girin "
 
-#: autopwn_suite/utils.py:790
+#: autopwn_suite/utils.py:797
 #, fuzzy
 msgid "Please enter a valid host number or 'all' or 'exit'"
 msgstr "Lütfen geçerli bir host numarası veya 'all' ya da 'exit' girin"
 
-#: autopwn_suite/utils.py:804
+#: autopwn_suite/utils.py:811
 #, fuzzy, python-brace-format
 msgid "{time} - Scan completed."
 msgstr "{time} - Tarama tamamlandı."
 
-#: autopwn_suite/utils.py:889
+#: autopwn_suite/utils.py:902
 #, fuzzy
 msgid "speed must be between 0 and 5"
 msgstr "speed 0 ile 5 arasında olmalıdır"
 
-#: autopwn_suite/utils.py:891
+#: autopwn_suite/utils.py:904
 #, fuzzy, python-brace-format
 msgid "{option} must not be negative"
 msgstr "{option} negatif olamaz"
 
-#: autopwn_suite/utils.py:893
+#: autopwn_suite/utils.py:906
 #, fuzzy, python-brace-format
 msgid "{option} must be between 1 and 65535"
 msgstr "{option} 1 ile 65535 arasında olmalıdır"
 
-#: autopwn_suite/utils.py:902
+#: autopwn_suite/utils.py:915
 #, fuzzy, python-brace-format
 msgid "Invalid value for {section}.{option}"
 msgstr "{section}.{option} için geçersiz değer"
 
-#: autopwn_suite/utils.py:908
+#: autopwn_suite/utils.py:922
 #, fuzzy
 msgid "Config file not found!"
 msgstr "Yapılandırma dosyası bulunamadı!"
 
-#: autopwn_suite/utils.py:911
+#: autopwn_suite/utils.py:925
 #, fuzzy
 msgid "Permission denied while trying to read config file!"
 msgstr "Yapılandırma dosyası okunmaya çalışılırken izin reddedildi!"
 
-#: autopwn_suite/utils.py:914
+#: autopwn_suite/utils.py:928
 #, fuzzy, python-brace-format
 msgid "Invalid config file: {error}"
 msgstr "Geçersiz yapılandırma dosyası: {error}"
 
-#: autopwn_suite/utils.py:962
+#: autopwn_suite/utils.py:976
 #, fuzzy
 msgid "Couldn't install nmap (Linux): /usr/bin/sudo was not found."
 msgstr "Nmap kurulamadı (Linux): /usr/bin/sudo bulunamadı."
 
-#: autopwn_suite/utils.py:966 autopwn_suite/utils.py:990
-#: autopwn_suite/utils.py:993
+#: autopwn_suite/utils.py:980 autopwn_suite/utils.py:1004
+#: autopwn_suite/utils.py:1007
 #, fuzzy
 msgid "Couldn't install nmap (Linux)"
 msgstr "nmap kurulamadı (Linux)"
 
-#: autopwn_suite/utils.py:970
+#: autopwn_suite/utils.py:984
 #, fuzzy, python-brace-format
 msgid ""
 "Cannot recognize the needed package manager for your system that seems to be "
@@ -1938,47 +1952,47 @@ msgstr ""
 "\t5 zypper.\n"
 "Seçenek seçin [0-5] >"
 
-#: autopwn_suite/utils.py:1009
+#: autopwn_suite/utils.py:1023
 #, fuzzy
 msgid "Nmap is installed but shell restart is required."
 msgstr "Nmap kuruldu ancak kabuğun (shell) yeniden başlatılması gerekiyor."
 
-#: autopwn_suite/utils.py:1012
+#: autopwn_suite/utils.py:1026
 #, fuzzy
 msgid "Couldn't install nmap! (Windows)"
 msgstr "nmap kurulamadı! (Windows)"
 
-#: autopwn_suite/utils.py:1021
+#: autopwn_suite/utils.py:1035
 #, fuzzy
 msgid "Couldn't install nmap! (Mac)"
 msgstr "nmap kurulamadı! (Mac)"
 
-#: autopwn_suite/utils.py:1029
+#: autopwn_suite/utils.py:1043
 #, fuzzy
 msgid "Nmap is not installed."
 msgstr "Nmap kurulu değil."
 
-#: autopwn_suite/utils.py:1031
+#: autopwn_suite/utils.py:1045
 #, fuzzy
 msgid "Nmap must be installed before using offline mode."
 msgstr "Çevrimdışı modu kullanmadan önce Nmap kurulmalıdır."
 
-#: autopwn_suite/utils.py:1032
+#: autopwn_suite/utils.py:1046
 #, fuzzy, python-brace-format
 msgid "Install Nmap on your system ({system})? [Y/n] : "
 msgstr "Nmap sisteminize ({system}) kurulsun mu? [Y/n] : "
 
-#: autopwn_suite/utils.py:1041
+#: autopwn_suite/utils.py:1055
 #, fuzzy
 msgid "Unknown OS! Auto installation not supported!"
 msgstr "Bilinmeyen işletim sistemi! Otomatik kurulum desteklenmiyor!"
 
-#: autopwn_suite/utils.py:1043
+#: autopwn_suite/utils.py:1057
 #, fuzzy
 msgid "Denied permission to install Nmap."
 msgstr "Nmap kurma izni reddedildi."
 
-#: autopwn_suite/utils.py:1061
+#: autopwn_suite/utils.py:1075
 #, fuzzy
 msgid ""
 "It is recommended to run this script as root since it is more silent and "
@@ -1987,82 +2001,82 @@ msgstr ""
 "Daha sessiz ve doğru sonuçlar için bu betiği root olarak çalıştırmanız "
 "önerilir."
 
-#: autopwn_suite/utils.py:1068
+#: autopwn_suite/utils.py:1082
 #, fuzzy
 msgid "Output file"
 msgstr "Çıktı dosyası"
 
-#: autopwn_suite/utils.py:1068
+#: autopwn_suite/utils.py:1082
 #, fuzzy
 msgid "Output folder"
 msgstr "Çıktı klasörü"
 
-#: autopwn_suite/utils.py:1071
+#: autopwn_suite/utils.py:1085
 #, fuzzy
 msgid "Scanning with the following parameters"
 msgstr "Aşağıdaki parametrelerle taranıyor"
 
-#: autopwn_suite/utils.py:1075
+#: autopwn_suite/utils.py:1089
 #, fuzzy, python-brace-format
 msgid "│\tTarget : {target}\n"
 msgstr "│\tHedef : {target}\n"
 
-#: autopwn_suite/utils.py:1080
+#: autopwn_suite/utils.py:1094
 #, fuzzy, python-brace-format
 msgid "│\tAPI Key : {has_key}\n"
 msgstr "│\tAPI Anahtarı : {has_key}\n"
 
-#: autopwn_suite/utils.py:1081
+#: autopwn_suite/utils.py:1095
 #, fuzzy, python-brace-format
 msgid "│\tAutomatic : {automatic}\n"
 msgstr "│\tOtomatik : {automatic}\n"
 
-#: autopwn_suite/utils.py:1085
+#: autopwn_suite/utils.py:1099
 #, fuzzy
 msgid "│\tSkip discovery: True\n"
 msgstr "│\tKeşfi atla: True\n"
 
-#: autopwn_suite/utils.py:1088
+#: autopwn_suite/utils.py:1102
 #, fuzzy, python-brace-format
 msgid "│\tHostfile: {host_file}\n"
 msgstr "│\tHost dosyası: {host_file}\n"
 
-#: autopwn_suite/utils.py:1091
+#: autopwn_suite/utils.py:1105
 #, fuzzy, python-brace-format
 msgid "│\tHost timeout: {host_timeout}\n"
 msgstr "│\tHost zaman aşımı: {host_timeout}\n"
 
-#: autopwn_suite/utils.py:1095 autopwn_suite/utils.py:1101
+#: autopwn_suite/utils.py:1109 autopwn_suite/utils.py:1115
 #, fuzzy, python-brace-format
 msgid "│\tScan type : [red]{scan_type}[/red]\n"
 msgstr "│\tTarama türü : [red]{scan_type}[/red]\n"
 
-#: autopwn_suite/utils.py:1096 autopwn_suite/utils.py:1102
+#: autopwn_suite/utils.py:1110 autopwn_suite/utils.py:1116
 #, fuzzy, python-brace-format
 msgid "│\tScan speed : {speed}\n"
 msgstr "│\tTarama hızı : {speed}\n"
 
-#: autopwn_suite/utils.py:1100 autopwn_suite/utils.py:1105
+#: autopwn_suite/utils.py:1114 autopwn_suite/utils.py:1119
 #, fuzzy, python-brace-format
 msgid "│\tScan mode : {scan_mode}\n"
 msgstr "│\tTarama modu : {scan_mode}\n"
 
-#: autopwn_suite/utils.py:1108
+#: autopwn_suite/utils.py:1122
 #, fuzzy, python-brace-format
 msgid "│\tNmap flags : [blue]{nmap_flags}[/blue]\n"
 msgstr "│\tNmap bayrakları : [blue]{nmap_flags}[/blue]\n"
 
-#: autopwn_suite/utils.py:1111
+#: autopwn_suite/utils.py:1125
 #, fuzzy, python-brace-format
 msgid "│\tReporting method : {report}\n"
 msgstr "│\tRaporlama yöntemi : {report}\n"
 
-#: autopwn_suite/utils.py:1122
+#: autopwn_suite/utils.py:1136
 #, fuzzy
 msgid "Connection failed."
 msgstr "Bağlantı başarısız oldu."
 
-#: autopwn_suite/utils.py:1163
+#: autopwn_suite/utils.py:1181
 #, fuzzy, python-brace-format
 msgid "Report saved to [cyan]{path}[/cyan]"
 msgstr "Rapor şuraya kaydedildi: [cyan]{path}[/cyan]"

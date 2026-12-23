@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
@@ -417,6 +418,9 @@ WantedBy=multi-user.target
         console.print(_("[yellow]Here’s the unit content to save manually:[/yellow]"))
         console.print(service_content)
         return
+    except OSError as e:  # no /etc/systemd/system, a read-only file system, a full disk
+        console.print(_("[red]Could not write {path}: {error}[/red]").format(path=SERVICE_PATH, error=e))
+        return
 
     # Reload, enable and (re)start the service. `enable --now` leaves a running service alone, so installing
     # again would keep the old program and configuration running; restart starts a stopped one as well.
@@ -428,7 +432,7 @@ WantedBy=multi-user.target
         subprocess.check_call(["systemctl", "restart", "autopwn-daemon.service"], env=child_environment())
         console.print(_("[green]Service enabled and started successfully.[/green]"))
         console.print(_("[blue]Check status with: sudo systemctl status autopwn-daemon.service[/blue]"))
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:  # OSError: systemctl is missing or cannot be started
         console.print(_("[red]Systemctl command failed: {error}[/red]").format(error=e))
         console.print(_("[yellow]You may need to run manually: sudo systemctl daemon-reload && sudo systemctl enable autopwn-daemon.service && sudo systemctl restart autopwn-daemon.service[/yellow]"))
         return
@@ -445,7 +449,11 @@ def InstallDaemon(console) -> bool:
         console.print(_("Daemon can only be installed on [cyan]Linux[/cyan] and as [cyan]root[/cyan]!"))
         return False
     print_banner(console)
-    # Refuse an unusable installation first: the wizard below writes a configuration that can hold secrets.
+    # Refuse a host without systemd or an unusable installation first: the wizard below writes a configuration
+    # that can hold secrets.
+    if shutil.which("systemctl") is None:
+        console.print(_("[red]The daemon needs systemd, but systemctl was not found. Nothing was installed.[/red]"))
+        return False
     if not _check_installable(console, Path(INSTALL_DIR)):
         return False
     if CreateConfig(console, "autopwn-daemon.conf") is False:

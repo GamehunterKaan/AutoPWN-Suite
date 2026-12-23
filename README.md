@@ -702,7 +702,7 @@ For more details about usage and flags use `-h` flag.
 autopwn-suite --daemon-install
 ```
 
-Run it as root on Linux from a root-owned installation of AutoPWN Suite: `sudo bash install.sh` or a
+Run it as root on Linux with systemd from a root-owned installation of AutoPWN Suite: `sudo bash install.sh` or a
 standalone binary kept in a root-owned directory. The service runs as root, so it refuses an installation
 that another user can modify (a pipx or `uv tool` environment or a virtual environment in a home directory) and a
 source checkout started with `python autopwn.py`, which the service could not import. It checks this before asking any question.

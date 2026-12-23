@@ -9,6 +9,10 @@ existing release summaries; they do not retroactively claim artifact signing.
 
 ### Functional changes
 
+- A dashboard tab that still holds an old CSRF token after another tab signs in again can recover without a manual
+  reload: CSRF rejections now include `code: csrf_invalid`, `auth.js` refreshes `/api/auth/session` and retries
+  non-account mutations once. Account updates are not replayed automatically, preventing a stale username form from
+  undoing a change made in another tab; a failed sign-out also displays the localized server error (#207).
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
@@ -16,9 +20,17 @@ existing release summaries; they do not retroactively claim artifact signing.
   and web findings of a CLI or daemon scan as a SARIF 2.1.0 log for code-scanning tools. A scan that stopped still
   saves a valid log, marked `executionSuccessful: false` (#142).
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
+- `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
+  before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
+  for a reason other than permissions, or a `systemctl` that cannot be started, is reported the same way (#199).
+- openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
 
 ### Security changes
 
+- No security impact: CSRF validation, session revocation and same-origin checks are unchanged; the browser refreshes
+  its current session token and retries safe-to-replay requests after the server explicitly returns `csrf_invalid`,
+  while account form submissions remain user-confirmed (#207).
+- The zypper command fix has no security impact.
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
 - The SARIF report is made from the JSON report, so it redacts the same target, holds no credential and names only the
@@ -34,6 +46,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
 - No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
+- No security impact. On a host without `systemctl`, `--daemon-install` now stops before it writes a configuration,
+  which can hold secrets, or creates `/opt/autopwn-suite`; the installed files and their modes are unchanged (#199).
 
 ## [2.11.1-rc.1] - 2026-12-18
 
