@@ -13,9 +13,11 @@ existing release summaries; they do not retroactively claim artifact signing.
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
+- openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
 
 ### Security changes
 
+- The zypper command fix has no security impact.
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
