@@ -182,6 +182,25 @@ assert.equal(calls.filter(call => call[0] === '/api/auth/session').length,2);
 """)
 
 
+def test_stale_account_update_refreshes_username_after_an_earlier_saved_edit():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+nodes.get('account-username').value='first';
+handlers['account-username:input']();
+setResponse(async() => reply(200,{username:'first',csrf_token:'b'.repeat(43)}));
+await handlers['account-form:submit']({preventDefault(){}});
+setResponse(async input => input === '/api/auth/session'
+  ? reply(200,{username:'renamed',csrf_token:'c'.repeat(43)})
+  : reply(403,{code:'csrf_invalid',error:'stale token'}));
+await handlers['account-form:submit']({preventDefault(){}});
+assert.equal(nodes.get('account-username').value,'renamed');
+nodes.get('account-username').value='unsaved';
+handlers['account-username:input']();
+await handlers['account-form:submit']({preventDefault(){}});
+assert.equal(nodes.get('account-username').value,'unsaved');
+""")
+
+
 def test_second_csrf_rejection_is_returned_without_another_retry():
     run_js("auth.js", r"""
 await dashboardAuth.ready;

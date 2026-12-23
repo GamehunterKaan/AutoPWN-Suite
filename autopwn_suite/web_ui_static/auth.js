@@ -132,6 +132,7 @@
       }
       csrf = result.csrf_token;
       displayAccount(result.username);
+      usernameEdited = false;
       current.value = ''; password.value = ''; confirm.value = '';
       message.textContent = window.i18n.t('auth.account_updated');
     } catch(error) { message.textContent = error.message; }
