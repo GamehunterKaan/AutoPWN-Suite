@@ -38,6 +38,7 @@ from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword
 from autopwn_suite.utils import _port, _report_name, _seconds, _smtp_port
 from autopwn_suite.vulnerability_categories import CATEGORIES, categorize, find_weaknesses
 from autopwn_suite.vulnerability_db import SCHEMA_VERSION, DatabaseUnavailable, OfflineDatabase
+from autopwn_suite.web.crawler import link_finder
 from autopwn_suite.web.options import normalize_options
 from autopwn_suite.web_auth import ACCOUNT_FILE, password_matches, validate_account
 from tests.auth_helpers import authenticated_app
@@ -1153,3 +1154,19 @@ def test_the_signed_binary_check_only_reports_a_reason_or_raises_value_error():
         except ValueError:
             outcomes.add("invalid")
     assert outcomes == {"match", "refused", "invalid"}
+
+
+@pytest.mark.unit
+def test_the_charset_a_page_declares_never_stops_the_crawler(web_response):
+    from encodings.aliases import aliases
+    rng = random.Random(SEED + 8)
+    names = sorted(set(aliases) | set(aliases.values())) + ["idna", "punycode", "unicode_escape", "undefined", "utf-8", "nope", "", "\x00", "../os", "a" * 500]
+    link = '<a href="/ok">x</a>'.encode()
+    for _ in range(400):
+        head = mutate(f'<meta charset="{rng.choice(names)}">', rng) if rng.random() < .5 else f'<meta charset="{rng.choice(names)}">'
+        # The bytes in front of the link end with '>' and three ASCII letters, so no encoding of web pages reads into it.
+        body = head.encode("utf-8", "replace") + b"<p title='" + rng.randbytes(rng.randint(0, 40)).translate(None, b"<>'\"=\x0e\x1b~") + b"'>abc" + link
+        response = web_response(body, headers={"Content-Type": rng.choice(["text/html", "TEXT/HTML ; x=1", "text/html; charset=", "application/xhtml+xml"])})
+        response.encoding = "ISO-8859-1"
+        with patch("autopwn_suite.web.crawler.get", return_value=response), patch("autopwn_suite.web.crawler.random_user_agent", return_value=iter(["UA"])):
+            assert link_finder("http://example.com/", MagicMock()) <= {"http://example.com/ok"}
