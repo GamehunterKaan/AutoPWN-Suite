@@ -532,3 +532,42 @@ def test_scheduled_web_scan_is_skipped_in_offline_mode_instead_of_completing_emp
     wu_review._schedule_last_run.pop(schedule_id)
     _one_scheduler_tick(wu_review)  # once online, the same schedule runs
     wu_review._launch_scan.assert_called_once()
+
+
+@pytest.mark.parametrize("how", ["dashboard toggle", "profile source"])
+def test_scheduled_offline_vuln_scan_skips_when_db_not_ready(client_review, wu_review, monkeypatch, how):
+    body = {"name": "Vulns", "scan_ports": True, "scan_vulns": True, "scan_web": False}
+    if how == "profile source":
+        body["vulnerability_source"] = "offline"
+    else:
+        wu_review._settings["offline_mode"] = True
+    ready = {"ready": False}
+    monkeypatch.setattr(wu_review, "database_status", lambda _path: dict(ready))
+    profile_id = client_review.post("/api/profiles", json=body).get_json()["id"]
+    schedule_id = client_review.post("/api/schedules", json={"target": "192.0.2.10", "profile_id": profile_id}).get_json()["id"]
+    _one_scheduler_tick(wu_review)
+    wu_review._launch_scan.assert_not_called()
+    skips = [entry["msg"] for entry in wu_review._log_history if "offline vulnerability database is not ready" in entry["msg"]]
+    assert len(skips) == 1
+    assert wu_review._schedules[schedule_id]["enabled"] is True and wu_review._schedules[schedule_id]["last_run"] == ""
+    ready["ready"] = True
+    wu_review._schedule_last_run.pop(schedule_id)
+    _one_scheduler_tick(wu_review)
+    wu_review._launch_scan.assert_called_once()
+
+
+def test_run_scan_reports_database_unavailable_directly(wu_review, monkeypatch):
+    from autopwn_suite.vulnerability_db import DatabaseUnavailable
+
+    msg = "Offline vulnerability database is missing; download it in Settings."
+
+    def _boom(*_args):
+        raise DatabaseUnavailable(msg)
+
+    monkeypatch.setattr(wu_review, "VulnerabilityLookup", _boom)
+    job = wu_review.ScanJob("scan-db-err", "192.0.2.10", {"target": "192.0.2.10", "scan_ports": True, "scan_vulns": True, "vulnerability_source": "offline"})
+    wu_review._run_scan(job)
+    assert job.status == "error"
+    assert job.error == msg
+    assert any(msg in entry["msg"] for entry in wu_review._log_history if entry.get("scan_id") == job.id)
+
