@@ -15,6 +15,7 @@
     document.getElementById('auth-username').textContent = username;
   }
   let session;
+  let refreshRequest = null;
   let unauthorized = false;
   async function loadSession() {
     const response = await nativeFetch('/api/auth/session', {credentials:'same-origin', cache:'no-store'});
@@ -22,7 +23,7 @@
     const result = await response.json().catch(() => null);
     if(!response.ok || !result) throw new Error(result?.error || window.i18n.t('auth.account_unavailable'));
     csrf = result.csrf_token;
-    displayAccount(result.username, !usernameEdited && !usernameInput.value);
+    displayAccount(result.username, !usernameEdited);
     if(showingSessionError) {
       message.textContent = '';
       showingSessionError = false;
@@ -43,9 +44,16 @@
     return session;
   }
   function refreshSession() {
-    session = loadSession();
-    session.catch(reportSessionError);
-    return session;
+    if(!refreshRequest) {
+      refreshRequest = loadSession()
+        .catch(error => {
+          reportSessionError(error);
+          throw error;
+        })
+        .finally(() => { refreshRequest = null; });
+      session = refreshRequest;
+    }
+    return refreshRequest;
   }
   const initial = ensureSession();
   // All dashboard fetch calls, including web-security controls, share this gate.
@@ -59,7 +67,7 @@
       const method = (options.method || input.method || 'GET').toUpperCase();
       headers.set('X-App-Language', window.i18n.getLang());
       if(!['GET','HEAD','OPTIONS'].includes(method)) headers.set('X-CSRF-Token', csrf);
-      const requestInput = input instanceof Request ? input.clone() : input;
+      const requestInput = typeof Request !== 'undefined' && input instanceof Request ? input.clone() : input;
       let response = await nativeFetch(requestInput, {...options, headers, credentials:'same-origin'});
       if(response.status === 401) expired();
 
@@ -70,7 +78,10 @@
         } catch {}
         if(code === 'csrf_invalid') {
           await refreshSession();
-          response = await send(true);
+          const isAccountUpdate = url.pathname === '/api/auth/account' && method === 'PUT';
+          // Account bodies can contain a username from another tab. Refresh the form state, but let
+          // the user resubmit it instead of replaying a stale body automatically.
+          if(!isAccountUpdate) response = await send(true);
         }
       }
       return response;
@@ -88,7 +99,12 @@
       let errorMessage = window.i18n.t('auth.logout_failed');
       try {
         const result = await response.json();
-        if(result?.error) errorMessage = result.error;
+        if(result) {
+          errorMessage = window.i18n.tErrorCode(
+            result.code,
+            result.error || window.i18n.t('auth.logout_failed')
+          );
+        }
       } catch {}
       throw new Error(errorMessage);
     } catch(error) { window.toast?.(error.message, false); }
@@ -108,7 +124,12 @@
         body:JSON.stringify({username:document.getElementById('account-username').value,
           current_password:current.value, new_password:password.value})});
       const result = await response.json();
-      if(!response.ok) throw new Error(result.error || window.i18n.t('auth.account_update_failed'));
+      if(!response.ok) {
+        throw new Error(window.i18n.tErrorCode(
+          result.code,
+          result.error || window.i18n.t('auth.account_update_failed')
+        ));
+      }
       csrf = result.csrf_token;
       displayAccount(result.username);
       current.value = ''; password.value = ''; confirm.value = '';

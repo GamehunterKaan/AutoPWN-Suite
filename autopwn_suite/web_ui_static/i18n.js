@@ -545,6 +545,7 @@
       'toast.could_not_load_web_controls': 'Could not load web controls: {detail}',
 
       'err.generic': 'Something went wrong.',
+      'err.csrf_invalid': 'Your session expired. Review the form and try again.',
       'err.scan_not_found': 'Scan not found',
       'err.invalid_json_body': 'JSON body must be an object',
       'err.resume_fields_restricted': 'Only web limits and speed may be changed when resuming.',
@@ -1174,6 +1175,7 @@
       'toast.could_not_load_web_controls': 'Web kontrolleri yüklenemedi: {detail}',
 
       'err.generic': 'Bir şeyler ters gitti.',
+      'err.csrf_invalid': 'Oturumunuzun süresi doldu. Formu kontrol edip tekrar deneyin.',
       'err.scan_not_found': 'Tarama bulunamadı',
       'err.invalid_json_body': 'JSON gövdesi bir nesne olmalı',
       'err.resume_fields_restricted': 'Sürdürülürken yalnızca web limitleri ve hız değiştirilebilir.',

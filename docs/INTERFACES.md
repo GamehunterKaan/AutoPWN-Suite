@@ -129,7 +129,9 @@ are JSON except static files, SSE and downloads. Errors normally use
 (state/offline conflict), 429 (too many sign-in attempts) or 500 (operation
 failure). A missing or mismatched CSRF token additionally carries
 `"code":"csrf_invalid"`; the bundled dashboard uses that code to refresh
-`/api/auth/session` and retry the mutation once. A request body larger than 1 MiB (4,096 bytes for `/api/auth/login` and
+`/api/auth/session` and retry non-account mutations once. `PUT /api/auth/account`
+is not replayed automatically because its form body may contain stale account
+fields; the refreshed form is shown and the user resubmits it. A request body larger than 1 MiB (4,096 bytes for `/api/auth/login` and
 `/api/auth/account`) is answered 413 before it is parsed, with the server's default
 error page, not a JSON object. POST creation returns 201 where noted; asynchronous verification/database
 updates return 202. Responses the dashboard can localize also carry a stable

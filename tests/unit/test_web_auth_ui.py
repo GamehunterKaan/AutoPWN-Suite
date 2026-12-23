@@ -149,6 +149,116 @@ assert.equal(calls.filter(call => call[0] === '/api/auth/session').length,2);
 """)
 
 
+def test_stale_account_update_refreshes_pristine_username_but_does_not_replay_body():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+let accountPuts = 0;
+setResponse(async(input, options) => {
+  if(input === '/api/auth/session') {
+    return reply(200,{username:'renamed',csrf_token:'c'.repeat(43)});
+  }
+  if(input === '/api/auth/account' && options.method === 'PUT') {
+    accountPuts += 1;
+    assert.equal(JSON.parse(options.body).username,'admin');
+    return reply(403,{code:'csrf_invalid',error:'stale token'});
+  }
+  return reply(404,{error:'unexpected request'});
+});
+nodes.get('account-current-password').value='old-secret';
+nodes.get('account-password').value='new-strong-test-password';
+nodes.get('account-confirm-password').value='new-strong-test-password';
+await handlers['account-form:submit']({preventDefault(){}});
+assert.equal(accountPuts,1);
+const accountCalls = calls.filter(call => call[0] === '/api/auth/account');
+assert.equal(accountCalls.length,1);
+assert.equal(accountCalls[0][1].headers.get('X-CSRF-Token'),'a'.repeat(43));
+assert.equal(nodes.get('account-username').value,'renamed');
+assert.equal(nodes.get('auth-username').textContent,'renamed');
+assert.equal(nodes.get('account-current-password').value,'old-secret');
+assert.equal(nodes.get('account-password').value,'new-strong-test-password');
+assert.equal(nodes.get('account-confirm-password').value,'new-strong-test-password');
+assert.equal(nodes.get('account-message').textContent,i18n.t('err.csrf_invalid'));
+assert.equal(calls.filter(call => call[0] === '/api/auth/session').length,2);
+""")
+
+
+def test_second_csrf_rejection_is_returned_without_another_retry():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+let stopPosts = 0;
+setResponse(async(input, options) => {
+  if(input === '/api/auth/session') {
+    return reply(200,{username:'admin',csrf_token:'b'.repeat(43)});
+  }
+  if(input === '/api/scan/stop' && options.method === 'POST') {
+    stopPosts += 1;
+    return reply(403,{code:'csrf_invalid',error:'still stale'});
+  }
+  return reply(404,{error:'unexpected request'});
+});
+const response = await fetch('/api/scan/stop',{method:'POST'});
+assert.equal(response.status,403);
+assert.equal(stopPosts,2);
+assert.equal(calls.filter(call => call[0] === '/api/auth/session').length,2);
+""")
+
+
+def test_concurrent_stale_requests_share_one_session_refresh():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+let sessionRequests = 0;
+let stopPosts = 0;
+let resolveRefresh;
+const refreshGate = new Promise(resolve => { resolveRefresh = resolve; });
+setResponse(async(input, options) => {
+  if(input === '/api/auth/session') {
+    sessionRequests += 1;
+    return refreshGate.then(() => reply(200,{username:'admin',csrf_token:'b'.repeat(43)}));
+  }
+  if(input === '/api/scan/stop' && options.method === 'POST') {
+    stopPosts += 1;
+    return options.headers.get('X-CSRF-Token') === 'a'.repeat(43)
+      ? reply(403,{code:'csrf_invalid'})
+      : reply(200,{ok:true});
+  }
+  return reply(404,{error:'unexpected request'});
+});
+const pending = Promise.all([
+  fetch('/api/scan/stop',{method:'POST'}),
+  fetch('/api/scan/stop',{method:'POST'})
+]);
+await new Promise(resolve => setTimeout(resolve,20));
+assert.equal(sessionRequests,1);
+resolveRefresh();
+const responses = await pending;
+assert.deepEqual(responses.map(response => response.status),[200,200]);
+assert.equal(stopPosts,4);
+""")
+
+
+def test_failed_logout_shows_localized_csrf_error_without_redirect():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+window.toastMessages = [];
+window.toast = (message, ok) => window.toastMessages.push([message, ok]);
+let logoutPosts = 0;
+setResponse(async(input, options) => {
+  if(input === '/api/auth/session') {
+    return reply(200,{username:'admin',csrf_token:'b'.repeat(43)});
+  }
+  if(input === '/api/auth/logout' && options.method === 'POST') {
+    logoutPosts += 1;
+    return reply(403,{code:'csrf_invalid'});
+  }
+  return reply(404,{error:'unexpected request'});
+});
+await handlers['auth-logout:click']();
+assert.equal(logoutPosts,2);
+assert.deepEqual(window.toastMessages,[[i18n.t('err.csrf_invalid'),false]]);
+assert.equal(redirects.length,0);
+""")
+
+
 def test_failed_logout_shows_server_error_without_redirect():
     run_js("auth.js", r"""
 await dashboardAuth.ready;
