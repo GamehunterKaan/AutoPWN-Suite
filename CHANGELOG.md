@@ -17,6 +17,9 @@ existing release summaries; they do not retroactively claim artifact signing.
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
+- `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
+  before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
+  for a reason other than permissions, or a `systemctl` that cannot be started, is reported the same way (#199).
 - openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
 
 ### Security changes
@@ -37,6 +40,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
 - No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
+- No security impact. On a host without `systemctl`, `--daemon-install` now stops before it writes a configuration,
+  which can hold secrets, or creates `/opt/autopwn-suite`; the installed files and their modes are unchanged (#199).
 
 ## [2.11.1-rc.1] - 2026-12-18
 
