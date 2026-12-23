@@ -945,6 +945,9 @@ class ScanJob:
             self._progress.update(phase=status, detail={"completed": "Scan completed",
                                                        "partial": "Finished with incomplete coverage",
                                                        "stopped": "Scan stopped"}.get(status, status))
+            for host in self._hosts.values():
+                if host.get("scan_status") == "scanning":
+                    host["scan_status"] = status
             if status == "completed":
                 self._progress["percent"] = 100.0
                 # A completed scan cannot be resumed, so its Nmap results and caches only hold memory
@@ -961,6 +964,9 @@ class ScanJob:
             self.status      = "error"
             self.error       = msg
             self.finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for host in self._hosts.values():
+                if host.get("scan_status") == "scanning":
+                    host["scan_status"] = "error"
             self._progress.update(phase="error", detail="Scan failed")
             self._progress["revision"] += 1
         self._publish_progress()
