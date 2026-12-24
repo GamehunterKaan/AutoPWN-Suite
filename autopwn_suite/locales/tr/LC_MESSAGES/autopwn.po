@@ -1247,7 +1247,7 @@ msgstr ""
 "index.lock dosyası olup olmadığını kontrol edin, ardından tekrar deneyin."
 
 #: autopwn_suite/update_checker.py:490 autopwn_suite/update_checker.py:506
-#: autopwn_suite/update_checker.py:672
+#: autopwn_suite/update_checker.py:678
 #, fuzzy
 msgid "Applying an update requires a git checkout of AutoPWN Suite."
 msgstr ""
@@ -1321,7 +1321,17 @@ msgstr "{tool} çalıştırılamadı ({error_type})."
 msgid "{tool} could not update AutoPWN Suite (exit status {status})."
 msgstr "{tool}, AutoPWN Suite'i güncelleyemedi (çıkış durumu {status})."
 
-#: autopwn_suite/update_checker.py:666
+#: autopwn_suite/update_checker.py:662
+#, fuzzy, python-brace-format
+msgid ""
+"{tool} reported success but AutoPWN Suite is still {installed}, not "
+"{version}. PyPI may not have the release yet, or the version is pinned."
+msgstr ""
+"{tool} başarı bildirdi ancak AutoPWN Suite hâlâ {installed} sürümünde, "
+"{version} değil. PyPI'de bu sürüm henüz olmayabilir ya da sürüm "
+"sabitlenmiş olabilir."
+
+#: autopwn_suite/update_checker.py:672
 #, fuzzy, python-brace-format
 msgid ""
 "A standalone binary cannot replace itself safely; download the new one from "
@@ -1330,34 +1340,34 @@ msgstr ""
 "Bağımsız bir ikili dosya kendini güvenle değiştiremez; yenisini {url} "
 "adresinden indirin ve sürüm notlarında anlatıldığı gibi doğrulayın."
 
-#: autopwn_suite/update_checker.py:670
+#: autopwn_suite/update_checker.py:676
 #, fuzzy, python-brace-format
 msgid "A container cannot update its own image; on the host, run: {command}"
 msgstr ""
 "Bir konteyner kendi imajını güncelleyemez; ana makinede şunu çalıştırın: "
 "{command}"
 
-#: autopwn_suite/update_checker.py:678
+#: autopwn_suite/update_checker.py:684
 #, fuzzy
 msgid "Run --apply-update to install it."
 msgstr "Kurmak için --apply-update çalıştırın."
 
-#: autopwn_suite/update_checker.py:680
+#: autopwn_suite/update_checker.py:686
 #, fuzzy, python-brace-format
 msgid "Close AutoPWN Suite, then update it with: {command}"
 msgstr "AutoPWN Suite'i kapatın, ardından şununla güncelleyin: {command}"
 
-#: autopwn_suite/update_checker.py:682
+#: autopwn_suite/update_checker.py:688
 #, fuzzy, python-brace-format
 msgid "Update it with: {command}"
 msgstr "Şununla güncelleyin: {command}"
 
-#: autopwn_suite/update_checker.py:703
+#: autopwn_suite/update_checker.py:709
 #, fuzzy, python-brace-format
 msgid "Already up to date ({mode}): {current} ({ref})."
 msgstr "Zaten güncel ({mode}): {current} ({ref})."
 
-#: autopwn_suite/update_checker.py:706
+#: autopwn_suite/update_checker.py:712
 #, fuzzy, python-brace-format
 msgid ""
 "Updated ({mode}) {previous} -> {new} ({ref}). Restart AutoPWN Suite to use "
@@ -1366,7 +1376,7 @@ msgstr ""
 "Güncellendi ({mode}) {previous} -> {new} ({ref}). Güncellenen kodu kullanmak "
 "için AutoPWN Suite'i yeniden başlatın."
 
-#: autopwn_suite/update_checker.py:710
+#: autopwn_suite/update_checker.py:716
 #, fuzzy
 msgid ""
 "This update changes the dependencies: install them again as the README's "

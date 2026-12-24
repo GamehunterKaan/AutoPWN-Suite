@@ -948,7 +948,8 @@ def test_a_release_tag_reaches_a_package_manager_only_as_a_plain_version(tmp_pat
     rng = random.Random(SEED + 65)
     runs = []
     monkeypatch.setattr(update_checker, "_repo_root", lambda: tmp_path)
-    monkeypatch.setattr(update_checker, "installed_version", lambda: "0.1")
+    monkeypatch.setattr(update_checker, "installed_version",  # pip installs the version it is given
+                        lambda: runs[-1][-1].partition("==")[2] if runs else "0.1")
     monkeypatch.setattr(update_checker, "_FILES_LOCKED_WHILE_RUNNING", False)  # as on Linux and macOS
     monkeypatch.setattr(update_checker.subprocess, "run",
                         lambda argv, **k: runs.append(argv) or SimpleNamespace(returncode=0, stdout="", stderr=""))

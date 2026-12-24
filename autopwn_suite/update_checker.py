@@ -656,7 +656,13 @@ def apply_package_update(method, repo=None):
     if completed.returncode != 0:
         raise UpdateCheckError(_("{tool} could not update AutoPWN Suite (exit status {status}).").format(
             tool=method, status=completed.returncode), "update_install_failed")
-    return UpdateResult("release", repo, previous, installed_version() or previous, tag)
+    installed = installed_version() or previous
+    if _parse_version(installed) < _parse_version(version):
+        raise UpdateCheckError(
+            _("{tool} reported success but AutoPWN Suite is still {installed}, not {version}. PyPI may not have the "
+              "release yet, or the version is pinned.").format(tool=method, installed=installed, version=version),
+            "update_install_failed")
+    return UpdateResult("release", repo, previous, installed, tag)
 
 
 def _manual_update(method):

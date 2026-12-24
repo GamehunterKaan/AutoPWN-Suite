@@ -20,6 +20,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
   before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
   for a reason other than permissions, or a `systemctl` that cannot be started, is reported the same way (#199).
+- `--apply-update` reports an error that names both versions when pipx, uv or pip exits with status 0 but leaves an
+  older version installed, for example because PyPI does not have the release yet. It said "Already up to date" (#193).
 - openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
 
 ### Security changes
@@ -28,6 +30,7 @@ existing release summaries; they do not retroactively claim artifact signing.
   its current session token and retries safe-to-replay requests after the server explicitly returns `csrf_invalid`,
   while account form submissions remain user-confirmed (#207).
 - The zypper command fix has no security impact.
+- No security impact: the `--apply-update` change only corrects what is reported after the package manager ran (#193).
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
