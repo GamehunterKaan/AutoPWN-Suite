@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+from rich.text import Text
 
 from autopwn_suite.daemon import daemon_installer
 from autopwn_suite.daemon.daemon_installer import (
@@ -330,6 +331,61 @@ class TestCreateConfig:
         parser.read(config_path, encoding="utf-8")
         assert parser[section][option] == expected
 
+    def test_the_daemon_wizard_asks_again_for_an_interval_of_zero(self, mock_console, tmp_path):
+        """The service would scan once and exit, and systemd would start it again after 5 seconds (#105)."""
+        answers = self._webhook_answers()
+        answers.insert(1, "3600")
+        mock_console.input.side_effect = answers
+        config_path = tmp_path / "autopwn-daemon.conf"
+
+        assert CreateConfig(mock_console, str(config_path), daemon=True) is True
+
+        assert mock_console.input.call_count == len(answers)
+        assert "Set to 0" not in mock_console.input.call_args_list[0].args[0]
+        parser = ConfigParser(interpolation=None)
+        parser.read(config_path, encoding="utf-8")
+        assert parser["AUTOPWN"]["scan_interval"] == "3600"
+
+    @pytest.mark.parametrize("target, typed, stored", [
+        ("", ["hosts.txt"], "hosts.txt"),
+        ("", ["missing.txt", "folder", "hosts.txt"], "hosts.txt"),  # asked again
+        ("", ["missing.txt", ""], None),  # none after all
+        ("", ["a[/x].txt", "x" * 300, " hosts.txt "], "hosts.txt"),  # a name with markup, one that is too long
+        (" ", ["missing.txt", "hosts.txt"], "hosts.txt"),  # the loader reads this target as empty
+        ("192.0.2.1", ["missing.txt"], "missing.txt"),  # ignored by the scan, so it does not have to exist
+    ])
+    def test_the_daemon_wizard_stores_the_absolute_path_of_a_host_file(
+        self, mock_console, tmp_path, monkeypatch, target, typed, stored
+    ):
+        """The service runs in /opt/autopwn-suite: it never found a relative path and restarted forever (#106)."""
+        (tmp_path / "hosts.txt").write_text("192.0.2.1\n", encoding="utf-8")
+        (tmp_path / "folder").mkdir()
+        monkeypatch.chdir(tmp_path)
+        skip_discovery = ["n"] if stored else []
+        mock_console.print.side_effect = Text.from_markup  # raises on broken markup
+        mock_console.input.side_effect = [
+            "3600", "3", target, *typed, *skip_discovery, "", "", "", "1", "", "1", "", "",
+        ]
+
+        assert CreateConfig(mock_console, "autopwn-daemon.conf", daemon=True) is True
+
+        parser = ConfigParser(interpolation=None)
+        parser.read("autopwn-daemon.conf", encoding="utf-8")
+        assert parser["AUTOPWN"]["hostfile"] == (str(Path.cwd() / stored) if stored else "")
+
+    def test_create_config_keeps_an_interval_of_zero_and_a_relative_host_file(self, mock_console, tmp_path):
+        """A configuration for the command line is used from the directory the user chooses."""
+        mock_console.input.side_effect = [
+            "0", "3", "", "missing.txt", "n", "", "", "", "1", "", "1", "", "",
+        ]
+        config_path = tmp_path / "autopwn.conf"
+
+        assert CreateConfig(mock_console, str(config_path)) is True
+
+        parser = ConfigParser(interpolation=None)
+        parser.read(config_path, encoding="utf-8")
+        assert (parser["AUTOPWN"]["scan_interval"], parser["AUTOPWN"]["hostfile"]) == ("0", "missing.txt")
+
     @pytest.mark.parametrize("output_type", ["json", "sarif"])
     def test_create_config_offers_json_and_sarif_and_the_loader_accepts_them(self, mock_console, tmp_path, output_type):
         answers = self._webhook_answers()
@@ -487,7 +543,7 @@ class TestInstallDaemon:
         """Verify the main installation flow on a supported system."""
         InstallDaemon(mock_console)
         mock_banner.assert_called_once_with(mock_console)
-        mock_create_config.assert_called_once_with(mock_console, "autopwn-daemon.conf")
+        mock_create_config.assert_called_once_with(mock_console, "autopwn-daemon.conf", daemon=True)
         mock_copy_files.assert_called_once_with(mock_console)
 
     @patch("autopwn_suite.daemon.daemon_installer.system", return_value="Windows")
@@ -1140,7 +1196,7 @@ class TestUninstallDaemon:
 def test_install_daemon_reports_whether_the_service_was_installed(monkeypatch, mock_console, copied, installed):
     """`--daemon-install` exited with status 0 whatever happened; CopyFiles returns True only after its last step."""
     for name, replacement in (("is_root", lambda: True), ("system", lambda: "Linux"), ("print_banner", lambda console: None),
-                              ("_check_installable", lambda console, path: True), ("CreateConfig", lambda console, name: True),
+                              ("_check_installable", lambda console, path: True), ("CreateConfig", lambda console, name, daemon: True),
                               ("CopyFiles", lambda console: copied)):
         monkeypatch.setattr(daemon_installer, name, replacement)
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
@@ -1153,7 +1209,7 @@ def test_install_daemon_reports_a_refusal(monkeypatch, mock_console, refusal):
     for name, replacement in (("is_root", lambda: refusal != "not-root"), ("system", lambda: "Linux"),
                               ("print_banner", lambda console: None),
                               ("_check_installable", lambda console, path: refusal != "not-installable"),
-                              ("CreateConfig", lambda console, name: refusal != "config-not-written"),
+                              ("CreateConfig", lambda console, name, daemon: refusal != "config-not-written"),
                               ("CopyFiles", lambda console: pytest.fail("nothing may be installed after a refusal"))):
         monkeypatch.setattr(daemon_installer, name, replacement)
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
