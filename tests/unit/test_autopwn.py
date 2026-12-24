@@ -216,23 +216,40 @@ class TestFailedRound:
     FAILURES = [RuntimeError("NVD lookup failed: HTTP 429"), PortScanFailed("Error: Nmap scan failed")]
 
     @staticmethod
-    def run_main(scan_interval, failure, during_sleep=None, save_failure=None):
+    def run_main(scan_interval, failure, during_sleep=None, save_failure=None, offline=False, report_failure=None):
         args = MagicMock(
             version=False, config=None, daemon_install=False, daemon_uninstall=False, create_config=False,
-            no_color=True, web=False, web_reset_account=False, offline=False, update_vuln_db=False,
+            no_color=True, web=False, web_reset_account=False, offline=offline, update_vuln_db=False,
             vuln_db_status=False, vulnerability_source="auto", vuln_db=None, scan_interval=scan_interval)
         with patch("autopwn_suite.cli.cli", return_value=args), patch.multiple(
                 "autopwn_suite.cli", print_banner=DEFAULT, InitAutomation=DEFAULT, InitArgsTarget=DEFAULT,
                 InitArgsScanType=DEFAULT, InitArgsMode=DEFAULT, InitArgsAPI=DEFAULT, InitReport=DEFAULT,
                 ParamPrint=DEFAULT, StartScanning=DEFAULT, InitializeReport=DEFAULT, SaveOutput=DEFAULT,
-                sleep=DEFAULT) as mocks:
-            mocks["InitReport"].return_value = (None, None)
+                VulnerabilityLookup=DEFAULT, Logger=DEFAULT, sleep=DEFAULT) as mocks:
+            mocks["VulnerabilityLookup"].return_value.local = None
+            mocks["InitReport"].return_value = ("method", "receiver")
             mocks["StartScanning"].side_effect = failure
             mocks["sleep"].side_effect = during_sleep
-            mocks["SaveOutput"].side_effect = save_failure
+            mocks["InitializeReport"].side_effect = report_failure
+            # SaveOutput clears the recorded console output, so a report sent after it would be empty.
+            mocks["SaveOutput"].side_effect = lambda *a: mocks.update(reports_before_save=mocks["InitializeReport"].call_count)
+            if save_failure is not None:
+                mocks["SaveOutput"].side_effect = save_failure
             with pytest.raises(SystemExit) as stopped:
                 main()
         return mocks, stopped.value
+
+    @staticmethod
+    def logged(mocks):
+        return [call.args[1] for call in mocks["Logger"].return_value.logger.call_args_list]
+
+    def check_report(self, mocks, sent):
+        """A failed port scan is reported once, before the output is saved, and a scan that ended early never."""
+        assert mocks["reports_before_save"] == mocks["InitializeReport"].call_count == int(sent)
+        if sent:
+            assert mocks["InitializeReport"].call_args.args[:2] == ("method", "receiver")
+        # A failed port scan ended no scan early: every target was attempted.
+        assert any("did not finish" in text for text in self.logged(mocks)) != sent
 
     @pytest.mark.parametrize("failure", FAILURES, ids=["lookup", "nmap"])
     def test_a_daemon_waits_for_its_next_round_and_then_exits_with_status_1(self, failure, capsys):
@@ -244,9 +261,9 @@ class TestFailedRound:
         # The reason is on stderr when the round fails, not an interval later, and the status is still a failure.
         assert shown_before_the_wait == [f"{failure}\n"]
         assert stopped.code == 1 and stopped.__cause__ is failure
-        # As in a single run: the output recorded so far is saved once and no report is sent.
+        # As in a single run: the recorded output is saved once, and only a failed port scan is reported.
         mocks["SaveOutput"].assert_called_once()
-        mocks["InitializeReport"].assert_not_called()
+        self.check_report(mocks, sent=isinstance(failure, PortScanFailed))
 
     @pytest.mark.parametrize("scan_interval", [None, 0])
     @pytest.mark.parametrize("failure", FAILURES, ids=["lookup", "nmap"])
@@ -256,6 +273,32 @@ class TestFailedRound:
         assert stopped.code == str(failure)
         mocks["sleep"].assert_not_called()
         mocks["SaveOutput"].assert_called_once()
+        self.check_report(mocks, sent=isinstance(failure, PortScanFailed))
+
+    @pytest.mark.parametrize("scan_interval", [None, 60])
+    @pytest.mark.parametrize("failure", FAILURES, ids=["lookup", "nmap"])
+    def test_offline_mode_sends_no_report_of_a_failed_scan(self, failure, scan_interval):
+        mocks, stopped = self.run_main(scan_interval, failure, offline=True)
+
+        assert stopped.code == (1 if scan_interval else str(failure))
+        mocks["InitializeReport"].assert_not_called()
+        mocks["SaveOutput"].assert_called_once()
+
+    @pytest.mark.parametrize("scan_interval", [None, 60])
+    def test_a_refused_target_or_option_reports_and_saves_nothing(self, scan_interval):
+        mocks, stopped = self.run_main(scan_interval, SystemExit("Error: refused option"))
+
+        assert stopped.code == "Error: refused option"
+        for name in ("InitializeReport", "SaveOutput", "sleep"):
+            mocks[name].assert_not_called()
+
+    def test_a_report_that_cannot_be_written_skips_neither_the_output_nor_the_wait(self):
+        mocks, stopped = self.run_main(60, self.FAILURES[1], report_failure=OSError("disk full"))
+
+        mocks["SaveOutput"].assert_called_once()
+        assert "The report could not be sent." in self.logged(mocks)
+        mocks["sleep"].assert_called_once_with(60)
+        assert stopped.code == 1
 
     def test_an_output_that_cannot_be_saved_does_not_skip_the_wait(self):
         mocks, stopped = self.run_main(60, self.FAILURES[0], save_failure=OSError("disk full"))

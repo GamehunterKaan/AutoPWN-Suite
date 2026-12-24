@@ -407,8 +407,9 @@ Missing or invalid local data fails explicitly rather than reporting a clean vul
 when NVD fails and no local database is ready, the scan stops with exit status 1 and a message that
 names both failures, and the output recorded so far is still saved. A scan whose host discovery fails
 saves its output the same way and ends with that error's text. When Nmap's port scan of one target fails, the
-scan prints the error and continues with the next target; after the last one it saves its output, names the targets that
-failed and ends with exit status 1, without sending the email or webhook report. A target that
+scan prints the error and continues with the next target; after the last one it sends the email or webhook
+report, saves its output, names the targets that failed and ends with exit status 1. A scan that
+ends early because its CVE lookup or host discovery fails sends no report. A target that
 validation refuses ends the scan with its error text before anything is scanned, and a refused Nmap option
 ends it after host discovery, before the port scan; either saves nothing. A saved partial report goes to the usual output file, so it replaces an earlier report with the same name. With a scan interval (the [daemon](#install-daemon)), a scan whose lookup,
 host discovery or port scan fails prints its error, waits for the interval and only then exits with status 1,

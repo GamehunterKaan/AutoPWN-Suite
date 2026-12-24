@@ -142,22 +142,27 @@ msgstr ""
 "Yerel NVD veritabanı: {count} CVE; güncelleme: {updated_at}. Bulgular olası "
 "zafiyetlerdir."
 
-#: autopwn_suite/cli.py:321
+#: autopwn_suite/cli.py:322
 #, fuzzy
 msgid "The scan did not finish; saving the output recorded so far."
 msgstr "Tarama tamamlanmadı; şu ana kadar kaydedilen çıktı saklanıyor."
 
-#: autopwn_suite/cli.py:326
+#: autopwn_suite/cli.py:329
+#, fuzzy
+msgid "The report could not be sent."
+msgstr "Rapor gönderilemedi."
+
+#: autopwn_suite/cli.py:334
 #, fuzzy
 msgid "The recorded output could not be saved."
 msgstr "Kaydedilen çıktı saklanamadı."
 
-#: autopwn_suite/cli.py:349
+#: autopwn_suite/cli.py:357
 #, fuzzy, python-brace-format
 msgid "Sleeping for {seconds} seconds..."
 msgstr "{seconds} saniye bekleniyor..."
 
-#: autopwn_suite/cli.py:370 autopwn_suite/utils.py:624
+#: autopwn_suite/cli.py:378 autopwn_suite/utils.py:624
 #, fuzzy
 msgid "Ctrl+C pressed. Exiting."
 msgstr "Ctrl+C algılandı. Çıkılıyor."

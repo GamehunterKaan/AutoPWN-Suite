@@ -112,20 +112,24 @@ msgid ""
 "possible vulnerabilities."
 msgstr ""
 
-#: autopwn_suite/cli.py:321
+#: autopwn_suite/cli.py:322
 msgid "The scan did not finish; saving the output recorded so far."
 msgstr ""
 
-#: autopwn_suite/cli.py:326
+#: autopwn_suite/cli.py:329
+msgid "The report could not be sent."
+msgstr ""
+
+#: autopwn_suite/cli.py:334
 msgid "The recorded output could not be saved."
 msgstr ""
 
-#: autopwn_suite/cli.py:349
+#: autopwn_suite/cli.py:357
 #, python-brace-format
 msgid "Sleeping for {seconds} seconds..."
 msgstr ""
 
-#: autopwn_suite/cli.py:370 autopwn_suite/utils.py:624
+#: autopwn_suite/cli.py:378 autopwn_suite/utils.py:624
 msgid "Ctrl+C pressed. Exiting."
 msgstr ""
 

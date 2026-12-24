@@ -318,7 +318,15 @@ def main() -> None:
     except (RuntimeError, PortScanFailed) as exc:
         # A lookup or Nmap failure late in a long scan must not discard the output recorded so far. The
         # reason stays the exit text on stderr (the lookup has logged its own); it is not added to the report.
-        log.logger("warning", _("The scan did not finish; saving the output recorded so far."))
+        if not isinstance(exc, PortScanFailed):
+            log.logger("warning", _("The scan did not finish; saving the output recorded so far."))
+        elif not offline:
+            # Every target was attempted, so the report is sent as after a completed scan. It comes before
+            # SaveOutput, which clears the recorded console output.
+            try:
+                InitializeReport(ReportMethod, ReportObject, log, console)
+            except OSError:  # its temporary file; a failed delivery is only logged
+                log.logger("error", _("The report could not be sent."))
         try:
             SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg,
                        job.finish(exc) if job is not None else None)
