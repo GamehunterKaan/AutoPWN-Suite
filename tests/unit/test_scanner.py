@@ -102,6 +102,16 @@ class TestPortScan:
         assert "-sS" not in kwargs["arguments"]
         assert "-O" not in kwargs["arguments"]
 
+    @pytest.mark.parametrize("root", [True, False])
+    @pytest.mark.parametrize("host_timeout, argument", [(240, "240s"), (10000, "10000s"), (0, "0s"), ("15s", "15s"), ("3h", "3h")])
+    def test_port_scan_gives_the_host_timeout_a_unit(self, mock_port_scanner, root, host_timeout, argument):
+        """Nmap refuses a bare number of 10000 or more, so such a host timeout made every scan fail (#181)."""
+        with patch("autopwn_suite.scanner.is_root", return_value=root):
+            PortScan("127.0.0.1", MagicMock(), host_timeout=host_timeout)
+
+        arguments = mock_port_scanner.scan.call_args.kwargs["arguments"].split()
+        assert arguments[arguments.index("--host-timeout") + 1] == argument
+
     @pytest.mark.parametrize("technique", ["-sS", "-sA", "-sW", "-sM", "-sN", "-sF", "-sX"])
     @patch("autopwn_suite.scanner.is_root", return_value=False)
     def test_port_scan_as_non_root_drops_raw_socket_flags_from_customflags(self, mock_is_root, mock_port_scanner, technique):
