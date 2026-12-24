@@ -24,7 +24,8 @@
    obligations. Update [SUPPORT.md](../SUPPORT.md), the
    [threat model](THREAT_MODEL.md) and advisories for relevant changes.
 4. Check that the macOS jobs of `install-smoke.yml` passed on the `main` commit to release,
-   and re-run any that got no runner: pull requests do not run them.
+   because pull requests do not run them. `retry-missing-runners.yml` reruns the ones that got no runner
+   every hour for a day; after that, re-run them by hand.
    Create the version tag at reviewed history on `main` and publish the GitHub
    release with its descriptive changelog. The publishing workflow archives the
    exact tagged source, builds the multi-platform image and the standalone

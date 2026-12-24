@@ -1,0 +1,37 @@
+name: Retry jobs without a runner
+
+# GitHub is often short of macOS arm64 runners. It then ends a job without starting it, and the install smoke run
+# of `main` or `dev` fails although nothing was tested. Every hour this reruns those jobs, for a day after the push.
+# A run in which any job really failed or was stopped while running is left alone, so a real failure stays visible.
+# It checks out no code and reads only the state of runs and jobs from the GitHub API.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    name: Rerun jobs that never started
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+            const {data: {workflow_runs: runs}} = await github.rest.actions.listWorkflowRuns({...context.repo,
+              workflow_id: 'install-smoke.yml', event: 'push', status: 'failure', created: `>=${since}`, per_page: 100});
+            for (const run of runs) {
+              const {data: {jobs}} = await github.rest.actions.listJobsForWorkflowRun({...context.repo,
+                run_id: run.id, per_page: 100});
+              const unsuccessful = jobs.filter(job => !['success', 'skipped'].includes(job.conclusion));
+              const neverStarted = job => job.conclusion === 'cancelled' && !job.runner_id && !job.steps?.length;
+              if (!unsuccessful.length || !unsuccessful.every(neverStarted)) continue;
+              await github.rest.actions.reRunWorkflowFailedJobs({...context.repo, run_id: run.id});
+              core.notice(`Rerunning ${unsuccessful.map(job => job.name).join(', ')} of ${run.html_url}`);
+            }
