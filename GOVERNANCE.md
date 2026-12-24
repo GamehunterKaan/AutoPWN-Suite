@@ -44,8 +44,9 @@ the results travel as an artifact and a handler from protected main (`codeql-upl
 `security-events: write` to upload them to code scanning; it holds no secret, never checks out
 pull request code and validates the artifact as data.
 The retry workflow (`retry-missing-runners.yml`) holds `actions: write` to rerun install smoke jobs of
-`main` and `dev` that never got a runner; it runs hourly from protected main, checks out no code and
-holds no secret.
+`main` and `dev`, and jobs of the newest release's `publish-docker.yml` run, that never got a runner. It
+runs from protected main when such a run ends and on a schedule, checks out no code and holds no secret;
+a rerun release job uses the tagged workflow and the secrets it already had.
 The non-author human approval is enforced by branch protection on `main`
 (one approving review, stale approvals dismissed on new commits, approval of the
 most recent push required, administrators included). Workflows cannot approve
