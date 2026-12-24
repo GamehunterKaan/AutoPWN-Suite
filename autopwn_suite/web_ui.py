@@ -1747,6 +1747,10 @@ def _run_scan(job: ScanJob) -> None:
         # log, the record and its notifications carry fixed text and the class of the exception.
         _log(job, f"[-] Scan aborted ({type(exc).__name__}).", "error")
         job.mark_error(f"Scan aborted ({type(exc).__name__})")
+    except DatabaseUnavailable as exc:
+        # The database's own errors are fixed text describing what to do.
+        _log(job, f"[-] {exc}", "error")
+        job.mark_error(str(exc))
     except Exception as exc:
         _log(job, f"[-] Unexpected error ({type(exc).__name__}).", "error")
         job.mark_error(f"Unexpected error ({type(exc).__name__})")
@@ -2260,6 +2264,13 @@ def _scheduler_loop() -> None:
                         # A manual start is refused with 409 here; a scheduled one must not become a
                         # "completed" scan that skipped all of its work.
                         _skip_scheduled_run(schedule, "web checks are disabled in offline mode.")
+                        continue
+                    if (
+                        config["scan_vulns"]
+                        and (_offline_enabled() or config["vulnerability_source"] == "offline")
+                        and not database_status(_VULNERABILITY_DB)["ready"]
+                    ):
+                        _skip_scheduled_run(schedule, "the offline vulnerability database is not ready.")
                         continue
                     with _schedules_lock:
                         if _schedules.get(schedule["id"]) != schedule:
