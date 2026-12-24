@@ -1006,7 +1006,7 @@ msgid ""
 msgstr ""
 
 #: autopwn_suite/update_checker.py:490 autopwn_suite/update_checker.py:506
-#: autopwn_suite/update_checker.py:672
+#: autopwn_suite/update_checker.py:678
 msgid "Applying an update requires a git checkout of AutoPWN Suite."
 msgstr ""
 
@@ -1063,45 +1063,52 @@ msgstr ""
 msgid "{tool} could not update AutoPWN Suite (exit status {status})."
 msgstr ""
 
-#: autopwn_suite/update_checker.py:666
+#: autopwn_suite/update_checker.py:662
+#, python-brace-format
+msgid ""
+"{tool} reported success but AutoPWN Suite is still {installed}, not "
+"{version}. PyPI may not have the release yet, or the version is pinned."
+msgstr ""
+
+#: autopwn_suite/update_checker.py:672
 #, python-brace-format
 msgid ""
 "A standalone binary cannot replace itself safely; download the new one from "
 "{url} and verify it as the release notes describe."
 msgstr ""
 
-#: autopwn_suite/update_checker.py:670
+#: autopwn_suite/update_checker.py:676
 #, python-brace-format
 msgid "A container cannot update its own image; on the host, run: {command}"
 msgstr ""
 
-#: autopwn_suite/update_checker.py:678
+#: autopwn_suite/update_checker.py:684
 msgid "Run --apply-update to install it."
 msgstr ""
 
-#: autopwn_suite/update_checker.py:680
+#: autopwn_suite/update_checker.py:686
 #, python-brace-format
 msgid "Close AutoPWN Suite, then update it with: {command}"
 msgstr ""
 
-#: autopwn_suite/update_checker.py:682
+#: autopwn_suite/update_checker.py:688
 #, python-brace-format
 msgid "Update it with: {command}"
 msgstr ""
 
-#: autopwn_suite/update_checker.py:703
+#: autopwn_suite/update_checker.py:709
 #, python-brace-format
 msgid "Already up to date ({mode}): {current} ({ref})."
 msgstr ""
 
-#: autopwn_suite/update_checker.py:706
+#: autopwn_suite/update_checker.py:712
 #, python-brace-format
 msgid ""
 "Updated ({mode}) {previous} -> {new} ({ref}). Restart AutoPWN Suite to use "
 "the updated code."
 msgstr ""
 
-#: autopwn_suite/update_checker.py:710
+#: autopwn_suite/update_checker.py:716
 msgid ""
 "This update changes the dependencies: install them again as the README's "
 "\"From source\" installation describes before restarting."

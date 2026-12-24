@@ -762,6 +762,21 @@ def test_a_failed_package_update_reports_the_exit_status_not_the_output(installe
     assert caught.value.code == "update_install_failed" and "secret" not in str(caught.value)
 
 
+@pytest.mark.parametrize("method", ["pip", "pipx", "uv"])
+def test_a_package_manager_that_installs_nothing_is_not_up_to_date(installed, monkeypatch, method):
+    _release_tag(monkeypatch)
+    runs = _installer(monkeypatch, versions=("2.8.0", "2.8.0"))
+    with pytest.raises(uc.UpdateCheckError, match=r"still 2\.8\.0, not 9\.9\.9") as caught:
+        uc.apply_package_update(method)
+    assert caught.value.code == "update_install_failed" and len(runs) == 1
+
+
+def test_a_package_manager_may_install_a_newer_version_than_the_release(installed, monkeypatch):
+    _release_tag(monkeypatch)
+    _installer(monkeypatch, versions=("2.8.0", "9.9.10"))
+    assert uc.apply_package_update("pipx").new == "9.9.10"
+
+
 def test_a_package_manager_that_cannot_run_is_reported(installed, monkeypatch):
     _release_tag(monkeypatch)
     monkeypatch.setattr(uc, "installed_version", lambda: "2.8.0")
