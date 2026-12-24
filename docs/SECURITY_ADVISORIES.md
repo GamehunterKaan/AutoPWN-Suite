@@ -1075,6 +1075,38 @@ release that contains it.
   class name appears; the new tests fail on the previous code.
 - Found during a review of `main` after release 2.9.1.
 
+## AUTOPWN-SA-2026-025 — A page that the HTML parser refuses aborts a scan
+
+- Assessed affected versions: **2.6.1** and **2.11.0**. Other versions not assessed.
+- Status: **fixed on the development branch, not yet released.** No released version
+  contains the fix; this entry will name the release that does.
+- CWE-248; medium, availability only (no code execution, disclosure or persistence). The
+  rating follows AUTOPWN-SA-2026-019: one hostile target ends the whole CLI run.
+- Prerequisite: a web scan of a target whose HTML an attacker controls. No sign-in or
+  credential is needed.
+- Impact: Beautiful Soup raised `ParserRejectedMarkup`, or let a `ValueError` through, and
+  neither was caught. A CLI scan ended with a traceback: later targets were not scanned and
+  no report was saved. In the dashboard the remaining web checks of that endpoint were lost
+  and it was marked partial; other endpoints went on. Which pages are refused depends on the
+  versions of Python and Beautiful Soup. With the locked Beautiful Soup 4.13.4,
+  `<![DATA[ x ]]>` is refused on Python 3.11.9, a page that ends with `&#0f` on 3.14.4, and
+  a character reference of 5,000 digits on both (reproduced against a loopback server).
+- Mitigation: upgrade once a release contains the fix. Until then, scan targets in separate
+  runs so that one site cannot end the scan of the others.
+- Source: `link_finder` in `autopwn_suite/web/crawler.py`, `inspect_content` in
+  `autopwn_suite/web/content.py`, `_controlled_url` in `autopwn_suite/web/probes.py` and
+  `_active_code` in `autopwn_suite/web/xss.py`.
+- Fix: these four parse through `parse_html` (`autopwn_suite/web/http.py`), which turns both
+  errors into `ParserRejectedMarkup`. Each check records the page as incompletely analysed
+  and goes on, so the scan is reported as partial. Regression:
+  `tests/unit/test_web_rejected_markup.py`, and
+  `test_no_html_page_ends_the_web_checks_with_an_exception` in
+  `tests/unit/test_fuzz_inputs.py`.
+- Not changed: a replay of a recorded check (`autopwn_suite/web/poc_runtime.py`) uses
+  Python's own parser. The dashboard reports a replay of such a page as inconclusive; a
+  downloaded PoC script can end with a traceback.
+- Found while testing the crawler's fuzz test of #219.
+
 ## Local fix validation — 2026-10-16
 
 `python -m pytest -q --tb=short`: **986 passed, 2 platform-specific skips**.
