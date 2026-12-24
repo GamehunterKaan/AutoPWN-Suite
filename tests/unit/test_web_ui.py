@@ -392,6 +392,11 @@ class TestSettings:
         assert response.get_json()["code"] == "invalid_settings_type"
         assert wu._SETTINGS_FILE.read_bytes() == before
 
+    @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16"])
+    def test_put_accepts_json_with_a_byte_order_mark(self, client, wu, encoding):
+        response = client.put("/api/settings", data='{"nist_api_key": "k"}'.encode(encoding), content_type="application/json")
+        assert response.status_code == 200 and wu._settings["nist_api_key"] == "k"
+
     def test_put_merges_a_valid_partial_update(self, client, wu):
         wu._load_settings()
         assert client.put("/api/settings", json={"email": {"smtp_host": "mail.example.test", "smtp_port": 465,

@@ -284,6 +284,20 @@ def test_resume_api_keeps_job_results_and_rejects_duplicate_launch(dashboard):
     assert wu._get_scan("job") is job
 
 
+def test_resume_shows_a_stopped_host_as_scanning_and_keeps_a_completed_one(dashboard):
+    wu, client = dashboard
+    job = wu.ScanJob("job", "192.0.2.0/30", {"scan_web": True, "web_options": {}})
+    job.get_or_create_host("192.0.2.1")
+    job.mark_host_done("192.0.2.1")
+    job.get_or_create_host("192.0.2.2")
+    job.mark_done("stopped")
+    wu._register_scan(job)
+    assert [host["scan_status"] for host in job.hosts_list()] == ["completed", "stopped"]
+    with patch.object(wu.threading, "Thread"):
+        assert client.post("/api/scans/job/resume", json={}).status_code == 200
+    assert [host["scan_status"] for host in job.hosts_list()] == ["completed", "scanning"]
+
+
 def test_launch_and_resume_mark_job_error_when_worker_thread_cannot_start(dashboard):
     wu, client = dashboard
     with patch.object(wu.threading, "Thread") as thread:

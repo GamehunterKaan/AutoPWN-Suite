@@ -2393,6 +2393,9 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             job.status = "running"
             job.finished_at = ""
             job.error = ""
+            for host in job._hosts.values():
+                if host.get("scan_status") in ("stopped", "error"):
+                    host["scan_status"] = "scanning"
             job._progress.update(phase="preparing", detail="Resuming unfinished work", percent=None,
                                  completed=None, total=None, targets_completed=0)
             job._progress["revision"] += 1
@@ -2737,7 +2740,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         raw_body = request.get_data(cache=True)
         if raw_body.strip():
             try:
-                body = json.loads(raw_body.decode("utf-8"))
+                body = json.loads(raw_body)
             except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
                 body = None
         else:
