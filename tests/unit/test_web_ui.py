@@ -373,6 +373,25 @@ class TestSettings:
         assert wu._SETTINGS_FILE.read_bytes() == before
         assert client.get("/api/settings").get_json() == json.loads(before)
 
+    @pytest.mark.parametrize("raw_body", [
+        '{"nist_api_key":',  # truncated JSON
+        '{"nist_api_key": "x",}',  # invalid trailing comma
+        'null',  # valid JSON, but not an object
+    ])
+    def test_put_rejects_malformed_or_non_object_json_without_saving(self, client, wu, raw_body):
+        wu._load_settings()
+        before = wu._SETTINGS_FILE.read_bytes()
+
+        response = client.put(
+            "/api/settings",
+            data=raw_body,
+            content_type="application/json",
+        )
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "invalid_settings_type"
+        assert wu._SETTINGS_FILE.read_bytes() == before
+
     def test_put_merges_a_valid_partial_update(self, client, wu):
         wu._load_settings()
         assert client.put("/api/settings", json={"email": {"smtp_host": "mail.example.test", "smtp_port": 465,

@@ -2707,7 +2707,14 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
     @app.route("/api/settings", methods=["PUT"])
     def api_settings_put():
         global _settings
-        body = request.get_json(force=True, silent=True) or {}
+        raw_body = request.get_data(cache=True)
+        if raw_body.strip():
+            try:
+                body = json.loads(raw_body.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+                body = None
+        else:
+            body = {}
         if not isinstance(body, dict):
             return jsonify({"error": "Settings must be an object", "code": "invalid_settings_type"}), 400
         if set(body) & {"auth", "account", "username", "password", "password_hash", "revision", "session_secret"}:
