@@ -32,7 +32,9 @@
    binaries, and signs/verifies the image digest, the release manifest and the
    binary checksums using GitHub OIDC and Cosign. A second workflow publishes the
    same commit to PyPI.
-   Approve the Windows binary's signing request in SignPath when the run submits it: the `authenticode` job
+   While `STABLE_RELEASES_SIGNED` is off, a stable release's Windows binary is published without an Authenticode
+   signature and there is nothing to approve in SignPath. Once it is on,
+   approve the Windows binary's signing request in SignPath when the run submits it: the `authenticode` job
    waits up to an hour, and nothing is pushed to Docker Hub or uploaded to the release before it succeeds. If
    it times out, re-run the failed jobs, which submits a new request.
 5. Check every publishing/signing/upload step succeeds. Download the uploaded
@@ -90,7 +92,15 @@ library of the runner is bundled, anyone can rebuild a binary and compare its SH
 ([how](BUILDING.md#rebuilding-a-standalone-binary)); the signed Windows binary is compared with
 `scripts/authenticode.py` instead. The macOS binary is not notarized.
 
-The `authenticode` job signs the Windows binary with Authenticode before anything is pushed or published. It
+SignPath has not imported the production certificate yet. Until it has, `STABLE_RELEASES_SIGNED` is `false` in the
+`authenticode` job and in `scripts/release_assets.py`: for a stable version the job hands the double-built,
+smoke-tested binary on without a signature, and the release notes say so. A prerelease is still signed with the test
+certificate. When the `release-signing` policy shows a valid certificate, set both to true in one pull request (a test
+compares them) and update the documents that say stable releases are not signed. The decision depends only on the
+version and that switch: a signing request that fails stops the release and never publishes an unsigned binary.
+
+With the switch on, the `authenticode` job signs the Windows binary with Authenticode before anything is pushed or
+published. It
 uploads the double-built exe as an artifact of the run and submits it to SignPath (organization
 `a4fc2ecf-2c42-43a9-9b75-fadff88b5a9b`, project `AutoPWN-Suite`, artifact configuration `initial`): a stable
 version goes to the `release-signing` policy and the SignPath Foundation certificate, a prerelease to the
@@ -379,8 +389,9 @@ chmod +x autopwn-suite-vVERSION-linux-amd64
 ```
 
 On macOS use `shasum -a 256 -c` and on Windows compare `Get-FileHash` output with
-the matching `SHA256SUMS` line. From v2.11.1 the Windows binary of a stable release is also
-Authenticode-signed: `Get-AuthenticodeSignature autopwn-suite-vVERSION-windows-amd64.exe` reports `Valid` and a
+the matching `SHA256SUMS` line. The Windows binary of a stable release has no
+Authenticode signature yet; its release notes say whether it has one. For a signed one,
+`Get-AuthenticodeSignature autopwn-suite-vVERSION-windows-amd64.exe` reports `Valid` and a
 signer whose subject starts with `CN=SignPath Foundation`. SmartScreen can still warn about an unrecognized app
 until the certificate builds up reputation. A prerelease's Windows binary carries a test signature that Windows
 does not trust. The macOS binary is not notarized, and macOS may need

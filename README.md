@@ -581,10 +581,9 @@ chmod +x autopwn-suite-v2.11.0-linux-amd64
 ./autopwn-suite-v2.11.0-linux-amd64 --help
 ```
 
-The binaries are checksum-verified and Sigstore-signed. From v2.11.1 the Windows binary of a stable
-release is also Authenticode-signed by SignPath Foundation (see [Code signing policy](#code-signing-policy));
-Windows SmartScreen can still show an "unrecognized app" warning while the certificate builds up reputation
-(**More info**, then **Run anyway**). The macOS binary is not notarized, so macOS may block the file until you run
+The binaries are checksum-verified and Sigstore-signed. The Windows binary of a stable release has no Authenticode
+signature yet (see [Code signing policy](#code-signing-policy)), so Windows SmartScreen can show an
+"unrecognized app" warning (**More info**, then **Run anyway**). The macOS binary is not notarized, so macOS may block the file until you run
 `xattr -d com.apple.quarantine <file>`. Only do this for a file whose signature and
 checksum you verified. Rename the file to `autopwn-suite` and place it on your `PATH`
 if you want the short command.
@@ -837,7 +836,9 @@ Pull requests with suggested changes and fixes are welcome directly: you do not 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
 [SignPath Foundation](https://signpath.org/).
 
-The Windows binary of each stable release, from v2.11.1, is signed through SignPath. The release workflow builds
+Stable releases are not Authenticode-signed yet: SignPath reviews the setup before it makes the certificate
+available, and until then only the Windows binary of a prerelease is signed, with a test certificate that Windows does
+not trust. After that, the Windows binary of each stable release is signed through SignPath. The release workflow builds
 it twice from the reviewed, tagged source and requires identical bytes, SignPath checks that the file comes from
 that workflow run of this repository, and the release workflow checks that the signed file is the build plus a
 signature before it publishes it ([how releases are built and signed](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/RELEASING.md)).

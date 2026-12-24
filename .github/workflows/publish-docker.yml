@@ -99,9 +99,13 @@ jobs:
       contents: read
       actions: read
     outputs:
-      sha256: ${{ steps.check.outputs.sha256 }}
+      sha256: ${{ steps.check.outputs.sha256 || steps.unsigned.outputs.sha256 }}
     env:
       VERSION: ${{ needs.validate.outputs.version }}
+      # SignPath has not imported the SignPath Foundation certificate yet, so a stable release publishes the Windows
+      # binary without an Authenticode signature. Once it has, set this and STABLE_RELEASES_SIGNED in
+      # scripts/release_assets.py to true.
+      STABLE_RELEASES_SIGNED: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,15 +124,18 @@ jobs:
           set -euo pipefail
           # Only a stable release gets the SignPath Foundation certificate; a prerelease is signed with the test one.
           if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then slug=release-signing; else slug=test-signing; fi
+          if [[ "$slug" = release-signing && "$STABLE_RELEASES_SIGNED" != true ]]; then slug=unsigned; fi
           printf 'slug=%s\nname=autopwn-suite-v%s-windows-amd64.exe\n' "$slug" "$VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
+        if: steps.policy.outputs.slug != 'unsigned'
         with:
           path: ${{ runner.temp }}/unsigned/${{ steps.policy.outputs.name }}
           archive: false
           if-no-files-found: error
           retention-days: 1
       - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        if: steps.policy.outputs.slug != 'unsigned'
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: a4fc2ecf-2c42-43a9-9b75-fadff88b5a9b
@@ -141,6 +148,7 @@ jobs:
           skip-decompress: true
       - name: Check the signature, that the signed file is the reproducible build, and that it runs
         id: check
+        if: steps.policy.outputs.slug != 'unsigned'
         shell: pwsh
         env:
           POLICY: ${{ steps.policy.outputs.slug }}
@@ -161,6 +169,17 @@ jobs:
           python scripts/smoke_install.py $env:VERSION $signed
           if ($LASTEXITCODE -ne 0) { throw 'The signed binary failed its smoke test.' }
           "sha256=$((Get-FileHash -LiteralPath $signed -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - name: Hand on the unsigned binary of a stable release
+        id: unsigned
+        if: steps.policy.outputs.slug == 'unsigned'
+        shell: bash
+        env:
+          NAME: ${{ steps.policy.outputs.name }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/signed"
+          cp "$RUNNER_TEMP/unsigned/$NAME" "$RUNNER_TEMP/signed/$NAME"
+          printf 'sha256=%s\n' "$(sha256sum < "$RUNNER_TEMP/signed/$NAME" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: authenticode-windows-amd64
@@ -299,7 +318,7 @@ jobs:
           pattern: binary-*
           path: assets
           merge-multiple: true
-      - name: Replace the unsigned Windows binary with the signed one
+      - name: Take the Windows binary from the authenticode job
         run: rm "assets/autopwn-suite-$RELEASE_TAG-windows-amd64.exe"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

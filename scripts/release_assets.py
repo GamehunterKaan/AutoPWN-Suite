@@ -20,11 +20,18 @@ IMAGE = re.compile(r"docker\.io/[a-z0-9]+(?:[._-][a-z0-9]+)*/autopwn-suite")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 OFFICIAL_IMAGE = "docker.io/gamehunterkaan/autopwn-suite"
 REPOSITORY_URL = "https://github.com/GamehunterKaan/AutoPWN-Suite"
+# Whether a stable release's Windows binary is Authenticode-signed; keep equal to publish-docker.yml.
+STABLE_RELEASES_SIGNED = False
 # SignPath Foundation asks for this attribution, and a link to the code signing policy, on every release page.
 CODE_SIGNING_NOTES = (
     "### Code signing policy\n\n"
     "Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by "
     "[SignPath Foundation](https://signpath.org/). See the "
+    f"[code signing policy]({REPOSITORY_URL}#code-signing-policy).\n")
+UNSIGNED_NOTES = (
+    "### Code signing policy\n\n"
+    "The Windows binary of this release has no Authenticode signature: the project's SignPath Foundation certificate "
+    "is not available yet. Verify the binary with the Sigstore-signed `SHA256SUMS`. See the "
     f"[code signing policy]({REPOSITORY_URL}#code-signing-policy).\n")
 # GitHub's merge commit subject; the first line of the message body is the pull request title.
 MERGED_PULL_REQUEST = re.compile(r"Merge pull request #([1-9][0-9]*) from ([^/\s]+)/(\S+)")
@@ -201,7 +208,8 @@ def release_notes(changelog, tag, contributors=""):
     # A Contributors section written in the changelog wins over the generated one.
     if contributors and not re.search(r"^### Contributors", match[1], re.MULTILINE):
         notes += f"\n{contributors}"
-    return notes + f"\n{CODE_SIGNING_NOTES}"
+    signed = STABLE_RELEASES_SIGNED or "-" in tag
+    return notes + f"\n{CODE_SIGNING_NOTES if signed else UNSIGNED_NOTES}"
 
 
 def prepare(repo, tag, output, changelog, reviewed_ref="refs/remotes/origin/main"):
