@@ -216,7 +216,7 @@ artifact. What is controlled, and what is not:
 | --- | --- |
 | Python source (`autopwn_suite/`) | Interpreted source; there is no build output to differ. Release source archives are produced by `scripts/release_assets.py` from the reviewed commit. |
 | PyPI wheel and sdist | Inputs are pinned (`poetry-core==2.5.0`, hash-pinned `build` and its dependencies, `SOURCE_DATE_EPOCH` from the commit time). Building the same commit repeatedly produced identical bytes for both files with `pip wheel` and `python -m build`, and `publish-pypi.yml` builds twice and refuses to publish if the files differ. |
-| Standalone binaries | Repeatable, and reproducible from the pinned toolchain described in [Rebuilding a standalone binary](#rebuilding-a-standalone-binary). `build-binary.yml` builds every binary twice on its runner and the job fails unless both builds are identical; pull requests and releases both run it. Each binary is smoke-tested and has an SBOM. |
+| Standalone binaries | Repeatable, and reproducible from the pinned toolchain described in [Rebuilding a standalone binary](#rebuilding-a-standalone-binary). `build-binary.yml` builds every binary twice on its runner and the job fails unless both builds are identical; pull requests (except for the macOS binary), pushes to `main` and releases all run it. Each binary is smoke-tested and has an SBOM. |
 | Container image content (all layer files, modes, owners) | Pinned inputs, see below. |
 | Container layer timestamps and image `created` time | Deterministic only when built with `SOURCE_DATE_EPOCH` and the BuildKit `rewrite-timestamp=true` exporter option, as `publish-docker.yml` does. |
 | `poetry build` with another backend version | Not verified; the pinned backend version is part of the input. |

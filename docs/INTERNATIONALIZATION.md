@@ -154,7 +154,7 @@ remaining work with `msgattrib --only-fuzzy autopwn_suite/locales/tr/LC_MESSAGES
   ([accessibility](ACCESSIBILITY.md)).
 - **Avoid slang, idioms and jokes** in messages and documentation, and avoid
   culture-specific examples (names, addresses, date formats) when a neutral example works.
-- **Document the user-visible change** in [CHANGELOG.md](../CHANGELOG.md) like any
+- **Document the user-visible change** in [changelog.d](../changelog.d/README.md) like any
   other behavior.
 
 ## Known limitations

@@ -10,9 +10,12 @@
    which `publish-pypi.yml` works out itself. Use only `-alpha.N`, `-beta.N` or `-rc.N`
    suffixes: a suffix PEP 440 cannot express fails the PyPI build while the
    container release still goes ahead.
-2. Add a `## [VERSION] - YYYY-MM-DD` changelog entry with descriptive
-   `### Functional changes` and `### Security changes`. Describe security impact
-   and link applicable advisories; do not publish uncoordinated exploit details.
+2. Run `python scripts/collect_changelog.py VERSION YYYY-MM-DD`. It moves the notes in
+   `changelog.d/` and any `Unreleased` section into a `## [VERSION] - YYYY-MM-DD` changelog
+   entry with `### Functional changes` and `### Security changes`; review the text. With no
+   notes to move, as after a release candidate without further changes, write the entry by hand.
+   Describe security impact and link applicable advisories; do not publish uncoordinated
+   exploit details.
    If no security changes were made, say so explicitly rather than inventing one.
 3. Merge only after the required tests, Security policy, CodeQL checks and
    non-author human approval pass. Protect administrators too; never bypass the
@@ -20,7 +23,9 @@
    [Security testing](SECURITY_TESTING.md) and review native dependency license
    obligations. Update [SUPPORT.md](../SUPPORT.md), the
    [threat model](THREAT_MODEL.md) and advisories for relevant changes.
-4. Create the version tag at reviewed history on `main` and publish the GitHub
+4. Check that the macOS jobs of `install-smoke.yml` passed on the `main` commit to release,
+   and re-run any that got no runner: pull requests do not run them.
+   Create the version tag at reviewed history on `main` and publish the GitHub
    release with its descriptive changelog. The publishing workflow archives the
    exact tagged source, builds the multi-platform image and the standalone
    binaries, and signs/verifies the image digest, the release manifest and the
@@ -72,7 +77,8 @@ The standalone binaries (linux-amd64, linux-arm64, windows-amd64, macos-arm64)
 are built by the reusable `build-binary.yml` from the exact source archive that release
 validation produced (the same handoff the image build uses; pull requests run it
 too, because `install-smoke.yml` archives the commit with `git archive` and passes that archive on, so the
-extraction runs on all four platforms before a release). `scripts/build_binary.py` builds each one with the
+extraction runs before a release; the macOS build and install tests run on a push to `main`, not on pull requests,
+because GitHub often has no free macOS runner). `scripts/build_binary.py` builds each one with the
 CPython that `packaging/build-python.json` pins by SHA-256, the hash-pinned `requirements-locked.txt` and
 `packaging/requirements-build.txt`, `PYTHONHASHSEED=1` and the release commit time as `SOURCE_DATE_EPOCH`,
 **twice**, and the job fails unless both builds are byte-identical. Each binary is smoke-tested on the runner that

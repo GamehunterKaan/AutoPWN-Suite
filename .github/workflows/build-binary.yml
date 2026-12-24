@@ -26,26 +26,17 @@ jobs:
     permissions:
       contents: read
     # One runner per platform and architecture. The binary does not use the runner's Python or libraries.
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ fromJSON('{"linux-amd64": "ubuntu-22.04", "linux-arm64": "ubuntu-22.04-arm", "windows-amd64": "windows-2022", "macos-arm64": "macos-15"}')[matrix.target] }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-amd64
-            runner: ubuntu-22.04
-            suffix: ""
-          - target: linux-arm64
-            runner: ubuntu-22.04-arm
-            suffix: ""
-          - target: windows-amd64
-            runner: windows-2022
-            suffix: ".exe"
-          - target: macos-arm64
-            runner: macos-15
-            suffix: ""
+        # No macOS on pull requests: GitHub is often short of macOS arm64 runners and then fails the job without
+        # starting it. Pushes to main and releases build all four.
+        target: ${{ fromJSON(github.event_name == 'pull_request' && '["linux-amd64", "linux-arm64", "windows-amd64"]' || '["linux-amd64", "linux-arm64", "windows-amd64", "macos-arm64"]') }}
     env:
       TARGET: ${{ matrix.target }}
-      SUFFIX: ${{ matrix.suffix }}
+      SUFFIX: ${{ matrix.target == 'windows-amd64' && '.exe' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: inputs.source-artifact == ''
