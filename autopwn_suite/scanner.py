@@ -2,6 +2,7 @@
 # Copyright 2022-2026 Kaan Gültekin
 from dataclasses import dataclass
 from multiprocessing import Event, Process
+from socket import AF_INET, AF_INET6, SOCK_DGRAM, socket
 from time import monotonic, sleep
 
 from rich import box
@@ -11,7 +12,7 @@ from autopwn_suite.logger import banner, console_safe
 from autopwn_suite.nmap_backend import PortScanner
 from autopwn_suite.nmap_progress import ScanCancelled, scan_with_progress
 from autopwn_suite.text import printable
-from autopwn_suite.utils import GetIpAdress, ScanMode, ScanType, is_root
+from autopwn_suite.utils import ScanMode, ScanType, is_root
 
 
 @dataclass()
@@ -317,6 +318,19 @@ def HostTimedOut(host) -> bool:
     return str(host.get("timedout", "false")).lower() == "true"
 
 
+def _is_own_address(address: str) -> bool:
+    """Whether this machine has the address: a socket can be bound to it. Linux also binds a broadcast address, but
+    refuses to connect to it. Nothing is sent. Nmap's reason does not tell: with -Pn it is "user-set" for every host
+    that was not probed, such as one outside the local network."""
+    try:
+        with socket(AF_INET6 if ":" in address else AF_INET, SOCK_DGRAM) as probe:
+            probe.bind((address, 0))
+            probe.connect(probe.getsockname())
+    except OSError:
+        return False
+    return True
+
+
 def AnalyseScanResults(nm, log, console, target=None) -> list:
     """
     Analyse and print scan results.
@@ -334,19 +348,8 @@ def AnalyseScanResults(nm, log, console, target=None) -> list:
 
     CurrentTargetInfo = InitHostInfo(nm[target])
 
-    if is_root():
-        try:
-            reason = nm[target]["status"]["reason"]
-        except (KeyError, TypeError):
-            reason = ""
-        if reason in ["localhost-response", "user-set"]:
-            log.logger("info", _("Target {target} seems to be us.").format(target=target))
-    else:
-        try:
-            if GetIpAdress() == target:
-                log.logger("info", _("Target {target} seems to be us.").format(target=target))
-        except OSError:
-            pass
+    if _is_own_address(target):
+        log.logger("info", _("Target {target} seems to be us.").format(target=target))
 
     try:
         tcp_ports = nm[target]["tcp"]
