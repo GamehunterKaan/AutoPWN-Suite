@@ -2614,6 +2614,57 @@ def test_failed_attempt_keeps_last_actual_observation(client, wu):
     assert hosts[0]["latest_attempt"]["scan_status"] == "error"
 
 
+def web_only_scan(wu, scan_id, started_at):
+    job = wu.ScanJob(scan_id, "http://10.0.0.1/", {"target": "http://10.0.0.1/", "scan_ports": False, "scan_web": True})
+    job.started_at = started_at
+    wu._register_scan(job)
+    with patch("autopwn_suite.web.webvuln.webvuln"), patch.object(wu, "_notify"):
+        wu._run_scan(job)
+    assert job.status == "completed" and job.hosts_list()[0]["observed_at"]
+    return job
+
+
+def test_a_web_only_scan_keeps_the_ports_and_cves_of_an_earlier_port_scan(client, wu):
+    full = wu.ScanJob("full", "10.0.0.1", {})
+    full.started_at = "2026-01-01T00:00:00Z"
+    full.get_or_create_host("10.0.0.1").update(
+        ports=[{"port": 443}], vulns=[{"cve": "CVE-2025-1234", "port": 443}], observed_at=full.started_at,
+        scan_status="completed", lookup_status="completed")
+    wu._register_scan(full)
+    web_only_scan(wu, "web", "2026-01-02T00:00:00Z")
+
+    host, = client.get("/api/hosts").get_json()
+
+    assert host["scan_id"] == "full"
+    assert host["ports"] == [{"port": 443}] and host["vulns"][0]["cve"] == "CVE-2025-1234"
+    assert host["latest_attempt"] == {"scan_id": "web", "scan_status": "completed", "lookup_status": "not_run"}
+
+
+def test_a_host_with_only_a_web_scan_is_reported_as_not_looked_up(client, wu):
+    """Without a lookup_status the dashboard called the host "clean"."""
+    web_only_scan(wu, "web", "2026-01-02T00:00:00Z")
+
+    host, = client.get("/api/hosts").get_json()
+
+    assert (host["scan_status"], host["lookup_status"]) == ("completed", "not_run")
+
+
+def test_a_later_port_scan_without_open_ports_still_replaces_the_old_ports(client, wu):
+    old = wu.ScanJob("old", "10.0.0.1", {})
+    old.started_at = "2026-01-01T00:00:00Z"
+    old.get_or_create_host("10.0.0.1").update(ports=[{"port": 80}], observed_at=old.started_at, lookup_status="completed")
+    new = wu.ScanJob("new", "10.0.0.1", {})
+    new.started_at = "2026-01-02T00:00:00Z"
+    wu.record_ports(new, {"10.0.0.1": {}}, "10.0.0.1", [], True)
+    wu._register_scan(old)
+    wu._register_scan(new)
+
+    host, = client.get("/api/hosts").get_json()
+
+    assert (host["scan_id"], host["ports"], host["lookup_status"]) == ("new", [], "not_run")
+    assert "latest_attempt" not in host
+
+
 def test_hostname_or_range_scan_records_actual_ips(wu):
     nm = Mock()
     nm.all_hosts.return_value = ["10.0.0.1", "10.0.0.2"]
