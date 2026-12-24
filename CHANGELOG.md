@@ -16,11 +16,25 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
+- Windows: with `-y` and no target, the local range is read from the adapter that has exactly this machine's address.
+  An address that only contains it could be taken instead and gave the wrong range, and a gateway line with it ended
+  in a `KeyError`, as did a subnet mask wider than /16. An address that `ipconfig` does not list made it read past the
+  end of the output forever (#114).
+- `-y` without a target exits with status 1 when the local range cannot be detected, on every system. It asked for a
+  target, which blocked an unattended run (#114).
+- `--output-type sarif` (INI `output_type = sarif`, also offered by the daemon's configuration wizard) saves the CVEs
+  and web findings of a CLI or daemon scan as a SARIF 2.1.0 log for code-scanning tools. A scan that stopped still
+  saves a valid log, marked `executionSuccessful: false` (#142).
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
 - `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
   before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
   for a reason other than permissions, or a `systemctl` that cannot be started, is reported the same way (#199).
+- `--apply-update` reports an error that names both versions when pipx, uv or pip exits with status 0 but leaves an
+  older version installed, for example because PyPI does not have the release yet. It said "Already up to date" (#193).
 - openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
+- The web crawler reads a `text/html` page whose `Content-Type` has no charset in the encoding the page declares, or as
+  UTF-8 when the bytes are valid UTF-8. It read every such page as ISO-8859-1, so a UTF-8 page with `<a href="/ürün?id=1">` made
+  the scan request `/%C3%83%C2%BCr%C3%83%C2%BCn?id=1`, and the real page was missed (#182).
 
 ### Security changes
 
@@ -28,8 +42,12 @@ existing release summaries; they do not retroactively claim artifact signing.
   its current session token and retries safe-to-replay requests after the server explicitly returns `csrf_invalid`,
   while account form submissions remain user-confirmed (#207).
 - The zypper command fix has no security impact.
+- No security impact: the `--apply-update` change only corrects what is reported after the package manager ran (#193).
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
+- The SARIF report is made from the JSON report, so it redacts the same target, holds no credential and names only the
+  class of an exception. Text from a scanned host or a CVE record cannot add a link to its messages. It lists hosts
+  and possible vulnerabilities: check who can read the code-scanning alerts before uploading it (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over
   the built-in defaults. A config value applies only when its flag was not typed, so `-c scan.conf --mode evade`
   runs in evade mode with `mode = normal` in the file, and a flag typed with its default value (`--mode normal`)
@@ -39,9 +57,13 @@ existing release summaries; they do not retroactively claim artifact signing.
 - A config file no longer cancels a restriction typed on the command line, such as `--offline` with
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
+- On Windows, `-y` without a target no longer scans a range taken from another adapter's subnet mask. The range of an
+  adapter with a mask wider than /16 is now scanned as it already was on Linux; a mask of `0.0.0.0` is refused (#114).
 - No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
 - No security impact. On a host without `systemctl`, `--daemon-install` now stops before it writes a configuration,
   which can hold secrets, or creates `/opt/autopwn-suite`; the installed files and their modes are unchanged (#199).
+- The crawler's requests stay same-origin and within its limits. The charset that a page declares is untrusted, so it
+  is looked for in the first 1,024 bytes only and used only if it names a common web encoding (#182).
 
 ## [2.11.1-rc.1] - 2026-12-18
 

@@ -100,7 +100,7 @@ Project documentation: [build from source](https://github.com/GamehunterKaan/Aut
 - Evasion mode for stealthy scanning
 - Automatically select scan types based on privilege level
 - Easy to read output with rich formatting
-- Save reports as HTML, text, SVG or JSON (`--output-type`), from the command line or the daemon
+- Save reports as HTML, text, SVG, JSON or SARIF (`--output-type`), from the command line or the daemon
 - Specify arguments using a config file
 - Send scan results via webhook or email
 - Works on Windows, macOS and Linux

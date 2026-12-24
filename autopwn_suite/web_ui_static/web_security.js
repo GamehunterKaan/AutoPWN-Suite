@@ -15,7 +15,7 @@
   const speedLabel = index => window.i18n.t('web.speed.' + index);
   let resumeJob = null, resumeBusy = false;
   let catalog = null, offline = false, rows = [], jobs = [], busy = false;
-  let selected = null, detailRevision = 0, pocRevision = 0, detailBusy = false, displayedPoc = '';
+  let selected = null, detailRevision = 0, pocRevision = 0, detailBusy = false, displayedPoc = '', activePanel = 'overview';
 
   async function request(url, options) {
     const response = await fetch(url, options);
@@ -303,6 +303,7 @@
       const html = $('web-poc-format').querySelector('option[value="html"]');
       html.disabled = !['CORS','XSS'].includes(row.type);
       $('web-poc-format').value = 'python';
+      if (activePanel === 'poc') loadPoc();
     } catch (error) { if (revision === detailRevision) $('web-panel-overview').textContent = error.message; }
   }
   function closeFinding() {
@@ -311,6 +312,7 @@
   }
   function panel(name) {
     if (!['overview','evidence','poc'].includes(name)) return;
+    activePanel = name;
     document.querySelectorAll('.web-detail-panel').forEach(node => { node.hidden = node.id !== `web-panel-${name}`; });
     document.querySelectorAll('[data-web-action="detail-tab"]').forEach(node => { node.classList.toggle('active',node.dataset.panel === name); });
     if (name === 'poc' && selected) loadPoc();

@@ -12,8 +12,9 @@ Please note we have a code of conduct, please follow it in all your interactions
 2. Update the README.md with details of changes to the interface, this includes new environment 
    variables, exposed ports, useful file locations and container parameters.
 3. Add or update tests for behavior changes and document functional and security
-   modifications under `Unreleased` in [CHANGELOG.md](../CHANGELOG.md). The
-   maintainer assigns the release version using [SemVer](https://semver.org/).
+   modifications in a new file in [changelog.d](../changelog.d/README.md), not in
+   `CHANGELOG.md`, where pull requests conflict with each other. The maintainer
+   assigns the release version using [SemVer](https://semver.org/).
 4. Run `poetry check --lock`, `poetry run ruff check .` and `poetry run pytest`
    using Poetry 2.5.1, and follow the [coding standards](../docs/CODING_STANDARDS.md)
    (PEP 8 via Ruff for Python, ESLint for the dashboard JavaScript). All required

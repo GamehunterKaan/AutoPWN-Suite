@@ -13,7 +13,7 @@ whenever a stable release is published; completed or abandoned items are recorde
 Sources for this plan: the open items in
 [Security advisories](SECURITY_ADVISORIES.md), the known gaps in the
 [threat model](THREAT_MODEL.md) and [secret management](SECRETS.md), the
-OpenSSF Best Practices criteria, and the `Unreleased` section of the changelog. Contributions are welcome
+OpenSSF Best Practices criteria, and the unreleased change notes in [changelog.d](../changelog.d/README.md). Contributions are welcome
 for any item; see [CONTRIBUTING.md](../.github/CONTRIBUTING.md) and check the non-goals
 below before starting large work.
 

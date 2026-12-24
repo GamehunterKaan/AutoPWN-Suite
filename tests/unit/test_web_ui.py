@@ -373,6 +373,30 @@ class TestSettings:
         assert wu._SETTINGS_FILE.read_bytes() == before
         assert client.get("/api/settings").get_json() == json.loads(before)
 
+    @pytest.mark.parametrize("raw_body", [
+        '{"nist_api_key":',  # truncated JSON
+        '{"nist_api_key": "x",}',  # invalid trailing comma
+        'null',  # valid JSON, but not an object
+    ])
+    def test_put_rejects_malformed_or_non_object_json_without_saving(self, client, wu, raw_body):
+        wu._load_settings()
+        before = wu._SETTINGS_FILE.read_bytes()
+
+        response = client.put(
+            "/api/settings",
+            data=raw_body,
+            content_type="application/json",
+        )
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "invalid_settings_type"
+        assert wu._SETTINGS_FILE.read_bytes() == before
+
+    @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16"])
+    def test_put_accepts_json_with_a_byte_order_mark(self, client, wu, encoding):
+        response = client.put("/api/settings", data='{"nist_api_key": "k"}'.encode(encoding), content_type="application/json")
+        assert response.status_code == 200 and wu._settings["nist_api_key"] == "k"
+
     def test_put_merges_a_valid_partial_update(self, client, wu):
         wu._load_settings()
         assert client.put("/api/settings", json={"email": {"smtp_host": "mail.example.test", "smtp_port": 465,
@@ -830,6 +854,25 @@ class TestScanJob:
         job.mark_error("something failed")
         assert job.status == "error"
         assert job.error == "something failed"
+
+    @pytest.mark.parametrize("status", ["completed", "partial", "stopped"])
+    def test_mark_done_finishes_scanning_hosts_only(self, wu, status):
+        job = wu.ScanJob("id1", "target", {})
+        job.get_or_create_host("192.0.2.1")
+        job.get_or_create_host("192.0.2.2")
+        job.mark_host_done("192.0.2.2", "completed")
+        job.mark_done(status)
+        hosts = {h["ip"]: h["scan_status"] for h in job.hosts_list()}
+        assert hosts == {"192.0.2.1": status, "192.0.2.2": "completed"}
+
+    def test_mark_error_finishes_scanning_hosts_only(self, wu):
+        job = wu.ScanJob("id1", "target", {})
+        job.get_or_create_host("192.0.2.1")
+        job.get_or_create_host("192.0.2.2")
+        job.mark_host_done("192.0.2.2", "completed")
+        job.mark_error("boom")
+        hosts = {h["ip"]: h["scan_status"] for h in job.hosts_list()}
+        assert hosts == {"192.0.2.1": "error", "192.0.2.2": "completed"}
 
     def test_stop_flag(self, wu):
         job = wu.ScanJob("id1", "target", {})

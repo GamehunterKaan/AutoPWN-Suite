@@ -5,10 +5,10 @@
 import re
 from urllib.parse import unquote, urlsplit
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, ParserRejectedMarkup
 
 from autopwn_suite.web.findings import emit, finding
-from autopwn_suite.web.http import is_html, resolve_url, same_origin
+from autopwn_suite.web.http import is_html, parse_html, resolve_url, same_origin
 
 # One assignment per line. The patterns below read target-controlled text and re holds the GIL while it matches,
 # so no pattern may backtrack over the whole body: lines are matched one at a time and gaps are bounded.
@@ -50,7 +50,12 @@ def inspect_content(url, response, console):
                                      or (path.endswith((".tar.gz", ".tgz")) and response.content.startswith(b"\x1f\x8b"))):
                 add("EXPOSED_FILE", "Backup archive signature; archive was not extracted")
         if is_html(response):
-            soup = BeautifulSoup(text, "html.parser")
+            try:
+                soup = parse_html(text)
+            except ParserRejectedMarkup:
+                soup = BeautifulSoup("", "html.parser")  # the checks below that read the text still run
+                if current:
+                    current.issue(f"Unable to parse the HTML of {url} for a directory listing; coverage is incomplete.")
             # Unclosed headings nest, and each one's text covers its whole subtree, so reading every heading is
             # quadratic in the page: read the first few, and only their start.
             heading = " ".join(node.get_text(" ", strip=True)[:500] for node in soup.find_all(["title", "h1"], limit=8))

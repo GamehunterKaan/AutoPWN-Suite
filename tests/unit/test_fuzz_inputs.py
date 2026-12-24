@@ -24,7 +24,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from rich.text import Text
@@ -38,6 +38,7 @@ from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword
 from autopwn_suite.utils import _port, _report_name, _seconds, _smtp_port
 from autopwn_suite.vulnerability_categories import CATEGORIES, categorize, find_weaknesses
 from autopwn_suite.vulnerability_db import SCHEMA_VERSION, DatabaseUnavailable, OfflineDatabase
+from autopwn_suite.web.crawler import link_finder
 from autopwn_suite.web.options import normalize_options
 from autopwn_suite.web_auth import ACCOUNT_FILE, password_matches, validate_account
 from tests.auth_helpers import authenticated_app
@@ -140,6 +141,31 @@ def test_web_option_schema_only_raises_value_error():
             continue
         assert isinstance(result["verify_tls"], bool)
         assert all(isinstance(result[name], int) and not isinstance(result[name], bool) for name in result if name not in ("checks", "verify_tls"))
+
+
+def test_no_html_page_ends_the_web_checks_with_an_exception(web_response):
+    """The parser refuses some malformed marked sections and character references, which ones depending on the Python patch version."""
+    from autopwn_suite.web.content import inspect_content
+    from autopwn_suite.web.crawler import link_finder
+    from autopwn_suite.web.probes import check_host_headers
+    from autopwn_suite.web.xss import XSSScanner
+    rng = random.Random(SEED + 9)
+    page = '<html><title>Index of /</title><a href="/x?id=1">a</a><form action="/s"><input name="q"></form></html>'
+    sections = ["<![DATA[ x ]]>", "<![x[", "<![if x]>", "<![endif]>", "<![", "<!-", "<!DOCTYPE x [<!x", "&#0f", "&#" + "9" * 5000 + ";"]
+    client = MagicMock()
+    for _ in range(300):
+        body = mutate(page, rng)
+        position = rng.randrange(len(body) + 1)
+        body = body[:position] + mutate(rng.choice(sections), rng) + body[position:]
+        response = web_response(body.encode("utf-8", "replace"), headers={"Content-Type": "text/html"})
+        client.send.return_value = response
+        with patch("autopwn_suite.web.crawler.get", return_value=response):
+            link_finder("http://example.com/", MagicMock())
+        inspect_content("http://example.com/", response, MagicMock())
+        check_host_headers(client, "http://example.com/", MagicMock())
+        with patch("autopwn_suite.web.xss.get", side_effect=lambda url, body=body, **_: web_response(
+                (parse_qs(urlsplit(url).query)["q"][0] + body).encode("utf-8", "replace"), headers={"Content-Type": "text/html"})):
+            XSSScanner(MagicMock(), MagicMock()).test_xss("http://example.com/?q=1")
 
 
 def test_copied_mirror_records_only_raise_database_unavailable(tmp_path):
@@ -948,7 +974,8 @@ def test_a_release_tag_reaches_a_package_manager_only_as_a_plain_version(tmp_pat
     rng = random.Random(SEED + 65)
     runs = []
     monkeypatch.setattr(update_checker, "_repo_root", lambda: tmp_path)
-    monkeypatch.setattr(update_checker, "installed_version", lambda: "0.1")
+    monkeypatch.setattr(update_checker, "installed_version",  # pip installs the version it is given
+                        lambda: runs[-1][-1].partition("==")[2] if runs else "0.1")
     monkeypatch.setattr(update_checker, "_FILES_LOCKED_WHILE_RUNNING", False)  # as on Linux and macOS
     monkeypatch.setattr(update_checker.subprocess, "run",
                         lambda argv, **k: runs.append(argv) or SimpleNamespace(returncode=0, stdout="", stderr=""))
@@ -1128,6 +1155,28 @@ def test_the_nvd_retry_pause_is_bounded_for_any_retry_after_header():
         assert isinstance(pause, (int, float)) and not isinstance(pause, bool) and 0 <= pause <= _RETRY_LIMIT
     assert _retry_delay(SimpleNamespace(status_code=429, headers={"Retry-After": "7"}), 0, 0.1) == 7
 
+
+def test_a_url_a_scanned_host_chose_never_breaks_the_sarif_location_or_fingerprint():
+    """A crawled link or a redirect puts text of the scanned host in the URL and the parameter of a web finding."""
+    from autopwn_suite.sarif_report import _segment, _web_result
+    rng = random.Random(SEED + 142)
+    seeds = ["http://a.test/login?next=1&page=2", "https://[2001:db8::1]:8443/a%20b/../c?x=%2e%2e&x=2", "//a.test/%ff/%", "http://a.test:99999/?=&&="]
+    alphabet = string.printable + "\u00e9\u200b\u2028\x00\ud800%%%///..??&&=="
+    hosts = set()
+    for _ in range(3000):
+        text = mutate(rng.choice(seeds), rng) if rng.random() < .7 else "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+        assert re.fullmatch(r"[A-Za-z0-9._~%-]*", _segment(text)), text
+        row = {"type": "XSS", "host": "192.0.2.1", "url": text, "evidence": text, "parameter": rng.choice([None, "", "next", "x", text])}
+        result = _web_result(row)
+        uri = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        assert re.fullmatch(r"[A-Za-z0-9._~%/-]+", uri) and not uri.startswith("/"), text
+        assert not {"", ".", ".."} & set(uri.split("/")), text
+        key = result["partialFingerprints"]["primaryLocationLineHash"]
+        assert re.fullmatch(r"[0-9a-f]{24}", key) and _web_result(row)["partialFingerprints"]["primaryLocationLineHash"] == key
+        hosts.add(uri.startswith("192.0.2.1/"))
+    assert hosts == {True, False}  # the corpus holds URLs with and without a usable host
+
+
 def test_the_signed_binary_check_only_reports_a_reason_or_raises_value_error():
     """SignPath returns the signed Windows binary; the release compares it with the build before publishing it."""
     from tests.unit.test_authenticode import authenticode, pe_file, sign
@@ -1153,3 +1202,19 @@ def test_the_signed_binary_check_only_reports_a_reason_or_raises_value_error():
         except ValueError:
             outcomes.add("invalid")
     assert outcomes == {"match", "refused", "invalid"}
+
+
+@pytest.mark.unit
+def test_the_charset_a_page_declares_never_stops_the_crawler(web_response):
+    from encodings.aliases import aliases
+    rng = random.Random(SEED + 8)
+    names = sorted(set(aliases) | set(aliases.values())) + ["idna", "punycode", "unicode_escape", "undefined", "utf-8", "nope", "", "\x00", "../os", "a" * 500]
+    link = '<a href="/ok">x</a>'.encode()
+    for _ in range(400):
+        head = mutate(f'<meta charset="{rng.choice(names)}">', rng) if rng.random() < .5 else f'<meta charset="{rng.choice(names)}">'
+        # The bytes in front of the link end with '>' and three ASCII letters, so no encoding of web pages reads into it.
+        body = head.encode("utf-8", "replace") + b"<p title='" + rng.randbytes(rng.randint(0, 40)).translate(None, b"<>'\"=\x0e\x1b~") + b"'>abc" + link
+        response = web_response(body, headers={"Content-Type": rng.choice(["text/html", "TEXT/HTML ; x=1", "text/html; charset=", "application/xhtml+xml"])})
+        response.encoding = "ISO-8859-1"
+        with patch("autopwn_suite.web.crawler.get", return_value=response), patch("autopwn_suite.web.crawler.random_user_agent", return_value=iter(["UA"])):
+            assert link_finder("http://example.com/", MagicMock()) <= {"http://example.com/ok"}

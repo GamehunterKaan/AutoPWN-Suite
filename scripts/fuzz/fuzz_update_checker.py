@@ -39,7 +39,8 @@ def TestOneInput(data):
             try:
                 with patch.object(update_checker.requests, "get", lambda *args, **kwargs: reply), \
                         patch.object(update_checker.os, "access", lambda path, mode: True), \
-                        patch.object(update_checker, "installed_version", lambda: "0.1"), \
+                        patch.object(update_checker, "installed_version",  # pip installs the version it is given
+                                     lambda: runs[-1][-1].partition("==")[2] if runs else "0.1"), \
                         patch.object(update_checker, "_FILES_LOCKED_WHILE_RUNNING", False), \
                         patch.object(update_checker.subprocess, "run",
                                      lambda argv, **kwargs: runs.append(argv) or SimpleNamespace(returncode=0)):

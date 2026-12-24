@@ -13,7 +13,7 @@ AutoPWN Suite is an operator-run vulnerability scanner (CLI, Python library, Fla
 - The steps of the required `test` job (`.github/workflows/poetry-tests.yml`) pass locally: lockfile check, `ruff`, the dashboard `node --check` and ESLint steps (Node 20+), `export_locked_requirements.py --check`, then `poetry run pytest` with branch coverage at least 80%. Use Poetry 2.5.1 exactly (`pipx install poetry==2.5.1`, then `poetry install --extras update`); other versions refuse to run.
 - Code stays compatible with Python 3.11.5, the minimum in `pyproject.toml`: the `test` job and the wheel smoke installs (`.github/workflows/install-smoke.yml`) run on 3.11.
 - Behavior changes carry tests and bug fixes a regression test; the evidence docs below describe the new behavior.
-- `CHANGELOG.md` `## [Unreleased]` (or the newest section while its version is unreleased) has Functional and Security notes for anything user-visible, security-relevant, or a dependency or CI change; write "no security impact" when true.
+- A new file in `changelog.d/` (format in its `README.md`; do not edit `CHANGELOG.md`, where pull requests conflict) has Functional and Security notes for anything user-visible, security-relevant, or a dependency or CI change; write "no security impact" when true.
 
 ## Keep the evidence true
 

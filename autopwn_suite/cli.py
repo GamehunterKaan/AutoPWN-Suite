@@ -285,7 +285,7 @@ def main() -> None:
     except RuntimeError as exc:
         raise SystemExit(str(exc)) from exc
     job = None
-    if args.output_type == "json":
+    if args.output_type in ("json", "sarif"):
         job = CliScanJob(targetarg, {
             "mode": scanmode.name.lower(), "scan_type": scantype.name.lower(), "speed": args.speed,
             "host_timeout": args.host_timeout, "skip_discovery": args.skip_discovery, "nmap_flags": args.nmap_flags,

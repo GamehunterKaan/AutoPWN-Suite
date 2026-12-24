@@ -4,6 +4,7 @@
 import hashlib
 import importlib.util
 import io
+import json
 import re
 import sys
 import tarfile
@@ -35,8 +36,12 @@ def pins_for(archive, sha256=None, target="linux-amd64"):
 
 def test_pins_cover_every_binary_target_with_a_verifiable_archive():
     pins = builder.load_pins()
-    targets = set(re.findall(r"^\s+- target: (\S+)$", WORKFLOW, re.MULTILINE))
-    assert set(pins["archives"]) == targets == {"linux-amd64", "linux-arm64", "windows-amd64", "macos-arm64"}
+    runners = json.loads(re.search(r"^    runs-on: >-\s+.*'(\{.*\})'", WORKFLOW, re.MULTILINE)[1])
+    # Pull requests leave macOS out; a push to main and a release must build every target.
+    pull_request, full = map(json.loads, re.search(
+        r"^        target: .*github\.event_name == 'pull_request' && '(\[.*?\])' \|\| '(\[.*?\])'", WORKFLOW, re.MULTILINE).groups())
+    assert set(pins["archives"]) == set(runners) == set(full) == {"linux-amd64", "linux-arm64", "windows-amd64", "macos-arm64"}
+    assert set(full) - set(pull_request) == {"macos-arm64"}
     assert pins["url"].startswith(builder.DOWNLOAD_PREFIX) and pins["url"].endswith(f"/{pins['release']}/")
     for target, entry in pins["archives"].items():
         assert entry["file"].startswith(f"cpython-{pins['python']}+{pins['release']}-"), target

@@ -945,6 +945,9 @@ class ScanJob:
             self._progress.update(phase=status, detail={"completed": "Scan completed",
                                                        "partial": "Finished with incomplete coverage",
                                                        "stopped": "Scan stopped"}.get(status, status))
+            for host in self._hosts.values():
+                if host.get("scan_status") == "scanning":
+                    host["scan_status"] = status
             if status == "completed":
                 self._progress["percent"] = 100.0
                 # A completed scan cannot be resumed, so its Nmap results and caches only hold memory
@@ -961,6 +964,9 @@ class ScanJob:
             self.status      = "error"
             self.error       = msg
             self.finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for host in self._hosts.values():
+                if host.get("scan_status") == "scanning":
+                    host["scan_status"] = "error"
             self._progress.update(phase="error", detail="Scan failed")
             self._progress["revision"] += 1
         self._publish_progress()
@@ -1741,6 +1747,10 @@ def _run_scan(job: ScanJob) -> None:
         # log, the record and its notifications carry fixed text and the class of the exception.
         _log(job, f"[-] Scan aborted ({type(exc).__name__}).", "error")
         job.mark_error(f"Scan aborted ({type(exc).__name__})")
+    except DatabaseUnavailable as exc:
+        # The database's own errors are fixed text describing what to do.
+        _log(job, f"[-] {exc}", "error")
+        job.mark_error(str(exc))
     except Exception as exc:
         _log(job, f"[-] Unexpected error ({type(exc).__name__}).", "error")
         job.mark_error(f"Unexpected error ({type(exc).__name__})")
@@ -1906,7 +1916,12 @@ def _launch_scan(config: dict) -> ScanJob:
         scan_id = str(uuid.uuid4())
         job     = ScanJob(scan_id, config["target"], config)
         _register_scan(job)
-        threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+        try:
+            threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+        except Exception as exc:
+            job.mark_error(f"Could not start scan worker ({type(exc).__name__})")
+            logging.error("Could not start scan worker (%s)", type(exc).__name__)
+            raise
         return job
 
 
@@ -2250,6 +2265,13 @@ def _scheduler_loop() -> None:
                         # "completed" scan that skipped all of its work.
                         _skip_scheduled_run(schedule, "web checks are disabled in offline mode.")
                         continue
+                    if (
+                        config["scan_vulns"]
+                        and (_offline_enabled() or config["vulnerability_source"] == "offline")
+                        and not database_status(_VULNERABILITY_DB)["ready"]
+                    ):
+                        _skip_scheduled_run(schedule, "the offline vulnerability database is not ready.")
+                        continue
                     with _schedules_lock:
                         if _schedules.get(schedule["id"]) != schedule:
                             continue
@@ -2371,10 +2393,18 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             job.status = "running"
             job.finished_at = ""
             job.error = ""
+            for host in job._hosts.values():
+                if host.get("scan_status") in ("stopped", "error"):
+                    host["scan_status"] = "scanning"
             job._progress.update(phase="preparing", detail="Resuming unfinished work", percent=None,
                                  completed=None, total=None, targets_completed=0)
             job._progress["revision"] += 1
-            threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+            try:
+                threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+            except Exception as exc:
+                job.mark_error(f"Could not restart scan worker ({type(exc).__name__})")
+                logging.error("Could not restart scan worker (%s)", type(exc).__name__)
+                raise
         job._publish_progress()
         return jsonify({"ok": True, "scan_id": job.id, "resume_count": job.resume_count})
 
@@ -2707,7 +2737,14 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
     @app.route("/api/settings", methods=["PUT"])
     def api_settings_put():
         global _settings
-        body = request.get_json(force=True, silent=True) or {}
+        raw_body = request.get_data(cache=True)
+        if raw_body.strip():
+            try:
+                body = json.loads(raw_body)
+            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+                body = None
+        else:
+            body = {}
         if not isinstance(body, dict):
             return jsonify({"error": "Settings must be an object", "code": "invalid_settings_type"}), 400
         if set(body) & {"auth", "account", "username", "password", "password_hash", "revision", "session_secret"}:
