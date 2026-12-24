@@ -850,6 +850,25 @@ class TestScanJob:
         assert job.status == "error"
         assert job.error == "something failed"
 
+    @pytest.mark.parametrize("status", ["completed", "partial", "stopped"])
+    def test_mark_done_finishes_scanning_hosts_only(self, wu, status):
+        job = wu.ScanJob("id1", "target", {})
+        job.get_or_create_host("192.0.2.1")
+        job.get_or_create_host("192.0.2.2")
+        job.mark_host_done("192.0.2.2", "completed")
+        job.mark_done(status)
+        hosts = {h["ip"]: h["scan_status"] for h in job.hosts_list()}
+        assert hosts == {"192.0.2.1": status, "192.0.2.2": "completed"}
+
+    def test_mark_error_finishes_scanning_hosts_only(self, wu):
+        job = wu.ScanJob("id1", "target", {})
+        job.get_or_create_host("192.0.2.1")
+        job.get_or_create_host("192.0.2.2")
+        job.mark_host_done("192.0.2.2", "completed")
+        job.mark_error("boom")
+        hosts = {h["ip"]: h["scan_status"] for h in job.hosts_list()}
+        assert hosts == {"192.0.2.1": "error", "192.0.2.2": "completed"}
+
     def test_stop_flag(self, wu):
         job = wu.ScanJob("id1", "target", {})
         assert not job.should_stop()
