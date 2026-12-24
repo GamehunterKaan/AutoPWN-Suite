@@ -2650,7 +2650,9 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         attempts = {}
         for job in _all_scans():
             for host in job.hosts_list():
-                actual = bool(host.get("observed_at")) or bool(host.get("ports"))
+                # Only a port scan sets lookup_status. A web-only scan sets observed_at too, but it saw no ports or CVEs.
+                actual = "lookup_status" in host or bool(host.get("ports"))
+                host.setdefault("lookup_status", "not_run")
                 timestamp = host.get("observed_at") or job.finished_at or job.started_at
                 when = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp()
                 previous = attempts.get(host["ip"])
