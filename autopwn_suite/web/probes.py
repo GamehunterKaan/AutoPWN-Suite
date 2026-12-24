@@ -6,11 +6,12 @@ import re
 from secrets import token_hex
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
-from bs4 import BeautifulSoup
+from bs4 import ParserRejectedMarkup
 from requests.exceptions import RequestException
 
+from autopwn_suite.web.crawler import _coverage_note
 from autopwn_suite.web.findings import emit, finding
-from autopwn_suite.web.http import is_html
+from autopwn_suite.web.http import is_html, parse_html
 from autopwn_suite.web.query import parameter_indexes, probe_url, query_parts
 from autopwn_suite.web.runtime import begin_parameter, finish_parameter, parameter_done
 
@@ -104,12 +105,15 @@ def check_methods(client, url, console):
     return _publish(console, results)
 
 
-def _controlled_url(response, marker):
+def _controlled_url(response, marker, url, log):
     values = [response.headers.get("Location", "")]
     if is_html(response):
-        soup = BeautifulSoup(response.text, "html.parser")
-        values.extend(node.get(attribute, "") for node in soup.find_all(["a", "link", "script", "img", "form"])
-                      for attribute in ("href", "src", "action"))
+        try:
+            soup = parse_html(response.text)
+            values.extend(node.get(attribute, "") for node in soup.find_all(["a", "link", "script", "img", "form"])
+                          for attribute in ("href", "src", "action"))
+        except ParserRejectedMarkup:
+            _coverage_note(log, f"Unable to parse the HTML of {url} in the host-header probes; coverage is incomplete.")
     for value in values:
         try:
             parts = urlsplit(value)
@@ -131,7 +135,7 @@ def check_host_headers(client, url, console):
                 query = parts.query + ("&" if parts.query else "") + "__autopwn_probe=" + token_hex(12)
                 test_url = urlunsplit(parts._replace(query=query, fragment=""))
                 response = client.send(test_url, headers={header: marker})
-                if 200 <= response.status_code < 400 and _controlled_url(response, marker):
+                if 200 <= response.status_code < 400 and _controlled_url(response, marker, url, client.log):
                     matched.append({"url": test_url, "headers": {header: marker}})
         except RequestException:
             client.log.logger("warning", f"Host-header probes incomplete on {url}.")

@@ -323,6 +323,11 @@ misleading words, and what a given terminal does with other Unicode characters i
 that a dashboard replay records (`autopwn_suite/web/poc_runtime.py`, also the standalone PoC) are shown JSON-encoded and
 HTML-escaped and are not cleaned.
 
+A target also controls the HTML that the web checks parse, and the HTML parser refuses some malformed pages (which ones
+depends on the Python patch version). The crawler, the content checks, the host-header probes and the reflected
+XSS check record such a page as incompletely analysed and go on, so the scan is reported as partial; what the page holds
+is not checked there (`tests/unit/test_web_rejected_markup.py`).
+
 Self-update (`--check-update`, `--apply-update`) trusts the GitHub repository that the operator names (by default
 `GamehunterKaan/AutoPWN-Suite`; `--update-repo` or `AUTOPWN_UPDATE_REPO` change it) with the authority to change the
 code that runs next: a fast-forward brings in whatever that repository publishes, and the update path verifies no

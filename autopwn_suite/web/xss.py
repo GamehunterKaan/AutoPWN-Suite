@@ -5,19 +5,20 @@
 from random import choices
 from string import ascii_letters
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import ParserRejectedMarkup, Tag
 from requests import get
 from requests.exceptions import RequestException
 
+from autopwn_suite.web.crawler import _coverage_note
 from autopwn_suite.web.findings import emit, finding
-from autopwn_suite.web.http import is_html, scoped_get
+from autopwn_suite.web.http import is_html, parse_html, scoped_get
 from autopwn_suite.web.query import parameter_indexes, probe_url, query_parts
 from autopwn_suite.web.runtime import begin_parameter, finish_parameter, parameter_done
 
 
 def _active_code(markup, marker):
     """Yield (context, code) for each inline script and on* attribute holding the marker outside an inactive element."""
-    soup = BeautifulSoup(markup, "html.parser")
+    soup = parse_html(markup)
     # Walk the tree once, in document order, and do not enter an inactive element: asking every element for its
     # ancestors costs the page's depth each, which is quadratic on the deeply nested page a target controls.
     pending = list(reversed(soup.contents))
@@ -84,6 +85,9 @@ class XSSScanner:
                 except RequestException:
                     self.log.logger("error", f"Connection error raised on: {test_url}, skipping")
                     break
+                except ParserRejectedMarkup:
+                    _coverage_note(self.log, f"Unable to parse the HTML of {original} in the reflected XSS check; coverage is incomplete.")
+                    continue
                 if context:
                     result = finding("XSS", test_url, f"Unescaped reflection in {context}; browser execution not verified",
                                      parameter=url_params[index].split("=", 1)[0], severity="medium",
