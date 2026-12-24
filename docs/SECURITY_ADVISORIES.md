@@ -1107,6 +1107,30 @@ release that contains it.
   downloaded PoC script can end with a traceback.
 - Found while testing the crawler's fuzz test of #219.
 
+## AUTOPWN-SA-2026-026 — A malformed Content-Type header aborts a scan
+
+- Assessed affected versions: **2.6.1** and **2.11.0**, with the locked `requests` 2.33.0. Other
+  versions not assessed.
+- Status: **fixed on the development branch, not yet released.** No released version
+  contains the fix; this entry will name the release that does.
+- CWE-248; medium, availability only (no code execution, disclosure or persistence). The
+  rating follows AUTOPWN-SA-2026-025, which has the same effect.
+- Prerequisite: a web scan of a target whose response headers an attacker controls, and
+  `requests` 2.33.0. The Docker image and the standalone binaries hold the locked version; a
+  pip, pipx or uv installation usually has a newer `requests`.
+- Impact: `requests` 2.33.0 raises `AttributeError` for a header such as
+  `Content-Type: text/html; charset` (no `=`). That is not a `RequestException`, so it left the
+  crawler. A CLI scan ended with a traceback: later targets were not scanned and no report was
+  saved. In the dashboard the remaining web checks of that endpoint were lost and it was marked
+  partial (reproduced against a loopback server).
+- Mitigation: upgrade once a release contains the fix. For a pip, pipx or uv installation, a
+  `requests` of 2.33.1 or newer is enough.
+- Fix: the minimum is `requests` 2.33.1, which contains the upstream fix (psf/requests#6646),
+  and the lockfile holds 2.34.2. Regression:
+  `test_a_page_with_a_malformed_content_type_does_not_end_the_web_checks` in
+  `tests/unit/test_web_http.py`.
+- Reported by @and910805 in #220.
+
 ## Local fix validation — 2026-10-16
 
 `python -m pytest -q --tb=short`: **986 passed, 2 platform-specific skips**.

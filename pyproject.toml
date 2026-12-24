@@ -29,7 +29,7 @@ packages = [
 
 [tool.poetry.dependencies]
 python = "^3.11.5"
-requests = ">=2.33.0"
+requests = ">=2.33.1"
 rich = "*"
 beautifulsoup4 = "*"
 distro = "*"

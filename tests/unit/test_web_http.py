@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
-from unittest.mock import Mock
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from requests.exceptions import RequestException, TooManyRedirects
 
+from autopwn_suite.web.crawler import link_finder
 from autopwn_suite.web.http import same_origin, scoped_get
 
 
@@ -64,3 +67,27 @@ def test_bounded_reader_releases_connection_on_stream_error(web_response):
     with pytest.raises(RequestException):
         bounded_request(Mock(return_value=response), "http://example.com/")
     response.raw.release_conn.assert_called()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("content_type", ["text/html; charset", "text/html; charset="])
+def test_a_page_with_a_malformed_content_type_does_not_end_the_web_checks(content_type):
+    """Regression (#220): Requests 2.33.0 raised AttributeError, which is not a RequestException, on `charset` without `=`."""
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.end_headers()
+            self.wfile.write(b'<html><a href="/next">next</a></html>')
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        assert url + "next" in link_finder(url, MagicMock())
+    finally:
+        server.shutdown()
+        server.server_close()
