@@ -280,6 +280,24 @@ def _response_condition(plan, response):
     if kind == "WEB_CONFIG":
         if not (200 <= response.status_code < 300 or response.status_code in (401, 403)):
             return False
+        if evidence.startswith("Cookie "):
+            # "Cookie NAME: PROBLEM". The site chooses NAME, so only PROBLEM may select the check.
+            from http.cookies import SimpleCookie
+            name, _, problem = evidence[len("Cookie "):].rpartition(": ")
+            raw = response.raw.headers.getlist("Set-Cookie") if response.raw else []
+            cookies = SimpleCookie()
+            for header in raw or [response.headers.get("Set-Cookie", "")]:
+                cookies.load(header)
+            if name not in cookies:
+                return False
+            cookie = cookies[name]
+            if problem.startswith("SameSite=None"):
+                return cookie["samesite"].lower() == "none" and not cookie["secure"]
+            if problem.startswith("missing Secure"):
+                return not cookie["secure"]
+            if problem.startswith("missing HttpOnly"):
+                return not cookie["httponly"]
+            return cookie["samesite"].lower() not in ("lax", "strict", "none")
         lowered = evidence.lower()
         if "x-content-type-options" in lowered:
             return response.headers.get("X-Content-Type-Options", "").strip().lower() != "nosniff"
@@ -292,23 +310,6 @@ def _response_condition(plan, response):
         if "hsts" in lowered:
             age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", response.headers.get("Strict-Transport-Security", ""), re.I)
             return not age or not age[1].strip("0")
-        if "cookie " in lowered:
-            from http.cookies import SimpleCookie
-            name = re.search(r"Cookie (.*?):", evidence)[1]
-            raw = response.raw.headers.getlist("Set-Cookie") if response.raw else []
-            cookies = SimpleCookie()
-            for header in raw or [response.headers.get("Set-Cookie", "")]:
-                cookies.load(header)
-            if name not in cookies:
-                return False
-            cookie = cookies[name]
-            if "samesite=none" in lowered:
-                return cookie["samesite"].lower() == "none" and not cookie["secure"]
-            if "secure" in lowered:
-                return not cookie["secure"]
-            if "httponly" in lowered:
-                return not cookie["httponly"]
-            return cookie["samesite"].lower() not in ("lax", "strict", "none")
     return None
 
 
