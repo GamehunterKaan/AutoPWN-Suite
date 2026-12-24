@@ -1078,8 +1078,7 @@ release that contains it.
 ## AUTOPWN-SA-2026-025 — A page that the HTML parser refuses aborts a scan
 
 - Assessed affected versions: **2.6.1** and **2.11.0**. Other versions not assessed.
-- Status: **fixed on the development branch, not yet released.** No released version
-  contains the fix; this entry will name the release that does.
+- Status: **fixed in v2.12.0** (2026-12-24). Fixed released version: **2.12.0**.
 - CWE-248; medium, availability only (no code execution, disclosure or persistence). The
   rating follows AUTOPWN-SA-2026-019: one hostile target ends the whole CLI run.
 - Prerequisite: a web scan of a target whose HTML an attacker controls. No sign-in or
@@ -1091,8 +1090,7 @@ release that contains it.
   versions of Python and Beautiful Soup. With the locked Beautiful Soup 4.13.4,
   `<![DATA[ x ]]>` is refused on Python 3.11.9, a page that ends with `&#0f` on 3.14.4, and
   a character reference of 5,000 digits on both (reproduced against a loopback server).
-- Mitigation: upgrade once a release contains the fix. Until then, scan targets in separate
-  runs so that one site cannot end the scan of the others.
+- Mitigation: upgrade to 2.12.0. On an affected version, scan targets in separate runs so that one site cannot end the scan of the others.
 - Source: `link_finder` in `autopwn_suite/web/crawler.py`, `inspect_content` in
   `autopwn_suite/web/content.py`, `_controlled_url` in `autopwn_suite/web/probes.py` and
   `_active_code` in `autopwn_suite/web/xss.py`.
@@ -1111,8 +1109,7 @@ release that contains it.
 
 - Assessed affected versions: **2.6.1** and **2.11.0**, with the locked `requests` 2.33.0. Other
   versions not assessed.
-- Status: **fixed on the development branch, not yet released.** No released version
-  contains the fix; this entry will name the release that does.
+- Status: **fixed in v2.12.0** (2026-12-24). Fixed released version: **2.12.0**.
 - CWE-248; medium, availability only (no code execution, disclosure or persistence). The
   rating follows AUTOPWN-SA-2026-025, which has the same effect.
 - Prerequisite: a web scan of a target whose response headers an attacker controls, and
@@ -1123,7 +1120,7 @@ release that contains it.
   crawler. A CLI scan ended with a traceback: later targets were not scanned and no report was
   saved. In the dashboard the remaining web checks of that endpoint were lost and it was marked
   partial (reproduced against a loopback server).
-- Mitigation: upgrade once a release contains the fix. For a pip, pipx or uv installation, a
+- Mitigation: upgrade to 2.12.0. For a pip, pipx or uv installation, a
   `requests` of 2.33.1 or newer is enough.
 - Fix: the minimum is `requests` 2.33.1, which contains the upstream fix (psf/requests#6646),
   and the lockfile holds 2.34.2. Regression:

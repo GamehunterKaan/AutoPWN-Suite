@@ -5,10 +5,11 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
-## [Unreleased]
+## [2.12.0] - 2026-12-24
 
 ### Functional changes
 
+- Includes the changes of [2.11.1-rc.1](https://github.com/GamehunterKaan/AutoPWN-Suite/releases/tag/v2.11.1-rc.1); there is no stable 2.11.1.
 - A dashboard tab that still holds an old CSRF token after another tab signs in again can recover without a manual
   reload: CSRF rejections now include `code: csrf_invalid`, `auth.js` refreshes `/api/auth/session` and retries
   non-account mutations once. Account updates are not replayed automatically, preventing a stale username form from
@@ -35,6 +36,33 @@ existing release summaries; they do not retroactively claim artifact signing.
 - The web crawler reads a `text/html` page whose `Content-Type` has no charset in the encoding the page declares, or as
   UTF-8 when the bytes are valid UTF-8. It read every such page as ISO-8859-1, so a UTF-8 page with `<a href="/ürün?id=1">` made
   the scan request `/%C3%83%C2%BCr%C3%83%C2%BCn?id=1`, and the real page was missed (#182).
+- When a scan stops or fails, a host that was still being scanned gets the final status of the scan. It stayed
+  "Scanning". A resumed scan shows its stopped and failed hosts as "Scanning" again (#195).
+- A scan whose worker thread cannot start, or cannot restart on a resume, ends with an error. It stayed "running" until
+  the dashboard restarted, which also blocked offline mode (#196).
+- A scheduled offline scan that searches for CVEs is skipped with a clear reason while the local vulnerability database
+  is not ready. It started and failed each time. A scan that finds the database unavailable reports what to do instead of
+  `Unexpected error (DatabaseUnavailable)` (#197).
+- `PUT /api/settings` answers 400 `invalid_settings_type` to malformed JSON and to `null`. It answered 200 and saved
+  nothing (#198).
+- The dashboard's "PoC & Verify" tab loads its code when it is opened before the finding has arrived. It stayed blank
+  until it was clicked again (#201).
+- A page sent with a malformed `Content-Type` header, such as `text/html; charset`, no longer ends the web checks (#220).
+- `requests` must be 2.33.1 or newer; the lockfile, the Docker image and the standalone binaries hold 2.34.2.
+- Change notes are written as one file per pull request in `changelog.d/`, and `scripts/collect_changelog.py` moves them
+  into `CHANGELOG.md` at a release. Pull requests that edited the same lines of `CHANGELOG.md` conflicted after each merge.
+- The macOS install smoke tests and the macOS binary build run on a push to `main` and at a release, not on pull requests,
+  where most runs failed because GitHub had no free macOS arm64 runner. A new push to a pull request cancels its older run.
+- A page that the HTML parser refuses no longer ends the web checks. The crawler, the content checks, the host-header
+  probes and the reflected XSS check note that the page was not fully analysed and go on, so the scan is reported as
+  partial. Which pages are refused depends on the versions of Python and Beautiful Soup. With the locked Beautiful Soup
+  4.13.4 they include `<![DATA[ x ]]>` on Python 3.11.9, a page that ends with `&#0f` on 3.14.4, and a character
+  reference of 5,000 digits on both.
+- CI: install smoke jobs on `main` and `dev` that GitHub ended without starting them, for lack of a macOS runner, are
+  rerun every hour for a day after the push. A run with a real failure is not rerun.
+- The Windows binary of a stable release is published without an Authenticode signature until SignPath has imported the
+  project's certificate, as in 2.11.0 and earlier, so Windows SmartScreen can warn about it. The release notes say so. A
+  prerelease's Windows binary still gets SignPath's test signature.
 
 ### Security changes
 
@@ -64,6 +92,51 @@ existing release summaries; they do not retroactively claim artifact signing.
   which can hold secrets, or creates `/opt/autopwn-suite`; the installed files and their modes are unchanged (#199).
 - The crawler's requests stay same-origin and within its limits. The charset that a page declares is untrusted, so it
   is looked for in the first 1,024 bytes only and used only if it names a common web encoding (#182).
+- No security impact: only the status shown for a host changes (#195).
+- No security impact: the job and the server log name only the class of the exception (#196).
+- No security impact: the message is the application's own fixed text, not that of the underlying error (#197).
+- No security impact: a refused request stores nothing, as before (#198).
+- No security impact: the same request is sent, only later (#201).
+- AUTOPWN-SA-2026-026: a scanned site could end a CLI scan early with a malformed `Content-Type` header, because
+  `requests` 2.33.0 raised an unexpected error for it: later targets were not scanned and no report was saved. The effect
+  is on availability only (#220).
+- No security impact: the release notes still need functional and security notes for the version, and the macOS binary
+  is still built twice and compared before it is published.
+- AUTOPWN-SA-2026-025: a scanned site could end a CLI scan early with a page that the HTML parser refuses: the scan stopped with a
+  traceback, later targets were not scanned and no report was saved. In the dashboard the remaining web checks of that
+  endpoint were lost, and it was marked partial. The effect is on availability only.
+- `retry-missing-runners.yml` holds `actions: write` in its one job. It runs from `main` only, checks out no code, holds
+  no secret and reads only the state of runs and jobs from the GitHub API.
+- Verify the Windows binary with the Sigstore-signed `SHA256SUMS`, as before. Only a reviewed switch
+  (`STABLE_RELEASES_SIGNED`) lets a stable release through unsigned: a signing request that fails still stops the release.
+
+### Contributors
+
+Thank you to everyone who contributed to this release:
+
+- @GamehunterKaan: Pass secrets to the AUR workflow in release runs (#162), docs(readme): a failed Nmap port scan saves the recorded output (#167), Release 2.11.1-rc.1: sign the Windows binary through SignPath (#170), Merge nine reviewed pull requests, stop changelog conflicts, and take macOS jobs off pull requests (#223), Rerun install smoke jobs that never got a runner (#224)
+- @orshih6: Toast failed settings, profile and schedule requests in the dashboard (#163)
+- @TheVoidJulius: docs: use request_delay_ms in the web scan controls list (#164)
+- @Goldloli: fix(web): refuse a non-object body on POST /api/scan/stop instead of a 500 (#165), fix(web): let the OS Detection checkbox decide whether a scan runs -O (#168)
+- @VamikaSinghal: fix(daemon): wait for the scan interval after a failed scan (#166)
+- @GuerinecheMI: fix(config): let explicit CLI flags take precedence over config file (#171), feat(output): add json output type for CLI and daemon scans (#172), fix(daemon): report a missing systemd instead of a traceback (#212), feat(output): add sarif output type for CLI and daemon scans (#213)
+- @lidabin52-lgtm: fix(web): recover stale CSRF sessions after re-login (#209), fix(web): reject malformed settings JSON (#214)
+- @ZweeTy23: fix(utils): automatic Nmap install uses a valid zypper command (#211)
+- @omerdeb: fix(web): load PoC when tab is opened before finding details arrive (#215), fix(web): mark scan as error if worker thread fails to start (#216), fix(web): finalize scanning hosts on mark_done and mark_error (#217), fix(web): skip scheduled offline scans when local DB is unavailable (#218)
+- @and910805: fix(web): crawl pages in the encoding they declare (#219), fix: read the Windows local range from the exact address (#222)
+- @Supposeduck30: fix(update): report an error when the package manager installed nothing (#221)
+
+### New contributors
+
+- @TheVoidJulius made their first contribution in #164
+- @GuerinecheMI made their first contribution in #171
+- @lidabin52-lgtm made their first contribution in #209
+- @ZweeTy23 made their first contribution in #211
+- @omerdeb made their first contribution in #215
+- @and910805 made their first contribution in #219
+- @Supposeduck30 made their first contribution in #221
+
+**Full Changelog**: https://github.com/GamehunterKaan/AutoPWN-Suite/compare/v2.11.0...v2.12.0
 
 ## [2.11.1-rc.1] - 2026-12-18
 

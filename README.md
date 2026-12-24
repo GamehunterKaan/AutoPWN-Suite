@@ -577,8 +577,8 @@ single-file binaries that need no Python installation: `linux-amd64`, `linux-arm
 executable and run it:
 
 ```bash
-chmod +x autopwn-suite-v2.11.0-linux-amd64
-./autopwn-suite-v2.11.0-linux-amd64 --help
+chmod +x autopwn-suite-v2.12.0-linux-amd64
+./autopwn-suite-v2.12.0-linux-amd64 --help
 ```
 
 The binaries are checksum-verified and Sigstore-signed. The Windows binary of a stable release has no Authenticode
