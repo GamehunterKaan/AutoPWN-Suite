@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 
 from autopwn_suite.web.findings import finding
+from autopwn_suite.web.passive import inspect_response
 from autopwn_suite.web.poc import browser_poc, build_plan, curl_poc, python_poc
 from autopwn_suite.web.poc_runtime import _public_url, validate_plan, verify_plan
 from autopwn_suite.web.runtime import ScanContext, redact_url
@@ -391,6 +392,38 @@ def test_response_pocs_preserve_scanner_preconditions(web_response, kind, path, 
     result["reproduction"]["requests"] = [{"url": result["url"]}]
     response = web_response(body, status=status, headers=headers)
     assert verify_plan(build_plan(result), transport=MagicMock(return_value=response))["status"] == expected
+
+
+def replay(result, response):
+    url = result["url"]
+    result = sample("WEB_CONFIG", "response") | {"url": url, "endpoint": url, "evidence": result["evidence"]}
+    result["reproduction"].update(target=url, requests=[{"url": url}])
+    return verify_plan(build_plan(result), transport=MagicMock(return_value=response))["status"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", ["sid", "__Secure-sid", "httponly_sid", "samesite_none", "hsts_seen", "frame-ancestors",
+                                  "X-Content-Type-Options", "app:sid"])
+def test_cookie_replay_checks_the_reported_flag_whatever_the_cookie_is_called(web_response, name):
+    """The replay looked for its keywords in the whole evidence, so `__Secure-sid: missing HttpOnly flag` checked Secure."""
+    url = "https://example.com/"
+
+    def page(*attributes):
+        return web_response("text", url=url, cookies=["; ".join([f"{name}=1", *attributes])],
+                            headers={"X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=1"})
+    attributes = {"missing Secure": "Secure", "missing HttpOnly": "HttpOnly", "no valid explicit SameSite": "SameSite=Lax"}
+    found = inspect_response(url, page(), MagicMock())
+    assert len(found) == len(attributes)
+    for result, (problem, attribute) in zip(found, attributes.items(), strict=True):
+        assert result["evidence"].startswith(f"Cookie {name}: {problem}")
+        others = [value for value in attributes.values() if value != attribute]
+        assert replay(result, page(*others)) == "reproduced"
+        assert replay(result, page(attribute)) == "not_reproduced"
+
+    result, = [row for row in inspect_response(url, page("HttpOnly", "SameSite=None"), MagicMock()) if row["severity"] == "medium"]
+    assert result["evidence"] == f"Cookie {name}: SameSite=None without Secure"
+    assert replay(result, page("SameSite=None")) == "reproduced"
+    assert replay(result, page("SameSite=None", "Secure")) == replay(result, page("SameSite=Lax")) == "not_reproduced"
 
 
 @pytest.mark.unit
