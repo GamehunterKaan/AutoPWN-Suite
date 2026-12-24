@@ -304,7 +304,9 @@ client-supplied code/plans. Those controls do not extend automatically to core w
 requests, browser rendering, SMTP or host storage.
 
 The charset that a crawled page declares is untrusted input too: the crawler looks for it in the first 1,024 bytes only
-and uses it only if it names a common web encoding (`_page_text` in `autopwn_suite/web/crawler.py`).
+and uses it only if it names a common web encoding (`_page_text` in `autopwn_suite/web/crawler.py`). The charset in a
+response's `Content-Type` is held to the same encodings and UTF-16; any other is read as UTF-8 (`read_response` in
+`autopwn_suite/web/transport.py`).
 
 Text that a scanned host or a data provider controls is untrusted output as well as untrusted input: response
 headers and crawled links, Nmap banners, hostnames and script output, the names in a target's certificate, NVD and

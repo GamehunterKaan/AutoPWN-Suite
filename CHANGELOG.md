@@ -47,7 +47,8 @@ existing release summaries; they do not retroactively claim artifact signing.
   nothing (#198).
 - The dashboard's "PoC & Verify" tab loads its code when it is opened before the finding has arrived. It stayed blank
   until it was clicked again (#201).
-- A page sent with a malformed `Content-Type` header, such as `text/html; charset`, no longer ends the web checks (#220).
+- A page sent with a malformed `Content-Type` header, such as `text/html; charset`, or with a charset that is not a
+  common web encoding no longer ends the web checks. Such a page is read as UTF-8 (#220).
 - `requests` must be 2.33.1 or newer; the lockfile, the Docker image and the standalone binaries hold 2.34.2.
 - Change notes are written as one file per pull request in `changelog.d/`, and `scripts/collect_changelog.py` moves them
   into `CHANGELOG.md` at a release. Pull requests that edited the same lines of `CHANGELOG.md` conflicted after each merge.
@@ -97,9 +98,10 @@ existing release summaries; they do not retroactively claim artifact signing.
 - No security impact: the message is the application's own fixed text, not that of the underlying error (#197).
 - No security impact: a refused request stores nothing, as before (#198).
 - No security impact: the same request is sent, only later (#201).
-- AUTOPWN-SA-2026-026: a scanned site could end a CLI scan early with a malformed `Content-Type` header, because
-  `requests` 2.33.0 raised an unexpected error for it: later targets were not scanned and no report was saved. The effect
-  is on availability only (#220).
+- AUTOPWN-SA-2026-026: a scanned site could end a CLI scan early with its `Content-Type` header, because `requests` 2.33.0
+  or the decoder that the header named raised an unexpected error: later targets were not scanned and no report was saved.
+  One decoder could instead slow the scan down. The effect is on availability only. Updating `requests` alone is not
+  enough (#220).
 - No security impact: the release notes still need functional and security notes for the version, and the macOS binary
   is still built twice and compared before it is published.
 - AUTOPWN-SA-2026-025: a scanned site could end a CLI scan early with a page that the HTML parser refuses: the scan stopped with a

@@ -1105,28 +1105,37 @@ release that contains it.
   downloaded PoC script can end with a traceback.
 - Found while testing the crawler's fuzz test of #219.
 
-## AUTOPWN-SA-2026-026 — A malformed Content-Type header aborts a scan
+## AUTOPWN-SA-2026-026 — A Content-Type header aborts a scan
 
-- Assessed affected versions: **2.6.1** and **2.11.0**, with the locked `requests` 2.33.0. Other
-  versions not assessed.
+- Assessed affected versions: **2.0.0** to **2.11.1-rc.1** (every release tag: its crawler or its
+  web checks were run against a loopback server). Earlier versions not assessed.
 - Status: **fixed in v2.12.0** (2026-12-24). Fixed released version: **2.12.0**.
 - CWE-248; medium, availability only (no code execution, disclosure or persistence). The
   rating follows AUTOPWN-SA-2026-025, which has the same effect.
-- Prerequisite: a web scan of a target whose response headers an attacker controls, and
-  `requests` 2.33.0. The Docker image and the standalone binaries hold the locked version; a
-  pip, pipx or uv installation usually has a newer `requests`.
-- Impact: `requests` 2.33.0 raises `AttributeError` for a header such as
-  `Content-Type: text/html; charset` (no `=`). That is not a `RequestException`, so it left the
-  crawler. A CLI scan ended with a traceback: later targets were not scanned and no report was
-  saved. In the dashboard the remaining web checks of that endpoint were lost and it was marked
-  partial (reproduced against a loopback server).
-- Mitigation: upgrade to 2.12.0. For a pip, pipx or uv installation, a
-  `requests` of 2.33.1 or newer is enough.
-- Fix: the minimum is `requests` 2.33.1, which contains the upstream fix (psf/requests#6646),
-  and the lockfile holds 2.34.2. Regression:
-  `test_a_page_with_a_malformed_content_type_does_not_end_the_web_checks` in
-  `tests/unit/test_web_http.py`.
-- Reported by @and910805 in #220.
+- Prerequisite: a web scan of a target whose response headers an attacker controls. No sign-in
+  or credential is needed.
+- Impact: a target chooses the charset that its response is decoded with. Python's `undefined`
+  and `idna` codecs raise `UnicodeError` and a name with a NUL raises `ValueError`, and
+  `requests` 2.33.0 raises `AttributeError` for `Content-Type: text/html; charset` (no `=`).
+  None of them is a `RequestException`, so they left the web checks. A CLI scan ended with a
+  traceback: later targets were not scanned and no report was saved (reproduced with 2.11.1-rc.1
+  and Nmap on two loopback targets; for earlier versions read from the exit path). In the
+  dashboard the remaining web checks of that endpoint were lost and it was marked partial
+  (reproduced for the `AttributeError`). The `punycode`
+  codec raised nothing but takes time quadratic in the size of the page (5 seconds for
+  320 KB), for every check that reads the page.
+- Mitigation: upgrade to 2.12.0. A newer `requests` avoids only the `AttributeError`. On an
+  affected version, scan targets in separate runs so that one site cannot end the scan of the
+  others.
+- Source: `read_response` in `autopwn_suite/web/transport.py`, which every web check and the
+  replay of a recorded check use.
+- Fix: a charset that is not a common web encoding is read as UTF-8, as `requests` already does
+  for an unknown name. The minimum is `requests` 2.33.1, which contains the upstream fix for
+  the `AttributeError` (psf/requests#6646), and the lockfile holds 2.34.2. Regression: the
+  charset and Content-Type tests in `tests/unit/test_web_http.py`, and
+  `test_no_charset_in_a_content_type_stops_reading_a_response` in
+  `tests/unit/test_fuzz_inputs.py`.
+- Reported by @and910805, privately and in #220.
 
 ## Local fix validation — 2026-10-16
 
