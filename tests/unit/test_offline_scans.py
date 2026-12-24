@@ -741,7 +741,7 @@ def test_the_dashboard_reports_a_mirror_without_the_cpe_index(web, local_databas
     assert status["update_recommended"] is True and status["update_reason"] == "missing_cpe_index"
 
 
-def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_database, tmp_path, monkeypatch):
+def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_database, tmp_path, monkeypatch, capsys):
     """PortScan ended the run with SystemExit, which skipped the handler that saves the output of the hosts
     scanned before the failure."""
     from rich.console import Console
@@ -766,7 +766,8 @@ def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_dat
     with pytest.raises(SystemExit) as stopped:
         autopwn.main()
 
-    assert stopped.value.code == "Error: Nmap scan failed"
+    assert stopped.value.code == "Port scan failed for 192.0.2.11."
+    assert capsys.readouterr().err == "Error: Nmap scan failed\n"
     assert autopwn.PortScan.call_count == 2
     autopwn.SaveOutput.assert_called_once()
     assert any(call.args[0] == "warning" and "did not finish" in str(call.args[1]) for call in logger.logger.call_args_list)

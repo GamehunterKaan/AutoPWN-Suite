@@ -82,7 +82,7 @@ def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, shoul
 # run a port scan on target using nmap
 class PortScanFailed(SystemExit):
     """Nmap could not scan a target. Uncaught it still ends the run with the message and status 1; the CLI
-    catches it to save the output of the hosts it scanned before."""
+    catches it to scan the remaining targets, and raises it again after the last one."""
 
 
 def PortScan(

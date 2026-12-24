@@ -11,6 +11,7 @@ from rich.console import Console
 import autopwn_suite.cli as autopwn
 from autopwn_suite import web_ui
 from autopwn_suite.nist_search import Vulnerability
+from autopwn_suite.scanner import PortScanFailed
 from tests.unit.test_offline_scans import feed_server as feed_server  # Shared pytest fixtures.
 from tests.unit.test_offline_scans import local_database as local_database
 from tests.unit.test_offline_scans import nmap_observation
@@ -126,6 +127,29 @@ def test_a_scan_that_fails_saves_what_it_recorded_without_the_exception_text(sca
     assert result["status"] == "error" and result["error"].startswith("Scan aborted (")
     assert [port["port"] for port in result["hosts"][0]["ports"]] and result["hosts"][0]["lookup_status"] == "partial"
     assert "ZQ" not in json.dumps(result)
+
+
+def test_a_target_nmap_could_not_scan_leaves_the_records_of_the_others_complete(scan, local_database, tmp_path):
+    hosts = tmp_path / "hosts.txt"
+    hosts.write_text(f"192.0.2.10\n{HOST}\n", encoding="utf-8")
+    autopwn.PortScan.side_effect = [PortScanFailed("Error: Nmap failed ZQ"), nmap_observation()]
+    result = scan("-ot", "json", "-hf", str(hosts), "--offline", "--vuln-db", str(local_database), exits=True)
+
+    assert [(host["ip"], host["scan_status"], host["lookup_status"]) for host in result["hosts"]] == [
+        ("192.0.2.10", "error", "not_run"), (HOST, "completed", "completed")]
+    assert result["vuln_count"] and result["port_count"]
+    assert (result["status"], result["error"]) == ("error", "Port scan failed for one or more targets")
+    assert "ZQ" not in json.dumps(result)
+
+
+def test_a_host_listed_twice_keeps_the_result_of_its_later_scan(scan, local_database, tmp_path):
+    hosts = tmp_path / "hosts.txt"
+    hosts.write_text(f"{HOST}\n{HOST}\n", encoding="utf-8")
+    autopwn.PortScan.side_effect = [PortScanFailed("Error: Nmap failed"), nmap_observation()]
+    result = scan("-ot", "json", "-hf", str(hosts), "--offline", "--vuln-db", str(local_database), exits=True)
+
+    host, = result["hosts"]
+    assert (host["scan_status"], host["lookup_status"], result["status"]) == ("completed", "completed", "error")
 
 
 @pytest.fixture

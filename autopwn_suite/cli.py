@@ -120,14 +120,24 @@ def StartScanning(
     if job is not None:
         job.config.update(scan_ports=ScanPorts, scan_vulns=ScanPorts and ScanVulns, scan_web=ScanWeb)
 
+    failed = []
     for host in Targets:
         web_targets = [host]
         web_ports = []
         web_scan_result = None
         if ScanPorts:
-            PortScanResults = PortScan(
-                host, log, args.speed, args.host_timeout, scanmode, args.nmap_flags, os_detection=True
-            )
+            try:
+                PortScanResults = PortScan(
+                    host, log, args.speed, args.host_timeout, scanmode, args.nmap_flags, os_detection=True
+                )
+            except PortScanFailed as exc:
+                log.logger("error", _("Port scan failed for {target}.").format(target=host))
+                # On stderr, so that the reason stays out of the recorded output (see main).
+                print(str(exc), file=sys.stderr, flush=True)
+                if job is not None:
+                    job.record_failed_scan(host)
+                failed.append(printable(str(host)))
+                continue
             PortArray = AnalyseScanResults(PortScanResults, log, console, host)
             web_ports = PortArray
             web_scan_result = PortScanResults
@@ -158,6 +168,9 @@ def StartScanning(
                         webvuln(endpoint, log, console, controls={"verify_tls": False}, **record)
                     else:
                         webvuln(endpoint, log, console, **record)
+
+    if failed:
+        raise PortScanFailed(_("Port scan failed for {target}.").format(target=", ".join(dict.fromkeys(failed))))
 
     console.print(
         "{time} - Scan completed.".format(

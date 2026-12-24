@@ -5,7 +5,7 @@ The SARIF report is made from it (autopwn_suite/sarif_report.py)."""
 from functools import partial
 from uuid import uuid4
 
-from autopwn_suite.scanner import HostTimedOut
+from autopwn_suite.scanner import HostTimedOut, PortScanFailed
 from autopwn_suite.searchvuln import GenerateKeyword, port_cpes
 from autopwn_suite.web.runtime import redact_target
 from autopwn_suite.web_ui import ScanJob, cve_finding, record_ports
@@ -32,10 +32,16 @@ class CliScanJob(ScanJob):
             self.get_or_create_host(target)
             self.mark_host_done(target, "not_observed")
         for host in hosts:
-            self.get_or_create_host(host)["vulns"] = []  # A host scanned again is looked up again.
+            # A host scanned again is looked up again, and an earlier failure no longer describes it.
+            self.get_or_create_host(host).update(vulns=[], scan_status="scanning")
             record_ports(self, scan_result, host, [row for row in rows if row[0] == host], scan_vulns)
             if HostTimedOut(scan_result[host]):
                 self.mark_host_done(host, "partial")
+
+    def record_failed_scan(self, target):
+        """Record a target that Nmap could not scan; the scan continues with the next one."""
+        self.get_or_create_host(target)
+        self.mark_host_done(target, "error")
 
     def record_cves(self, scan_result, host, keyword, cves):
         """Record the CVEs found for one keyword under every port of the host that the keyword was searched for."""
@@ -65,11 +71,13 @@ class CliScanJob(ScanJob):
 
     def finish(self, failure=None) -> dict:
         """End the scan and return its report. The text of an exception can quote a secret, so only its class is kept."""
+        # A failed port scan is raised after the last target, so the hosts still "scanning" were scanned to the end.
+        aborted = failure is not None and not isinstance(failure, PortScanFailed)
         for host in self.hosts_list():
             if host["scan_status"] == "scanning":
-                self.mark_host_done(host["ip"], "error" if failure else host.get("web_status", "completed"))
+                self.mark_host_done(host["ip"], "error" if aborted else host.get("web_status", "completed"))
         if failure:
-            self.mark_error(f"Scan aborted ({type(failure).__name__})")
+            self.mark_error(f"Scan aborted ({type(failure).__name__})" if aborted else "Port scan failed for one or more targets")
         else:
             complete = all(host["scan_status"] == "completed" and host.get("web_status", "completed") == "completed"
                            and host.get("lookup_status") != "partial"

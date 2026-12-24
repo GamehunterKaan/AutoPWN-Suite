@@ -55,17 +55,22 @@ msgstr ""
 "güncellendi; bu yüzden bu tarama NVD'yi çevrimiçi kullanıyor. Güncellemek "
 "için --update-vuln-db çalıştırın."
 
-#: autopwn_suite/cli.py:184
+#: autopwn_suite/cli.py:134 autopwn_suite/cli.py:173
+#, fuzzy, python-brace-format
+msgid "Port scan failed for {target}."
+msgstr "{target} için port taraması başarısız oldu."
+
+#: autopwn_suite/cli.py:197
 #, fuzzy, python-brace-format
 msgid "AutoPWN Suite v{version}"
 msgstr "AutoPWN Suite v{version}"
 
-#: autopwn_suite/cli.py:204
+#: autopwn_suite/cli.py:217
 #, fuzzy
 msgid "Dashboard account could not be reset. Check access to AUTOPWN_DATA_DIR."
 msgstr "Panel hesabı sıfırlanamadı. AUTOPWN_DATA_DIR erişimini kontrol edin."
 
-#: autopwn_suite/cli.py:212
+#: autopwn_suite/cli.py:225
 #, fuzzy
 msgid ""
 "Database downloads require internet. Run --update-vuln-db without --offline."
@@ -73,18 +78,18 @@ msgstr ""
 "Veritabanı indirmeleri internet gerektirir. --update-vuln-db komutunu --"
 "offline olmadan çalıştırın."
 
-#: autopwn_suite/cli.py:216
+#: autopwn_suite/cli.py:229
 #, fuzzy, python-brace-format
 msgid "Database update failed; previous database preserved: {error}"
 msgstr ""
 "Veritabanı güncellemesi başarısız oldu; önceki veritabanı korundu: {error}"
 
-#: autopwn_suite/cli.py:218
+#: autopwn_suite/cli.py:231
 #, fuzzy, python-brace-format
 msgid "Stored {count} CVEs at {path}; updated {updated_at}."
 msgstr "{path} konumunda {count} CVE saklandı; güncelleme: {updated_at}."
 
-#: autopwn_suite/cli.py:225
+#: autopwn_suite/cli.py:238
 #, fuzzy
 msgid ""
 "The database was built by an earlier version and has no CPE product index, "
@@ -94,7 +99,7 @@ msgstr ""
 "taramalar daha az CVE buluyor. Eklemek için bağlıyken --update-vuln-db "
 "komutunu çalıştırın."
 
-#: autopwn_suite/cli.py:231
+#: autopwn_suite/cli.py:244
 #, fuzzy
 msgid ""
 "Updates require internet. Run --check-update or --apply-update without --"
@@ -103,14 +108,14 @@ msgstr ""
 "Güncellemeler internet gerektirir. --check-update veya --apply-update "
 "komutunu --offline olmadan çalıştırın."
 
-#: autopwn_suite/cli.py:252
+#: autopwn_suite/cli.py:265
 #, fuzzy
 msgid ""
 "[red]Flask not found. Install it with: pip install flask flask-cors[/red]"
 msgstr ""
 "[red]Flask bulunamadı. Şununla kurun: pip install flask flask-cors[/red]"
 
-#: autopwn_suite/cli.py:261
+#: autopwn_suite/cli.py:274
 #, fuzzy
 msgid ""
 "\n"
@@ -119,7 +124,7 @@ msgstr ""
 "\n"
 "Web arayüzü kapatıldı."
 
-#: autopwn_suite/cli.py:269
+#: autopwn_suite/cli.py:282
 #, fuzzy
 msgid ""
 "Specify --target or --host-file in offline mode; use IP addresses for "
@@ -128,7 +133,7 @@ msgstr ""
 "Çevrimdışı modda --target veya --host-file belirtin; ağdan yalıtılmış "
 "taramalar için IP adresleri kullanın."
 
-#: autopwn_suite/cli.py:296
+#: autopwn_suite/cli.py:309
 #, fuzzy, python-brace-format
 msgid ""
 "Local NVD database: {count} CVEs; updated {updated_at}. Findings are "
@@ -137,22 +142,22 @@ msgstr ""
 "Yerel NVD veritabanı: {count} CVE; güncelleme: {updated_at}. Bulgular olası "
 "zafiyetlerdir."
 
-#: autopwn_suite/cli.py:308
+#: autopwn_suite/cli.py:321
 #, fuzzy
 msgid "The scan did not finish; saving the output recorded so far."
 msgstr "Tarama tamamlanmadı; şu ana kadar kaydedilen çıktı saklanıyor."
 
-#: autopwn_suite/cli.py:313
+#: autopwn_suite/cli.py:326
 #, fuzzy
 msgid "The recorded output could not be saved."
 msgstr "Kaydedilen çıktı saklanamadı."
 
-#: autopwn_suite/cli.py:336
+#: autopwn_suite/cli.py:349
 #, fuzzy, python-brace-format
 msgid "Sleeping for {seconds} seconds..."
 msgstr "{seconds} saniye bekleniyor..."
 
-#: autopwn_suite/cli.py:357 autopwn_suite/utils.py:624
+#: autopwn_suite/cli.py:370 autopwn_suite/utils.py:624
 #, fuzzy
 msgid "Ctrl+C pressed. Exiting."
 msgstr "Ctrl+C algılandı. Çıkılıyor."

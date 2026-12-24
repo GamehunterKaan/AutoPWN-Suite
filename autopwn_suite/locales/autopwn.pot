@@ -47,80 +47,85 @@ msgid ""
 "so this scan searches NVD online. Run --update-vuln-db to update it."
 msgstr ""
 
-#: autopwn_suite/cli.py:184
+#: autopwn_suite/cli.py:134 autopwn_suite/cli.py:173
+#, python-brace-format
+msgid "Port scan failed for {target}."
+msgstr ""
+
+#: autopwn_suite/cli.py:197
 #, python-brace-format
 msgid "AutoPWN Suite v{version}"
 msgstr ""
 
-#: autopwn_suite/cli.py:204
+#: autopwn_suite/cli.py:217
 msgid "Dashboard account could not be reset. Check access to AUTOPWN_DATA_DIR."
 msgstr ""
 
-#: autopwn_suite/cli.py:212
+#: autopwn_suite/cli.py:225
 msgid ""
 "Database downloads require internet. Run --update-vuln-db without --offline."
 msgstr ""
 
-#: autopwn_suite/cli.py:216
+#: autopwn_suite/cli.py:229
 #, python-brace-format
 msgid "Database update failed; previous database preserved: {error}"
 msgstr ""
 
-#: autopwn_suite/cli.py:218
+#: autopwn_suite/cli.py:231
 #, python-brace-format
 msgid "Stored {count} CVEs at {path}; updated {updated_at}."
 msgstr ""
 
-#: autopwn_suite/cli.py:225
+#: autopwn_suite/cli.py:238
 msgid ""
 "The database was built by an earlier version and has no CPE product index, "
 "so scans find fewer CVEs. Run --update-vuln-db while connected to add it."
 msgstr ""
 
-#: autopwn_suite/cli.py:231
+#: autopwn_suite/cli.py:244
 msgid ""
 "Updates require internet. Run --check-update or --apply-update without --"
 "offline."
 msgstr ""
 
-#: autopwn_suite/cli.py:252
+#: autopwn_suite/cli.py:265
 msgid ""
 "[red]Flask not found. Install it with: pip install flask flask-cors[/red]"
 msgstr ""
 
-#: autopwn_suite/cli.py:261
+#: autopwn_suite/cli.py:274
 msgid ""
 "\n"
 "Web UI closed."
 msgstr ""
 
-#: autopwn_suite/cli.py:269
+#: autopwn_suite/cli.py:282
 msgid ""
 "Specify --target or --host-file in offline mode; use IP addresses for "
 "airgapped scans."
 msgstr ""
 
-#: autopwn_suite/cli.py:296
+#: autopwn_suite/cli.py:309
 #, python-brace-format
 msgid ""
 "Local NVD database: {count} CVEs; updated {updated_at}. Findings are "
 "possible vulnerabilities."
 msgstr ""
 
-#: autopwn_suite/cli.py:308
+#: autopwn_suite/cli.py:321
 msgid "The scan did not finish; saving the output recorded so far."
 msgstr ""
 
-#: autopwn_suite/cli.py:313
+#: autopwn_suite/cli.py:326
 msgid "The recorded output could not be saved."
 msgstr ""
 
-#: autopwn_suite/cli.py:336
+#: autopwn_suite/cli.py:349
 #, python-brace-format
 msgid "Sleeping for {seconds} seconds..."
 msgstr ""
 
-#: autopwn_suite/cli.py:357 autopwn_suite/utils.py:624
+#: autopwn_suite/cli.py:370 autopwn_suite/utils.py:624
 msgid "Ctrl+C pressed. Exiting."
 msgstr ""
 

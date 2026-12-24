@@ -380,6 +380,57 @@ class TestStartScanning:
         mock_search_vulns.assert_not_called()
         mock_get_exploits.assert_not_called()
 
+    @staticmethod
+    def scan_four_hosts(outcomes):
+        """Scan four hosts whose port scans end with `outcomes`; return what ended it, the scanned and the web-checked hosts."""
+        from autopwn_suite.cli import InitAutomation
+        from autopwn_suite.utils import ScanMode
+        args = MagicMock(skip_discovery=True, yes_please=False)
+        InitAutomation(args)
+        hosts = [f"192.0.2.{number}" for number in range(1, 5)]
+        with patch.multiple("autopwn_suite.cli", check_targets=DEFAULT, AnalyseScanResults=DEFAULT, SearchSploits=DEFAULT,
+                            webvuln=DEFAULT, PortScan=DEFAULT), \
+             patch("autopwn_suite.cli.UserConfirmation", return_value=(True, False, False)), \
+             patch("autopwn_suite.cli.WebScan", return_value=True), \
+             patch("autopwn_suite.cli.ResolveScanHosts", side_effect=lambda result, host: [host]), \
+             patch("autopwn_suite.cli.web_endpoints", side_effect=lambda host, ports, result: [host]):
+            from autopwn_suite import cli
+            cli.PortScan.side_effect = outcomes
+            stopped = None
+            try:
+                StartScanning(args, hosts, "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock())
+            except (SystemExit, KeyboardInterrupt) as exc:
+                stopped = exc
+            return (stopped, [call.args[0][-1] for call in cli.PortScan.call_args_list],
+                    [call.args[0][-1] for call in cli.webvuln.call_args_list])
+
+    def test_a_failed_port_scan_does_not_stop_the_scan_of_the_other_hosts(self, mock_check_nmap, capsys):
+        stopped, scanned, web_checked = self.scan_four_hosts(
+            [MagicMock(), PortScanFailed("Error: Nmap crashed"), MagicMock(), MagicMock()])
+
+        assert scanned == ["1", "2", "3", "4"] and web_checked == ["1", "3", "4"]
+        assert isinstance(stopped, PortScanFailed) and stopped.code == "Port scan failed for 192.0.2.2."
+        assert capsys.readouterr().err == "Error: Nmap crashed\n"
+
+    def test_every_target_whose_port_scan_failed_is_named_at_the_end(self, mock_check_nmap, capsys):
+        stopped, scanned, _checked = self.scan_four_hosts([PortScanFailed(f"Error: {number}") for number in range(1, 5)])
+
+        assert scanned == ["1", "2", "3", "4"]
+        assert stopped.code == "Port scan failed for 192.0.2.1, 192.0.2.2, 192.0.2.3, 192.0.2.4."
+        assert capsys.readouterr().err == "Error: 1\nError: 2\nError: 3\nError: 4\n"
+
+    def test_the_reason_of_a_failed_port_scan_is_shown_when_something_else_ends_the_scan(self, mock_check_nmap, capsys):
+        stopped, scanned, _checked = self.scan_four_hosts([PortScanFailed("Error: Nmap crashed"), KeyboardInterrupt()])
+
+        assert scanned == ["1", "2"] and isinstance(stopped, KeyboardInterrupt)
+        assert capsys.readouterr().err == "Error: Nmap crashed\n"
+
+    def test_a_refused_target_or_option_still_ends_the_scan_at_once(self, mock_check_nmap):
+        stopped, scanned, _checked = self.scan_four_hosts([MagicMock(), SystemExit("Error: refused option")])
+
+        assert scanned == ["1", "2"]
+        assert not isinstance(stopped, PortScanFailed) and stopped.code == "Error: refused option"
+
     @patch("builtins.input")
     @patch("autopwn_suite.cli.DiscoverHosts")
     def test_skip_discovery(self, mock_discover, mock_input, mock_check_nmap):
