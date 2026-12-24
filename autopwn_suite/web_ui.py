@@ -1906,7 +1906,12 @@ def _launch_scan(config: dict) -> ScanJob:
         scan_id = str(uuid.uuid4())
         job     = ScanJob(scan_id, config["target"], config)
         _register_scan(job)
-        threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+        try:
+            threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+        except Exception as exc:
+            job.mark_error(f"Could not start scan worker ({type(exc).__name__})")
+            logging.error("Could not start scan worker (%s)", type(exc).__name__)
+            raise
         return job
 
 
@@ -2374,7 +2379,12 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             job._progress.update(phase="preparing", detail="Resuming unfinished work", percent=None,
                                  completed=None, total=None, targets_completed=0)
             job._progress["revision"] += 1
-            threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+            try:
+                threading.Thread(target=_run_scan, args=(job,), daemon=True).start()
+            except Exception as exc:
+                job.mark_error(f"Could not restart scan worker ({type(exc).__name__})")
+                logging.error("Could not restart scan worker (%s)", type(exc).__name__)
+                raise
         job._publish_progress()
         return jsonify({"ok": True, "scan_id": job.id, "resume_count": job.resume_count})
 
