@@ -16,6 +16,12 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
+- Windows: with `-y` and no target, the local range is read from the adapter that has exactly this machine's address.
+  An address that only contains it could be taken instead and gave the wrong range, and a gateway line with it ended
+  in a `KeyError`, as did a subnet mask wider than /16. An address that `ipconfig` does not list made it read past the
+  end of the output forever (#114).
+- `-y` without a target exits with status 1 when the local range cannot be detected, on every system. It asked for a
+  target, which blocked an unattended run (#114).
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
 - `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
   before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
@@ -45,6 +51,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - A config file no longer cancels a restriction typed on the command line, such as `--offline` with
   `offline = false` or `--web-host 127.0.0.1` with `host = 0.0.0.0` in the file. A typed `--insecure-tls` likewise
   wins over `insecure_tls = false` in the file (#134).
+- On Windows, `-y` without a target no longer scans a range taken from another adapter's subnet mask. The range of an
+  adapter with a mask wider than /16 is now scanned as it already was on Linux; a mask of `0.0.0.0` is refused (#114).
 - No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
 - No security impact. On a host without `systemctl`, `--daemon-install` now stops before it writes a configuration,
   which can hold secrets, or creates `/opt/autopwn-suite`; the installed files and their modes are unchanged (#199).

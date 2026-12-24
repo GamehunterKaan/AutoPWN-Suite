@@ -444,14 +444,18 @@ class TestInitArgsTarget:
         assert target == "192.168.1.1/24"
         mock_detect.assert_called_once()
 
-    @patch("builtins.input", return_value="10.0.2.0/24")
+    @patch("builtins.input")
     @patch("autopwn_suite.utils.DetectIPRange", side_effect=Exception("Detection failed"))
-    def test_target_fallback_to_input_on_detection_error(self, mock_detect, mock_input, monkeypatch):
-        """Verify it falls back to input if auto-detection fails in automatic mode."""
+    def test_automatic_mode_exits_on_detection_error(self, mock_detect, mock_input, monkeypatch):
+        """With -y nobody may be there to answer, so a failed detection must not ask."""
         monkeypatch.setattr("autopwn_suite.utils.DontAskForConfirmation", True)
         args = argparse.Namespace(target=None, host_file=None)
-        target = InitArgsTarget(args, MagicMock())
-        assert target == "10.0.2.0/24"
+        log = MagicMock()
+        with pytest.raises(SystemExit) as stopped:
+            InitArgsTarget(args, log)
+        assert stopped.value.code == 1
+        mock_input.assert_not_called()
+        assert "Detection failed" in log.logger.call_args_list[0].args[1]
 
 
 @pytest.mark.unit
@@ -661,15 +665,70 @@ class TestDetectIPRange:
         """Verify IP range detection on Windows."""
         mock_proc = MagicMock()
         # Simulate the output of 'ipconfig'
-        mock_proc.stdout.readline.side_effect = [
-            b"   IPv4 Address. . . . . . . . . . . : 192.168.1.100\r\n",
+        mock_proc.communicate.return_value = (
+            b"   IPv4 Address. . . . . . . . . . . : 192.168.1.100\r\n"
             b"   Subnet Mask . . . . . . . . . . . : 255.255.255.0\r\n",
-        ]
+            None,
+        )
         mock_popen.return_value = mock_proc
 
         ip_range = DetectIPRange()
 
         assert ip_range == "192.168.1.100/24"
+
+    # Two adapters, the second one with Traditional Chinese labels as code page
+    # 950 writes them. 192.168.1.1 is also the start of 192.168.1.10 and the
+    # gateway of the first adapter. The last address shows its state.
+    IPCONFIG = (
+        b"\r\nWindows IP Configuration\r\n\r\n"
+        b"Ethernet adapter Ethernet:\r\n\r\n"
+        b"   Link-local IPv6 Address . . . . . : fe80::1%12\r\n"
+        b"   IPv4 Address. . . . . . . . . . . : 192.168.1.10\r\n"
+        b"   Subnet Mask . . . . . . . . . . . : 255.255.255.0\r\n"
+        b"   Default Gateway . . . . . . . . . : 192.168.1.1\r\n\r\n"
+    ) + (
+        "乙太網路卡 vEthernet:\r\n\r\n"
+        "   IPv4 位址 . . . . . . . . . . . . : 192.168.1.1\r\n"
+        "   子網路遮罩 . . . . . . . . . . . .: 255.255.240.0\r\n"
+        "   IPv4 位址 . . . . . . . . . . . . : 192.168.1.7(偏好選項) \r\n"
+        "   子網路遮罩 . . . . . . . . . . . .: 255.255.252.0\r\n"
+        "   預設閘道 . . . . . . . . . . . . .: \r\n"
+    ).encode("cp950")
+
+    def _detect_on_windows(self, ip, output):
+        process = MagicMock()
+        process.communicate.return_value = (output, None)
+        with patch("autopwn_suite.utils.system", return_value="Windows"), \
+                patch("autopwn_suite.utils.GetIpAdress", return_value=ip), \
+                patch("autopwn_suite.utils.Popen", return_value=process):
+            return DetectIPRange()
+
+    @pytest.mark.parametrize("ip, expected", [
+        ("192.168.1.10", "192.168.1.10/24"),
+        ("192.168.1.1", "192.168.1.1/20"),
+        ("192.168.1.7", "192.168.1.7/22"),
+    ])
+    def test_windows_reads_the_mask_of_the_exact_address(self, ip, expected):
+        """An address that only starts the same, or a gateway, is not a match."""
+        assert self._detect_on_windows(ip, self.IPCONFIG) == expected
+
+    @pytest.mark.parametrize("mask, prefix", [
+        ("255.255.255.255", 32), ("255.255.0.0", 16), ("255.192.0.0", 10), ("255.0.0.0", 8),
+    ])
+    def test_windows_accepts_every_mask(self, mask, prefix):
+        """Masks wider than /16 used to end in a KeyError."""
+        output = f"   IPv4 Address : 10.0.0.5\r\n   Subnet Mask : {mask}\r\n".encode()
+        assert self._detect_on_windows("10.0.0.5", output) == f"10.0.0.5/{prefix}"
+
+    @pytest.mark.parametrize("output", [
+        b"", IPCONFIG, b"   IPv4 Address : 192.168.1\r\n",
+        b"   IPv4 Address : 192.168.1\r\n   Subnet Mask : \r\n",
+        b"   IPv4 Address : 192.168.1\r\n   Subnet Mask : 0.0.0.0\r\n",
+    ])
+    def test_windows_reports_an_address_without_a_mask(self, output):
+        """It used to read past the end of the output forever."""
+        with pytest.raises(RuntimeError, match="no usable subnet mask for 192.168.1$"):
+            self._detect_on_windows("192.168.1", output)
 
     @patch("autopwn_suite.utils.Popen")
     @patch("autopwn_suite.utils.GetIpAdress", return_value="10.0.2.15")
