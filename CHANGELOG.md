@@ -21,6 +21,9 @@ existing release summaries; they do not retroactively claim artifact signing.
   before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
   for a reason other than permissions, or a `systemctl` that cannot be started, is reported the same way (#199).
 - openSUSE: the nmap install now runs `zypper` with its global option before the subcommand, in both the automatic path and the manual menu (#200).
+- The web crawler reads a `text/html` page whose `Content-Type` has no charset in the encoding the page declares, or as
+  UTF-8 when the bytes are valid UTF-8. It read every such page as ISO-8859-1, so a UTF-8 page with `<a href="/ürün?id=1">` made
+  the scan request `/%C3%83%C2%BCr%C3%83%C2%BCn?id=1`, and the real page was missed (#182).
 
 ### Security changes
 
@@ -42,6 +45,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - No security impact: Poetry CI cache key includes the Python version; cache scope is unchanged (#203).
 - No security impact. On a host without `systemctl`, `--daemon-install` now stops before it writes a configuration,
   which can hold secrets, or creates `/opt/autopwn-suite`; the installed files and their modes are unchanged (#199).
+- The crawler's requests stay same-origin and within its limits. The charset that a page declares is untrusted, so it
+  is looked for in the first 1,024 bytes only and used only if it names a common web encoding (#182).
 
 ## [2.11.1-rc.1] - 2026-12-18
 

@@ -75,7 +75,7 @@ the web port and generated report names, the event-stream resume point, account
 validation, the login endpoints, the schedule time fields, the profiles and schedules
 loaders, the stored records of a copied vulnerability database, the update checker's names and GitHub
 responses, and the text a scanned
-target controls (terminal sanitizing, URL redaction and body comparison), and require
+target controls (the charset a page declares, terminal sanitizing, URL redaction and body comparison), and require
 that only documented errors occur.
 
 ## Tests

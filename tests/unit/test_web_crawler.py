@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from requests.exceptions import ConnectionError
+from requests.utils import get_encoding_from_headers
 
 from autopwn_suite.web import crawler
 from autopwn_suite.web.crawler import MAX_LINK_CHARACTERS, MAX_URL_LENGTH, crawl, link_finder
@@ -318,3 +319,86 @@ def test_a_raw_space_in_a_link_is_written_as_percent_20_so_a_log_line_keeps_the_
     assert {"http://example.com/s?q=hello%20world&sid=SEKRET123&id=1", "http://example.com/t?q=a%20b"} <= links
     assert not any(" " in link for link in links)
     assert "SEKRET123" not in redact_text("Unable to crawl http://example.com/s?q=hello%20world&sid=SEKRET123&id=1; coverage is incomplete.")
+
+
+LINK = '<a href="/ürün?id=1">x</a>'
+
+
+def _links_of(response):
+    with patch("autopwn_suite.web.crawler.get", return_value=response), patch("autopwn_suite.web.crawler.random_user_agent", return_value=iter(["UA"])):
+        return link_finder("http://example.com/", MagicMock())
+
+
+def _html_response(web_response, body, content_type="text/html"):
+    """A response with the encoding Requests derives from the header, as for a real request."""
+    response = web_response(body, headers={"Content-Type": content_type})
+    response.encoding = get_encoding_from_headers(response.headers)
+    return response
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "body",
+    [
+        ('<meta charset="utf-8">' + LINK).encode(),
+        ('<meta http-equiv="Content-Type" content="text/html; charset=utf-8">' + LINK).encode(),
+        ('<meta charset="utf-8">' + LINK).encode() + b"\xff",  # one stray byte does not change the encoding of the page
+        b"\xef\xbb\xbf" + LINK.encode(),
+        LINK.encode(),
+        LINK.encode() + "ü".encode()[:1],  # cut inside a character by the response size limit
+        ('<meta charset="no-such-charset">' + LINK).encode(),
+        ('<meta charset="us-ascii">' + LINK).encode(),
+        ('<meta charset="a\x00b">' + LINK).encode(),  # Python raises ValueError for this name, not LookupError
+    ],
+    ids=["meta", "http-equiv", "stray-byte", "bom", "undeclared", "truncated", "unknown-charset", "us-ascii", "nul-charset"],
+)
+def test_a_page_without_a_charset_in_its_content_type_is_read_in_its_own_encoding(web_response, body):
+    assert _links_of(_html_response(web_response, body)) == {"http://example.com/ürün?id=1"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("charset,word", [("windows-1254", "şişe"), ("koi8-r", "путь"), ("shift_jis", "日本")])
+def test_a_page_is_read_in_the_legacy_encoding_it_declares(web_response, charset, word):
+    body = f'<meta charset="{charset}"><a href="/{word}">x</a>'.encode(charset)
+    assert _links_of(_html_response(web_response, body)) == {f"http://example.com/{word}"}
+
+
+@pytest.mark.unit
+def test_a_declaration_near_the_end_of_the_searched_bytes_is_used(web_response):
+    body = f'<title>{"x" * 950}</title><meta charset="windows-1254"><a href="/şişe">x</a>'.encode("windows-1254")
+    assert _links_of(_html_response(web_response, body)) == {"http://example.com/şişe"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("content_type", ["", "application/xhtml+xml", "text/html; charset=iso-8859-1", "text/html;Charset = utf-8"])
+def test_only_text_html_without_a_charset_is_read_differently(content_type):
+    # Requests does not assume ISO-8859-1 for these: it uses the charset of the header, or detects the encoding.
+    response = MagicMock(headers={"Content-Type": content_type}, content=b'<meta charset="utf-8">')
+    assert crawler._page_text(response) is response.text
+
+
+@pytest.mark.unit
+def test_the_charset_of_the_content_type_wins_over_the_one_the_page_declares(web_response):
+    body = ('<meta charset="utf-8">' + LINK).encode("iso-8859-1")
+    assert _links_of(_html_response(web_response, body, "text/html; charset=iso-8859-1")) == {"http://example.com/ürün?id=1"}
+
+
+@pytest.mark.unit
+def test_an_undeclared_page_that_is_not_utf_8_is_still_read_as_latin_1(web_response):
+    assert _links_of(_html_response(web_response, LINK.encode("iso-8859-1"))) == {"http://example.com/ürün?id=1"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("charset", ["idna", "punycode", "unicode_escape", "utf-7", "utf-16", "rot13", "hex", "undefined"])
+def test_a_page_cannot_choose_a_codec_that_is_not_a_web_encoding(web_response, charset):
+    body = (f'<meta charset="{charset}">' + LINK).encode()
+    assert _links_of(_html_response(web_response, body)) == {"http://example.com/ürün?id=1"}
+
+
+@pytest.mark.unit
+def test_looking_for_the_charset_of_a_hostile_page_stays_fast():
+    # The pattern that finds the declaration is quadratic in the text it searches.
+    response = MagicMock(headers={"Content-Type": "text/html"}, content=b"<meta " * 170_000)
+    started = time.process_time()
+    crawler._page_text(response)
+    assert time.process_time() - started < 1

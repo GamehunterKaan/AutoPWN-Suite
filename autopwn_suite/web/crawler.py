@@ -2,11 +2,14 @@
 # Copyright 2022-2026 Kaan Gültekin
 """Discover same-origin links and GET forms within configured crawl limits."""
 
+import codecs
+import re
 from collections import deque
 from itertools import islice
 from urllib.parse import urldefrag, urlencode, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
+from bs4.dammit import EncodingDetector
 from bs4.element import CData, NavigableString, Tag
 from requests import get
 from requests.exceptions import RequestException
@@ -31,6 +34,13 @@ MAX_PAGE_NODES = 200_000
 # (6 such pages left 240 million characters in the crawl checkpoint).
 MAX_URL_LENGTH = 8_192
 MAX_LINK_CHARACTERS = 4_000_000  # the links of one page, and the links a crawl keeps for resuming, in total
+TEXT_HTML = re.compile(r"\s*text/html\s*(?:;|$)", re.I)
+CHARSET_PARAMETER = re.compile(r";\s*charset\s*=", re.I)
+# The HTML standard looks for the charset declaration in this many bytes. The search is quadratic in what it reads.
+CHARSET_BYTES = 1_024
+# Python's names of the common web encodings, which a page may declare. The page is untrusted, and Python also has codecs such as idna
+# or unicode_escape that are not encodings of web pages.
+WEB_CODECS = re.compile(r"utf-8|iso8859-\d+|cp(?:125\d|874|932|949)|koi8-[ru]|tis-620|gb2312|gbk|gb18030|big5(?:hkscs)?|euc_jp|shift_jis|iso2022_jp|euc_kr")
 
 
 class _Walk:
@@ -139,6 +149,30 @@ def crawl(target_url, log, *, max_pages=LIMITS["max_pages"][0], max_urls=LIMITS[
     return urls
 
 
+def _page_text(response):
+    """The text of an HTML response, also when only the page itself states its encoding.
+
+    Without a charset in Content-Type, Requests decodes text/html as ISO-8859-1, which garbles the non-ASCII links of a
+    UTF-8 page. BeautifulSoup is not left to detect the encoding from the bytes: it guesses for undeclared pages, and
+    also for a declared one that has a bad byte or was cut inside a character by the response size limit."""
+    content_type = response.headers.get("Content-Type", "")
+    if not isinstance(content_type, str) or not TEXT_HTML.match(content_type) or CHARSET_PARAMETER.search(content_type):
+        return response.text
+    content = response.content
+    declared = EncodingDetector.find_declared_encoding(content[:CHARSET_BYTES], is_html=True)
+    if declared:
+        try:
+            if WEB_CODECS.fullmatch(codecs.lookup(declared).name):
+                return content.decode(declared, "replace")
+        except (LookupError, ValueError):  # not a codec Python knows, or not a valid name
+            pass
+    try:
+        # Not final: the size limit can cut the last character.
+        return codecs.getincrementaldecoder("utf-8")().decode(content)
+    except UnicodeDecodeError:
+        return response.text
+
+
 def link_finder(target_url, log) -> set[str]:
     try:
         response = scoped_get(get, target_url, headers={"User-Agent": next(random_user_agent(log))})
@@ -159,7 +193,7 @@ def link_finder(target_url, log) -> set[str]:
         return set()
     if not same_origin(target_url, page_url) or not is_html(response):
         return set()
-    soup = BeautifulSoup(response.text, "html.parser")
+    soup = BeautifulSoup(_page_text(response), "html.parser")
     urls = set()
     base = soup.find("base", href=True)
     base_url = resolve_url(page_url, base["href"]) if base else page_url
