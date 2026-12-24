@@ -69,7 +69,7 @@ because Python removes assertions under `python -O`. Untrusted input is checked 
 explicit conditions that raise a documented exception (for example `ValueError`), and
 invariants are verified by the test suite, including the seeded fuzz tests in
 `tests/unit/test_fuzz_inputs.py`, which feed mutated input to the Nmap XML parser, the
-options schema, the target allowlist, the dashboard's structured scan fields and its refusal
+web checks that parse HTML, the options schema, the target allowlist, the dashboard's structured scan fields and its refusal
 of any free-text Nmap options (every spelling of an Nmap file option and NSE option included),
 the web port and generated report names, the event-stream resume point, account
 validation, the login endpoints, the schedule time fields, the profiles and schedules

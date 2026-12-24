@@ -16,6 +16,10 @@ existing release summaries; they do not retroactively claim artifact signing.
 - `--output-type json` (INI `output_type = json`, also offered by the daemon's configuration wizard) saves a CLI or
   daemon scan as JSON in the structure of the dashboard's scan export: target, status, hosts with their ports and
   CVEs, web findings and coverage. The other output types are unchanged (#142).
+- A page that the HTML parser refuses no longer ends the web checks. The crawler, the content checks, the host-header
+  probes and the reflected XSS check note that the page was not fully analysed and go on, so the scan is reported as
+  partial. Which pages are refused depends on the Python version: `<![DATA[ x ]]>` on 3.11.9, a page that ends with
+  `&#0f` on 3.14.4, and a character reference of 5,000 digits on both.
 - Poetry CI cache fix (#203): virtualenv is created in-project and cached by Python version.
 - `--daemon-install` on a Linux host without `systemctl` says that the daemon needs systemd and exits with status 1
   before it asks any question. It asked everything and then ended in a traceback. A unit file that cannot be written
@@ -28,6 +32,9 @@ existing release summaries; they do not retroactively claim artifact signing.
   its current session token and retries safe-to-replay requests after the server explicitly returns `csrf_invalid`,
   while account form submissions remain user-confirmed (#207).
 - The zypper command fix has no security impact.
+- A scanned site could end a CLI scan early with a page that the HTML parser refuses: the scan stopped with a
+  traceback, later targets were not scanned and no report was saved. In the dashboard the remaining web checks of that
+  endpoint were lost, and it was marked partial. The effect is on availability only.
 - The JSON report redacts the target like the dashboard's export (`redact_target`), holds no API key, email password
   or webhook URL, and records the class of an exception instead of its text (#142).
 - **Behavior change:** command-line flags now take precedence over the config file, which takes precedence over

@@ -24,7 +24,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from rich.text import Text
@@ -140,6 +140,31 @@ def test_web_option_schema_only_raises_value_error():
             continue
         assert isinstance(result["verify_tls"], bool)
         assert all(isinstance(result[name], int) and not isinstance(result[name], bool) for name in result if name not in ("checks", "verify_tls"))
+
+
+def test_no_html_page_ends_the_web_checks_with_an_exception(web_response):
+    """The parser refuses some malformed marked sections and character references, which ones depending on the Python patch version."""
+    from autopwn_suite.web.content import inspect_content
+    from autopwn_suite.web.crawler import link_finder
+    from autopwn_suite.web.probes import check_host_headers
+    from autopwn_suite.web.xss import XSSScanner
+    rng = random.Random(SEED + 9)
+    page = '<html><title>Index of /</title><a href="/x?id=1">a</a><form action="/s"><input name="q"></form></html>'
+    sections = ["<![DATA[ x ]]>", "<![x[", "<![if x]>", "<![endif]>", "<![", "<!-", "<!DOCTYPE x [<!x", "&#0f", "&#" + "9" * 5000 + ";"]
+    client = MagicMock()
+    for _ in range(300):
+        body = mutate(page, rng)
+        position = rng.randrange(len(body) + 1)
+        body = body[:position] + mutate(rng.choice(sections), rng) + body[position:]
+        response = web_response(body.encode("utf-8", "replace"), headers={"Content-Type": "text/html"})
+        client.send.return_value = response
+        with patch("autopwn_suite.web.crawler.get", return_value=response):
+            link_finder("http://example.com/", MagicMock())
+        inspect_content("http://example.com/", response, MagicMock())
+        check_host_headers(client, "http://example.com/", MagicMock())
+        with patch("autopwn_suite.web.xss.get", side_effect=lambda url, body=body, **_: web_response(
+                (parse_qs(urlsplit(url).query)["q"][0] + body).encode("utf-8", "replace"), headers={"Content-Type": "text/html"})):
+            XSSScanner(MagicMock(), MagicMock()).test_xss("http://example.com/?q=1")
 
 
 def test_copied_mirror_records_only_raise_database_unavailable(tmp_path):

@@ -6,13 +6,13 @@ from collections import deque
 from itertools import islice
 from urllib.parse import urldefrag, urlencode, urlsplit, urlunsplit
 
-from bs4 import BeautifulSoup
+from bs4 import ParserRejectedMarkup
 from bs4.element import CData, NavigableString, Tag
 from requests import get
 from requests.exceptions import RequestException
 
 from autopwn_suite.random_user_agent import random_user_agent
-from autopwn_suite.web.http import is_html, resolve_url, same_origin, scoped_get
+from autopwn_suite.web.http import is_html, parse_html, resolve_url, same_origin, scoped_get
 from autopwn_suite.web.options import LIMITS
 from autopwn_suite.web.planning import prioritize_urls, skip_discovered_url
 from autopwn_suite.web.runtime import ACTIVE
@@ -159,7 +159,11 @@ def link_finder(target_url, log) -> set[str]:
         return set()
     if not same_origin(target_url, page_url) or not is_html(response):
         return set()
-    soup = BeautifulSoup(response.text, "html.parser")
+    try:
+        soup = parse_html(response.text)
+    except ParserRejectedMarkup:
+        _coverage_note(log, f"Unable to parse the HTML of {page_url} for links and forms; coverage is incomplete.")
+        return set()
     urls = set()
     base = soup.find("base", href=True)
     base_url = resolve_url(page_url, base["href"]) if base else page_url

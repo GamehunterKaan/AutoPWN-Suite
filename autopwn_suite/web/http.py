@@ -5,6 +5,7 @@
 from copy import deepcopy
 from urllib.parse import urldefrag, urljoin, urlsplit
 
+from bs4 import BeautifulSoup, ParserRejectedMarkup
 from requests import request
 from requests.exceptions import RequestException, SSLError, TooManyRedirects
 
@@ -176,3 +177,12 @@ def is_html(response):
     if isinstance(content_type, str) and content_type:
         return content_type.split(";", 1)[0].strip().lower() in ("text/html", "application/xhtml+xml")
     return isinstance(response.text, str) and "<" in response.text
+
+
+def parse_html(markup):
+    """Parse a page, or raise ParserRejectedMarkup. Which malformed pages the parser refuses depends on the Python patch
+    version, and Beautiful Soup lets the ValueError of some character references through (`&#0f` at the end of a page)."""
+    try:
+        return BeautifulSoup(markup, "html.parser")
+    except ValueError:
+        raise ParserRejectedMarkup("Invalid character reference") from None
