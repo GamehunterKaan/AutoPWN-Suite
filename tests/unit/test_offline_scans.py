@@ -741,9 +741,11 @@ def test_the_dashboard_reports_a_mirror_without_the_cpe_index(web, local_databas
     assert status["update_recommended"] is True and status["update_reason"] == "missing_cpe_index"
 
 
-def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_database, tmp_path, monkeypatch):
+@pytest.mark.parametrize("source, report_sent", [("auto", True), ("offline", False)])
+def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(
+        local_database, tmp_path, monkeypatch, capsys, source, report_sent):
     """PortScan ended the run with SystemExit, which skipped the handler that saves the output of the hosts
-    scanned before the failure."""
+    scanned before the failure. Every target was attempted, so the output is also reported, except offline."""
     from rich.console import Console
 
     import autopwn_suite.cli as autopwn
@@ -752,11 +754,16 @@ def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_dat
     hosts.write_text("192.0.2.10\n192.0.2.11\n", encoding="utf-8")
     monkeypatch.setattr("autopwn_suite.utils.DontAskForConfirmation", False)  # -y sets it; restored afterwards.
     monkeypatch.setattr(autopwn, "Console", lambda **kwargs: Console(file=io.StringIO(), **kwargs))
-    monkeypatch.setattr("sys.argv", ["autopwn.py", "--offline", "--vuln-db", str(local_database), "-hf", str(hosts),
-                                    "-y", "--skip-discovery"])
+    monkeypatch.setattr("sys.argv", ["autopwn.py", "--vuln-source", source, "--vuln-db", str(local_database),
+                                    "-hf", str(hosts), "-y", "--skip-discovery", "--api", "unused",
+                                    "--report", "webhook", "--report-webhook", "https://hooks.example.test/h"])
+    monkeypatch.setattr(autopwn, "_prepare_local_database", lambda *a: None)
     monkeypatch.setattr(autopwn, "UserConfirmation", lambda args: (True, False, False))  # ports only
-    logger = MagicMock()
-    monkeypatch.setattr(autopwn, "Logger", lambda console: logger)
+    # pytest's own log handlers keep Logger from writing to the console that is recorded.
+    monkeypatch.setattr(autopwn, "Logger", lambda console: MagicMock(logger=lambda level, text: console.print(text)))
+    posted = []
+    monkeypatch.setattr("autopwn_suite.report.post", lambda url, files, **kwargs: (
+        posted.append(files["payload"].read()), MagicMock(status_code=200))[1])
     monkeypatch.setattr(autopwn, "check_nmap", MagicMock())
     monkeypatch.setattr(autopwn, "PortScan", MagicMock(side_effect=[nmap_observation(), PortScanFailed("Error: Nmap scan failed")]))
     monkeypatch.setattr(autopwn, "AnalyseScanResults", lambda *a: [["192.0.2.10", 22, "ssh", "OpenSSH", "8.2p1"]])
@@ -766,10 +773,16 @@ def test_cli_keeps_the_recorded_output_when_nmap_fails_on_a_later_host(local_dat
     with pytest.raises(SystemExit) as stopped:
         autopwn.main()
 
-    assert stopped.value.code == "Error: Nmap scan failed"
+    assert stopped.value.code == "Port scan failed for 192.0.2.11."
+    assert capsys.readouterr().err == "Error: Nmap scan failed\n"
     assert autopwn.PortScan.call_count == 2
     autopwn.SaveOutput.assert_called_once()
-    assert any(call.args[0] == "warning" and "did not finish" in str(call.args[1]) for call in logger.logger.call_args_list)
+    saved = autopwn.SaveOutput.call_args.args[0].export_text()
+    assert len(posted) == int(report_sent)
+    for output in (saved, *posted):
+        # The failed target is named; Nmap's own error text is only on stderr, and no scan ended early.
+        assert "Port scan failed for 192.0.2.11." in output
+        assert "Nmap scan failed" not in output and "did not finish" not in output
 
 
 
