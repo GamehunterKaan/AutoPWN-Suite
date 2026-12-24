@@ -34,6 +34,7 @@ from autopwn_suite.credential_files import (
     credential_from_environment,
 )
 from autopwn_suite.report import ReportMail, ReportType
+from autopwn_suite.sarif_report import sarif_log
 from autopwn_suite.subprocess_env import child_environment
 from autopwn_suite.web.runtime import redact_target
 
@@ -306,7 +307,7 @@ def cli():
         default="html",
         type=str,
         required=False,
-        choices=["html", "txt", "svg", "json"],
+        choices=["html", "txt", "svg", "json", "sarif"],
     )
     reportargs.add_argument(
         "-of",
@@ -904,7 +905,7 @@ def InitArgsConf(args, log) -> None:
                 choices = {
                     "scan_type": ("", "arp", "ping"),
                     "mode": ("normal", "noise", "evade"),
-                    "output_type": ("html", "txt", "svg", "json"),
+                    "output_type": ("html", "txt", "svg", "json", "sarif"),
                     "report": ("", "none", "email", "webhook"),
                     "vulnerability_source": ("auto", "online", "offline"),
                 }
@@ -1146,7 +1147,7 @@ def _report_name(target) -> str:
 
 
 def SaveOutput(console, out_type, output_file, output_folder, target, results=None) -> None:
-    """Save the recorded console output, or for `json` the `results` of the scan."""
+    """Save the recorded console output, or for `json` and `sarif` the `results` of the scan."""
     if output_file:
         # User provided a path, use it directly
         full_path = output_file
@@ -1174,6 +1175,9 @@ def SaveOutput(console, out_type, output_file, output_folder, target, results=No
     elif out_type == "json":
         with open(full_path, "w", encoding="utf-8") as output:
             json.dump(results, output, indent=2)
+    elif out_type == "sarif":
+        with open(full_path, "w", encoding="utf-8") as output:
+            json.dump(sarif_log(results), output, indent=2)
 
     console.print(_("Report saved to [cyan]{path}[/cyan]").format(path=full_path))
 

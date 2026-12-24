@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
-"""The `--output-type json` report of a CLI or daemon scan: the dashboard's record of a scan, filled by the CLI."""
+"""The `--output-type json` report of a CLI or daemon scan: the dashboard's record of a scan, filled by the CLI.
+The SARIF report is made from it (autopwn_suite/sarif_report.py)."""
 from functools import partial
 from uuid import uuid4
 

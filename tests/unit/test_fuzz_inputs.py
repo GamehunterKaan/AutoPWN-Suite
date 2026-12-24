@@ -1130,6 +1130,28 @@ def test_the_nvd_retry_pause_is_bounded_for_any_retry_after_header():
         assert isinstance(pause, (int, float)) and not isinstance(pause, bool) and 0 <= pause <= _RETRY_LIMIT
     assert _retry_delay(SimpleNamespace(status_code=429, headers={"Retry-After": "7"}), 0, 0.1) == 7
 
+
+def test_a_url_a_scanned_host_chose_never_breaks_the_sarif_location_or_fingerprint():
+    """A crawled link or a redirect puts text of the scanned host in the URL and the parameter of a web finding."""
+    from autopwn_suite.sarif_report import _segment, _web_result
+    rng = random.Random(SEED + 142)
+    seeds = ["http://a.test/login?next=1&page=2", "https://[2001:db8::1]:8443/a%20b/../c?x=%2e%2e&x=2", "//a.test/%ff/%", "http://a.test:99999/?=&&="]
+    alphabet = string.printable + "\u00e9\u200b\u2028\x00\ud800%%%///..??&&=="
+    hosts = set()
+    for _ in range(3000):
+        text = mutate(rng.choice(seeds), rng) if rng.random() < .7 else "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+        assert re.fullmatch(r"[A-Za-z0-9._~%-]*", _segment(text)), text
+        row = {"type": "XSS", "host": "192.0.2.1", "url": text, "evidence": text, "parameter": rng.choice([None, "", "next", "x", text])}
+        result = _web_result(row)
+        uri = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        assert re.fullmatch(r"[A-Za-z0-9._~%/-]+", uri) and not uri.startswith("/"), text
+        assert not {"", ".", ".."} & set(uri.split("/")), text
+        key = result["partialFingerprints"]["primaryLocationLineHash"]
+        assert re.fullmatch(r"[0-9a-f]{24}", key) and _web_result(row)["partialFingerprints"]["primaryLocationLineHash"] == key
+        hosts.add(uri.startswith("192.0.2.1/"))
+    assert hosts == {True, False}  # the corpus holds URLs with and without a usable host
+
+
 def test_the_signed_binary_check_only_reports_a_reason_or_raises_value_error():
     """SignPath returns the signed Windows binary; the release compares it with the build before publishing it."""
     from tests.unit.test_authenticode import authenticode, pe_file, sign
