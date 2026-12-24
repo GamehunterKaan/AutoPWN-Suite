@@ -19,6 +19,7 @@ from autopwn_suite.web.http import is_html, parse_html, resolve_url, same_origin
 from autopwn_suite.web.options import LIMITS
 from autopwn_suite.web.planning import prioritize_urls, skip_discovered_url
 from autopwn_suite.web.runtime import ACTIVE
+from autopwn_suite.web.transport import WEB_CODECS
 
 # html.parser nests unclosed <form>, <select> and <textarea> tags, so looking through the whole subtree of each
 # one is quadratic on a hostile page (tens of seconds for 48 KB). Every walk below is cut to a fixed number of
@@ -38,9 +39,6 @@ TEXT_HTML = re.compile(r"\s*text/html\s*(?:;|$)", re.I)
 CHARSET_PARAMETER = re.compile(r";\s*charset\s*=", re.I)
 # The HTML standard looks for the charset declaration in this many bytes. The search is quadratic in what it reads.
 CHARSET_BYTES = 1_024
-# Python's names of the common web encodings, which a page may declare. The page is untrusted, and Python also has codecs such as idna
-# or unicode_escape that are not encodings of web pages.
-WEB_CODECS = re.compile(r"utf-8|iso8859-\d+|cp(?:125\d|874|932|949)|koi8-[ru]|tis-620|gb2312|gbk|gb18030|big5(?:hkscs)?|euc_jp|shift_jis|iso2022_jp|euc_kr")
 
 
 class _Walk:

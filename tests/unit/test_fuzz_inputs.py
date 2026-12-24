@@ -1205,6 +1205,24 @@ def test_the_signed_binary_check_only_reports_a_reason_or_raises_value_error():
 
 
 @pytest.mark.unit
+def test_no_charset_in_a_content_type_stops_reading_a_response(web_response):
+    """AUTOPWN-SA-2026-026: every check reads the text of a response, and a target chooses the charset it is decoded with."""
+    from encodings.aliases import aliases
+
+    from requests.utils import get_encoding_from_headers
+
+    from autopwn_suite.web.transport import read_response
+    rng = random.Random(SEED + 9)
+    names = sorted(set(aliases) | set(aliases.values())) + ["idna", "punycode", "unicode_escape", "undefined", "utf-8", "nope", "", "\x00", "../os", "a" * 500]
+    for _ in range(400):
+        charset = rng.choice(names)
+        response = web_response(rng.randbytes(rng.randint(0, 60)), headers={"Content-Type": "text/html; charset=" + (mutate(charset, rng) if rng.random() < .5 else charset)})
+        response.encoding = get_encoding_from_headers(response.headers)
+        response.iter_content = lambda chunk_size, body=response.content: [body]
+        assert isinstance(read_response(lambda *args, **kwargs: response, "http://example.com/").text, str)
+
+
+@pytest.mark.unit
 def test_the_charset_a_page_declares_never_stops_the_crawler(web_response):
     from encodings.aliases import aliases
     rng = random.Random(SEED + 8)

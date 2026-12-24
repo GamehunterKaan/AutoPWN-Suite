@@ -137,8 +137,8 @@ case that hides them would not be an assurance case.
   its service as root, so it refuses to install from an interpreter, package or
   configuration directory that another user could modify (`_root_controlled` in
   `autopwn_suite/daemon/daemon_installer.py`).
-- **Standalone binaries**: from v2.11.1 the Windows binary of a stable release is Authenticode-signed
-  through SignPath, and the macOS binary is not notarized. Their authenticity rests on
+- **Standalone binaries**: the Windows binary of a stable release has no Authenticode signature until
+  SignPath has imported the certificate ([releasing](RELEASING.md)), and the macOS binary is not notarized. Their authenticity rests on
   the Sigstore-signed `SHA256SUMS` and release manifest, each has an SBOM generated from its
   build environment, and they are built twice from pinned inputs and must be identical, so a
   rebuilt binary can be compared with the signed hashes, the signed Windows binary through

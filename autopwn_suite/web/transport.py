@@ -2,7 +2,9 @@
 # Copyright 2022-2026 Kaan Gültekin
 """Anonymous diagnostic HTTP with bounded network reads (also embedded in PoCs)."""
 
+import codecs
 import errno
+import re
 import select
 import socket
 import ssl
@@ -16,6 +18,10 @@ from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 from urllib3.exceptions import NameResolutionError, NewConnectionError
 from urllib3.util.connection import allowed_gai_family
+
+# Python's names of the common web encodings, which a page may declare. The page is untrusted, and Python also has codecs such as idna
+# or unicode_escape that are not encodings of web pages.
+WEB_CODECS = re.compile(r"utf-8|iso8859-\d+|cp(?:125\d|874|932|949)|koi8-[ru]|tis-620|gb2312|gbk|gb18030|big5(?:hkscs)?|euc_jp|shift_jis|iso2022_jp|euc_kr")
 
 
 class AnonymousAuth(AuthBase):
@@ -207,6 +213,15 @@ class _DeadlineAdapter(HTTPAdapter):
         return manager
 
 
+def _is_web_encoding(name):
+    """Whether a Content-Type may choose this charset. UTF-16 counts here only: a page that declares it in its HTML is not UTF-16."""
+    try:
+        codec = codecs.lookup(name).name
+    except (LookupError, ValueError):  # not a codec Python knows, or not a valid name
+        return False
+    return codec.startswith("utf-16") or WEB_CODECS.fullmatch(codec) is not None
+
+
 def read_response(call, *args, max_bytes=1048576, timeout=10, should_stop=None, **kwargs):
     """Read a prefix, never import ambient auth, and close every owned resource.
 
@@ -250,4 +265,8 @@ def read_response(call, *args, max_bytes=1048576, timeout=10, should_stop=None, 
             if response is not None:
                 response.close()
         response._content, response._content_consumed = bytes(body), True
+        # The target chooses the charset, and response.text decodes with it on every use. Some of Python's codecs raise an
+        # error that is not a RequestException, or take quadratic time. Requests also reads an unknown charset as UTF-8.
+        if isinstance(response.encoding, str) and not _is_web_encoding(response.encoding):
+            response.encoding = "utf-8"
         return response

@@ -1078,8 +1078,7 @@ release that contains it.
 ## AUTOPWN-SA-2026-025 — A page that the HTML parser refuses aborts a scan
 
 - Assessed affected versions: **2.6.1** and **2.11.0**. Other versions not assessed.
-- Status: **fixed on the development branch, not yet released.** No released version
-  contains the fix; this entry will name the release that does.
+- Status: **fixed in v2.12.0** (2026-12-24). Fixed released version: **2.12.0**.
 - CWE-248; medium, availability only (no code execution, disclosure or persistence). The
   rating follows AUTOPWN-SA-2026-019: one hostile target ends the whole CLI run.
 - Prerequisite: a web scan of a target whose HTML an attacker controls. No sign-in or
@@ -1091,8 +1090,7 @@ release that contains it.
   versions of Python and Beautiful Soup. With the locked Beautiful Soup 4.13.4,
   `<![DATA[ x ]]>` is refused on Python 3.11.9, a page that ends with `&#0f` on 3.14.4, and
   a character reference of 5,000 digits on both (reproduced against a loopback server).
-- Mitigation: upgrade once a release contains the fix. Until then, scan targets in separate
-  runs so that one site cannot end the scan of the others.
+- Mitigation: upgrade to 2.12.0. On an affected version, scan targets in separate runs so that one site cannot end the scan of the others.
 - Source: `link_finder` in `autopwn_suite/web/crawler.py`, `inspect_content` in
   `autopwn_suite/web/content.py`, `_controlled_url` in `autopwn_suite/web/probes.py` and
   `_active_code` in `autopwn_suite/web/xss.py`.
@@ -1106,6 +1104,38 @@ release that contains it.
   Python's own parser. The dashboard reports a replay of such a page as inconclusive; a
   downloaded PoC script can end with a traceback.
 - Found while testing the crawler's fuzz test of #219.
+
+## AUTOPWN-SA-2026-026 — A Content-Type header aborts a scan
+
+- Assessed affected versions: **2.0.0** to **2.11.1-rc.1** (every release tag: its crawler or its
+  web checks were run against a loopback server). Earlier versions not assessed.
+- Status: **fixed in v2.12.0** (2026-12-24). Fixed released version: **2.12.0**.
+- CWE-248; medium, availability only (no code execution, disclosure or persistence). The
+  rating follows AUTOPWN-SA-2026-025, which has the same effect.
+- Prerequisite: a web scan of a target whose response headers an attacker controls. No sign-in
+  or credential is needed.
+- Impact: a target chooses the charset that its response is decoded with. Python's `undefined`
+  and `idna` codecs raise `UnicodeError` and a name with a NUL raises `ValueError`, and
+  `requests` 2.33.0 raises `AttributeError` for `Content-Type: text/html; charset` (no `=`).
+  None of them is a `RequestException`, so they left the web checks. A CLI scan ended with a
+  traceback: later targets were not scanned and no report was saved (reproduced with 2.11.1-rc.1
+  and Nmap on two loopback targets; for earlier versions read from the exit path). In the
+  dashboard the remaining web checks of that endpoint were lost and it was marked partial
+  (reproduced for the `AttributeError`). The `punycode`
+  codec raised nothing but takes time quadratic in the size of the page (5 seconds for
+  320 KB), for every check that reads the page.
+- Mitigation: upgrade to 2.12.0. A newer `requests` avoids only the `AttributeError`. On an
+  affected version, scan targets in separate runs so that one site cannot end the scan of the
+  others.
+- Source: `read_response` in `autopwn_suite/web/transport.py`, which every web check and the
+  replay of a recorded check use.
+- Fix: a charset that is not a common web encoding is read as UTF-8, as `requests` already does
+  for an unknown name. The minimum is `requests` 2.33.1, which contains the upstream fix for
+  the `AttributeError` (psf/requests#6646), and the lockfile holds 2.34.2. Regression: the
+  charset and Content-Type tests in `tests/unit/test_web_http.py`, and
+  `test_no_charset_in_a_content_type_stops_reading_a_response` in
+  `tests/unit/test_fuzz_inputs.py`.
+- Reported by @and910805, privately and in #220.
 
 ## Local fix validation — 2026-10-16
 

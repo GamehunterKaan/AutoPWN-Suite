@@ -5,10 +5,12 @@
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import zipfile
 from pathlib import Path
 
@@ -128,7 +130,7 @@ def test_notes_credit_the_pull_requests_merged_since_the_previous_release(source
         "- @dependabot made their first contribution in #3\n\n"
         f"**Full Changelog**: {release.REPOSITORY_URL}/compare/v2.6.1...v2.7.0\n")
     changelog = "## [2.7.0]\n### Functional changes\nA.\n### Security changes\nB.\n"
-    signing = "\n" + release.CODE_SIGNING_NOTES
+    signing = "\n" + (release.CODE_SIGNING_NOTES if release.STABLE_RELEASES_SIGNED else release.UNSIGNED_NOTES)
     assert release.release_notes(changelog, "v2.7.0", contributors).endswith("\nB.\n\n" + contributors + signing)
     written = changelog + "### Contributors\nThanks, Alice.\n"
     assert release.release_notes(written, "v2.7.0", contributors).endswith("### Contributors\nThanks, Alice.\n" + signing)
@@ -393,9 +395,11 @@ def test_current_version_has_matching_release_notes_and_runtime_version():
     # Needs a '## [<version>]' section with non-empty Functional and Security notes, as the release workflow does.
     notes = release.release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"), f"v{version}")
     assert notes.startswith(f"# AutoPWN Suite v{version}")
-    # SignPath Foundation's attribution, which every release page must show.
-    assert ("Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by "
-            "[SignPath Foundation](https://signpath.org/)") in notes
+    # Every release page shows SignPath Foundation's attribution, or says that its Windows binary is not signed.
+    attribution = ("Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by "
+                   "[SignPath Foundation](https://signpath.org/)")
+    signed = release.STABLE_RELEASES_SIGNED or "-" in version
+    assert (attribution in notes) == signed and ("has no Authenticode signature" in notes) != signed
     assert "#code-signing-policy" in notes and "\n## Code signing policy\n" in (root / "README.md").read_text(encoding="utf-8")
 
 
@@ -493,6 +497,10 @@ def test_only_the_authenticode_job_holds_the_signpath_token_and_nothing_publishe
     assert 'then slug=release-signing; else slug=test-signing; fi' in job
     assert "python scripts/authenticode.py $unsigned $signed" in job and "python scripts/smoke_install.py" in job
     assert "CN=SignPath Foundation" in job and "$signature.Status -ne 'Valid'" in job
+    # Only the reviewed switch lets a stable release through unsigned, and the release notes follow the same switch.
+    assert f"STABLE_RELEASES_SIGNED: '{str(release.STABLE_RELEASES_SIGNED).lower()}'\n" in job
+    assert job.count("if: steps.policy.outputs.slug != 'unsigned'\n") == 3
+    assert job.count("if: steps.policy.outputs.slug == 'unsigned'\n") == 1
     # Nothing is pushed or signed with Cosign before the signed binary passed those checks, and the Cosign job
     # publishes the file whose hash the authenticode job reported.
     for name in ("push", "sign"):
@@ -501,6 +509,21 @@ def test_only_the_authenticode_job_holds_the_signpath_token_and_nothing_publishe
     assert sign.index('rm "assets/autopwn-suite-$RELEASE_TAG-windows-amd64.exe"') < sign.index("name: authenticode-windows-amd64")
     assert 'echo "$SIGNED_SHA256  assets/autopwn-suite-$RELEASE_TAG-windows-amd64.exe" | sha256sum --check --strict' in sign
     assert sign.index("sha256sum --check") < sign.index("release_assets.py manifest")
+
+
+@pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="Needs bash")
+@pytest.mark.parametrize("version,signed,slug", [
+    ("2.12.0", "false", "unsigned"), ("2.12.0", "true", "release-signing"), ("2.12.0", "", "unsigned"),
+    ("2.12.0-rc.1", "false", "test-signing"), ("2.12.0-rc.1", "true", "test-signing"),
+])
+def test_the_signing_policy_follows_the_version_and_the_switch(tmp_path, version, signed, slug):
+    workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/publish-docker.yml").read_text(encoding="utf-8")
+    script = workflow.split("      - name: Choose the signing policy\n", 1)[1].split("        run: |\n", 1)[1].split("      - uses:", 1)[0]
+    output = tmp_path / "output"
+    subprocess.run(["bash", "-c", textwrap.dedent(script)], check=True,
+                   env={**os.environ, "VERSION": version, "STABLE_RELEASES_SIGNED": signed, "GITHUB_OUTPUT": str(output)})
+    assert output.read_text().splitlines() == [f"slug={slug}", f"name=autopwn-suite-v{version}-windows-amd64.exe"]
+
 
 def test_pypi_deployment_link_is_the_version_page_without_the_tag_prefix():
     """PyPI addresses a release as /project/autopwn-suite/2.7.0/; the tag is v2.7.0."""
