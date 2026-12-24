@@ -43,6 +43,9 @@ run uses its `security-events: write` to upload. For pull requests, including th
 the results travel as an artifact and a handler from protected main (`codeql-upload.yml`) holds
 `security-events: write` to upload them to code scanning; it holds no secret, never checks out
 pull request code and validates the artifact as data.
+The retry workflow (`retry-missing-runners.yml`) holds `actions: write` to rerun install smoke jobs of
+`main` and `dev` that never got a runner; it runs hourly from protected main, checks out no code and
+holds no secret.
 The non-author human approval is enforced by branch protection on `main`
 (one approving review, stale approvals dismissed on new commits, approval of the
 most recent push required, administrators included). Workflows cannot approve
