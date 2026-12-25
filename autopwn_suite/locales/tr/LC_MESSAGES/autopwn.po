@@ -2428,6 +2428,26 @@ msgstr "Üretici:"
 msgid "Vulnerabilities"
 msgstr "Zafiyetler"
 
+#: autopwn_suite/web_ui.py:1288
+#, fuzzy
+msgid "Web findings"
+msgstr "Web bulguları"
+
+#: autopwn_suite/web_ui.py:1284
+#, fuzzy
+msgid "URL"
+msgstr "URL"
+
+#: autopwn_suite/web_ui.py:1274
+#, fuzzy
+msgid "Parameter"
+msgstr "Parametre"
+
+#: autopwn_suite/web_ui.py:1265
+#, fuzzy
+msgid "Finding"
+msgstr "Bulgu"
+
 #: autopwn_suite/web_ui.py:1279
 #, fuzzy, python-brace-format
 msgid "[*] Email notification failed: {error}"
