@@ -80,6 +80,13 @@ def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, shoul
     return nm.all_hosts(up_only=True)
 
 
+def nmap_seconds(value) -> str:
+    """A time for an Nmap option. Nmap refuses a bare number of 10000 or more, so seconds get their unit; a value that
+    already has one, such as "15s" or "5m", stays as it is."""
+    text = str(value)
+    return text if text[-1:].isalpha() else f"{text}s"
+
+
 # run a port scan on target using nmap
 class PortScanFailed(SystemExit):
     """Nmap could not scan a target. Uncaught it still ends the run with the message and status 1; the CLI
@@ -115,7 +122,7 @@ def PortScan(
             base_flags = default_scan + [
                 "-sV",
                 "--host-timeout",
-                str(host_timeout),
+                nmap_seconds(host_timeout),
                 "-Pn",
                 *os_scan,
                 "-T",
@@ -136,7 +143,7 @@ def PortScan(
                 [
                     "-sV",
                     "--host-timeout",
-                    str(host_timeout),
+                    nmap_seconds(host_timeout),
                     "-Pn",
                     "-T",
                     str(scanspeed),

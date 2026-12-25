@@ -308,9 +308,9 @@ def email_commands(body):
 @pytest.mark.unit
 @pytest.mark.parametrize("root, technique, command", [
     # The dashboard always sends a scan technique; without root the scanner drops it and -O.
-    (False, "-sS", "nmap 192.0.2.1 -sV --host-timeout 240 -Pn -T 3"),
+    (False, "-sS", "nmap 192.0.2.1 -sV --host-timeout 240s -Pn -T 3"),
     # As root the chosen technique replaces -sS instead of being added after it, and -O runs once.
-    (True, "-sT", "nmap 192.0.2.1 -sV --host-timeout 240 -Pn -O -T 3 -sT"),
+    (True, "-sT", "nmap 192.0.2.1 -sV --host-timeout 240s -Pn -O -T 3 -sT"),
 ])
 def test_email_shows_the_nmap_command_that_ran(dashboard, monkeypatch, root, technique, command):
     # Without the executable path and the options the scanner adds for its own output and progress.
@@ -331,8 +331,8 @@ def test_email_of_a_web_only_scan_shows_no_nmap_command(dashboard, monkeypatch):
 @pytest.mark.parametrize("os_detection, command", [
     # #157: the dashboard's OS Detection checkbox had no effect. As root the scanner always added -O, so an unticked
     # box still sent OS fingerprinting probes; ticking it only gave Nmap a second one.
-    (True, "nmap 192.0.2.1 -sV --host-timeout 240 -Pn -O -T 3 -sT"),
-    (False, "nmap 192.0.2.1 -sV --host-timeout 240 -Pn -T 3 -sT"),
+    (True, "nmap 192.0.2.1 -sV --host-timeout 240s -Pn -O -T 3 -sT"),
+    (False, "nmap 192.0.2.1 -sV --host-timeout 240s -Pn -T 3 -sT"),
 ])
 def test_os_detection_checkbox_decides_whether_the_scan_sends_os_probes(dashboard, monkeypatch, os_detection, command):
     wu, _ = dashboard
