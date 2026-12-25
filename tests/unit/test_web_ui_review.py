@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -334,7 +334,7 @@ def test_loading_profiles_saved_with_nmap_options_keeps_them_and_a_copy_of_the_f
     assert "--script banner" not in caplog.text  # the log carries counts and file names, not their content
     wu_review._load_profiles()  # a restart does not pile up copies of the same file
     assert list(path.parent.glob(path.name + ".corrupt-*")) == kept
-    wu_review._save_profiles()
+    wu_review._store_profiles(wu_review._profiles)
     assert kept[0].read_text(encoding="utf-8") == original
 
 
@@ -571,3 +571,119 @@ def test_run_scan_reports_database_unavailable_directly(wu_review, monkeypatch):
     assert job.error == msg
     assert any(msg in entry["msg"] for entry in wu_review._log_history if entry.get("scan_id") == job.id)
 
+
+def _stores(wu):
+    """What runs now, and what a restart would load."""
+    files = [json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+             for path in (wu._PROFILES_FILE, wu._SCHEDULES_FILE)]
+    return json.loads(json.dumps([wu._profiles, wu._schedules])), files
+
+
+def _failing_writes(wu, monkeypatch, *failing):
+    """Make the numbered `_write_json` calls fail (all of them by default) and return the names of the files written to."""
+    write, calls = wu._write_json, []
+
+    def fake(path, data):
+        calls.append(path.name)
+        if not failing or len(calls) in failing:
+            raise OSError("disk full")
+        write(path, data)
+
+    monkeypatch.setattr(wu, "_write_json", fake)
+    return calls
+
+
+@pytest.mark.parametrize("method, route, body", [
+    ("POST", "/api/profiles", {"name": "New"}),
+    ("PUT", "/api/profiles/{profile}", {"name": "Renamed"}),
+    ("PUT", "/api/profiles/{profile}", {"web_options": {"checks": {"sqli": False}}}),
+    ("PUT", "/api/profiles/{profile}", {"scan_web": True, "scan_ports": False}),  # turns the CIDR schedule off
+    ("DELETE", "/api/profiles/{profile}", None),
+    ("DELETE", "/api/profiles/{unused}", None),
+    ("POST", "/api/schedules", {"target": "192.0.2.11", "profile_id": "{profile}"}),
+    ("PUT", "/api/schedules/{schedule}", {"target": "192.0.2.12"}),
+    ("PUT", "/api/schedules/{schedule}", {"enabled": False}),
+    ("DELETE", "/api/schedules/{schedule}", None),
+])
+def test_a_change_that_cannot_be_saved_does_not_take_effect(client_review, wu_review, monkeypatch, method, route, body):
+    ids = {"profile": _profile(client_review), "unused": _profile(client_review)}
+    ids["schedule"] = client_review.post("/api/schedules", json={
+        "target": "192.0.2.0/24", "profile_id": ids["profile"]}).get_json()["id"]
+    wu_review._schedule_last_run[ids["schedule"]] = last_run = datetime.now(timezone.utc)
+    before = _stores(wu_review)
+    assert before[0] == before[1]
+    client_review.application.config["PROPAGATE_EXCEPTIONS"] = False
+    body = {key: value.format(**ids) if isinstance(value, str) else value for key, value in body.items()} if body else None
+
+    with monkeypatch.context() as patched:
+        calls = _failing_writes(wu_review, patched)
+        assert client_review.open(route.format(**ids), method=method, json=body).status_code == 500
+        assert calls  # the request got as far as saving
+    assert _stores(wu_review) == before
+    assert wu_review._schedule_last_run == {ids["schedule"]: last_run}
+    assert not [entry for entry in wu_review._log_history if "Disabled after" in entry["msg"]]
+
+    # The same request works once the file can be written, and running and saved data agree.
+    assert client_review.open(route.format(**ids), method=method, json=body).status_code in (200, 201)
+    running, saved = _stores(wu_review)
+    assert running == saved != before[0]
+
+
+@pytest.mark.parametrize("method, body", [("PUT", {"scan_web": True, "scan_ports": False}), ("DELETE", None)])
+@pytest.mark.parametrize("restored", [True, False])
+def test_a_profile_change_whose_second_file_fails(client_review, wu_review, monkeypatch, caplog, method, body, restored):
+    """The schedules are written first. When the profiles then cannot be, the schedules are put back; when even that
+    fails they stay off, in memory as in the file."""
+    profile_id = _profile(client_review)
+    schedule_id = client_review.post("/api/schedules", json={
+        "target": "192.0.2.0/24", "profile_id": profile_id}).get_json()["id"]
+    before = _stores(wu_review)
+    client_review.application.config["PROPAGATE_EXCEPTIONS"] = False
+    calls = _failing_writes(wu_review, monkeypatch, *((2,) if restored else (2, 3)))
+    assert client_review.open(f"/api/profiles/{profile_id}", method=method, json=body).status_code == 500
+    schedules, profiles = wu_review._SCHEDULES_FILE.name, wu_review._PROFILES_FILE.name
+    assert calls == [schedules, profiles, schedules]
+    running, saved = _stores(wu_review)
+    assert running == saved
+    if restored:
+        assert running == before[0]
+    else:
+        assert running[0] == before[0][0] and running[1][schedule_id]["enabled"] is False
+    assert ("the schedules it turned off stay off (OSError)" in caplog.text) is not restored
+
+
+def _windows_error(code):
+    error = PermissionError(13, "in use")
+    error.winerror = code
+    return error
+
+
+@pytest.mark.parametrize("code", [5, 32])
+def test_a_save_waits_for_another_program_to_let_go_of_the_file(wu_review, monkeypatch, tmp_path, code):
+    target, replace, sleep = tmp_path / "data.json", wu_review.os.replace, Mock()
+    monkeypatch.setattr(wu_review.time, "sleep", sleep)
+    attempts = iter([_windows_error(code), _windows_error(code), None])
+
+    def held_twice(source, destination):
+        error = next(attempts)
+        if error:
+            raise error
+        replace(source, destination)
+
+    monkeypatch.setattr(wu_review.os, "replace", held_twice)
+    wu_review._write_json(target, {"saved": True})
+    assert json.loads(target.read_text(encoding="utf-8")) == {"saved": True}
+    assert sleep.call_args_list == [call(0.05), call(0.1)]
+
+
+@pytest.mark.parametrize("code, attempts", [(32, 5), (None, 1)])  # None: a missing permission, which waiting cannot fix
+def test_a_save_that_stays_refused_fails_and_leaves_no_temporary_file(wu_review, monkeypatch, tmp_path, code, attempts):
+    target, sleep = tmp_path / "data.json", Mock()
+    target.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(wu_review.time, "sleep", sleep)
+    refused = Mock(side_effect=_windows_error(code))
+    monkeypatch.setattr(wu_review.os, "replace", refused)
+    with pytest.raises(PermissionError):
+        wu_review._write_json(target, {"saved": True})
+    assert refused.call_count == attempts and sum(waited.args[0] for waited in sleep.call_args_list) <= 0.5
+    assert target.read_text(encoding="utf-8") == "{}" and not list(tmp_path.glob(".data.json.*"))

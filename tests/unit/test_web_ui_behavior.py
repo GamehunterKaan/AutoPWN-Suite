@@ -654,7 +654,7 @@ scans={a:{id:'a',target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00
 renderScans();
 const cards=nodes.get('tc-scans').children;
 const first=cards[0].children[0].innerHTML, second=cards[1].children[0].innerHTML;
-assert.match(first,/nmap 192.0.2.1 -sU -sV --host-timeout 90 -Pn -O -T 4 -p 53,161 --version-intensity 3/);
+assert.match(first,/nmap 192.0.2.1 -sU -sV --host-timeout 90s -Pn -O -T 4 -p 53,161 --version-intensity 3/);
 assert.equal((first.match(/-sU/g)||[]).length,1);
 assert.match(second,/nmap 192.0.2.2 -sS -sV .* --version-intensity 0/);
 assert.doesNotMatch(second,/script|banner/);   // free text in an old job's settings is never shown as a command

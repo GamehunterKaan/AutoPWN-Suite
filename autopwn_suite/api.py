@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Type, Union
 
 from autopwn_suite.nist_search import VulnerabilityLookup, each_lookup, searchCPE, searchCVE
 from autopwn_suite.nmap_backend import PortScanner
-from autopwn_suite.scanner import HostTimedOut, InitHostInfo, ResolveScanHosts
+from autopwn_suite.scanner import HostTimedOut, InitHostInfo, ResolveScanHosts, nmap_seconds
 from autopwn_suite.searchvuln import FindVulnerabilities, GenerateKeyword
 from autopwn_suite.utils import fake_logger, is_root
 
@@ -52,7 +52,7 @@ class AutoScanner:
 
         if host_timeout:
             scan_args.append("--host-timeout")
-            scan_args.append(str(host_timeout))
+            scan_args.append(nmap_seconds(host_timeout))
 
         if scan_speed is not None and scan_speed in range(0, 6):
             scan_args.append("-T")

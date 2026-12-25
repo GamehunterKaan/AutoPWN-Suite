@@ -18,7 +18,7 @@ function _buildNmapBase(target, mode, speed, to, technique, osDetection) {
   const scanType = technique || '-sS';
   // -O sits where the scanner puts it, between -Pn and -T, and only when OS detection is on.
   const os = osDetection ? ' -O' : '';
-  let cmd = `nmap ${target} ${scanType} -sV --host-timeout ${to} -Pn${os} -T ${speed}`;
+  let cmd = `nmap ${target} ${scanType} -sV --host-timeout ${to}s -Pn${os} -T ${speed}`;
   if (mode === 'evade') cmd += ' -f -g 53 --data-length 10';
   return cmd;
 }

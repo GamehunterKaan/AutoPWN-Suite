@@ -257,7 +257,15 @@ a copy as below. Since v2.6.1, `AUTOPWN_NIST_API_KEY_FILE`,
 corresponding stored values at use time and are never written to the settings
 file. Email keys are `enabled,smtp_host,smtp_port,username,password,from_addr,
 to_addr,on_complete,on_error,on_vuln_found`. Webhook keys are
-`enabled,url,on_complete,on_error,on_vuln_found`. Treat all notification
+`enabled,url,on_complete,on_error,on_vuln_found`. `on_vuln_found` sends when the scan
+found a CVE or, since the release after 2.12.0, a web finding of medium severity or
+higher; lower ones, such as a missing response header, do not trigger it. The webhook's
+JSON object has `event,scan_id,target,host_count,vuln_count,web_finding_count,
+started_at,finished_at,error,timestamp`: `vuln_count` counts CVEs and `web_finding_count`
+(since the release after 2.12.0) web findings of every severity. Since the same release
+the email lists the web findings of each host with severity, title, URL, parameter and
+evidence, every query value shown as `REDACTED`; a query part without `=` that was
+probed appears as the parameter name. Treat all notification
 destinations and credentials as privileged configuration.
 Private SMTP certificate authorities must be trusted by the platform or supplied
 through Python's `SSL_CERT_FILE`/`SSL_CERT_DIR` trust configuration.
@@ -350,7 +358,7 @@ started, with the class of the exception.
   downloads; running one is a separate operator action.
 - CLI webhook delivery sends its report payload to the configured URL only (a redirect
   response is a failed delivery and is not followed); dashboard webhook delivery
-  sends JSON scan/test events and treats a redirect the same way; its event and the email subject and report show a URL target redacted as above. SMTP delivers MIME scan reports/test messages to
+  sends JSON scan/test events and treats a redirect the same way; its event and the email subject and report show a URL target redacted as above, as are the web findings that the email lists. SMTP delivers MIME scan reports/test messages to
   configured recipients. Inspect `autopwn_suite/report.py` and dashboard notification
   functions for payload details; only send to destinations you control/trust.
 - Distribution interfaces are GitHub releases (source archives and standalone binaries),

@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
+from autopwn_suite.nmap_backend import PortScanner
 from autopwn_suite.nmap_progress import ScanCancelled
 from autopwn_suite.scanner import (
     MAX_NOISE_HOSTS,
@@ -101,6 +102,16 @@ class TestPortScan:
         kwargs = mock_port_scanner.scan.call_args.kwargs
         assert "-sS" not in kwargs["arguments"]
         assert "-O" not in kwargs["arguments"]
+
+    @pytest.mark.parametrize("root", [True, False])
+    @pytest.mark.parametrize("host_timeout, argument", [(240, "240s"), (10000, "10000s"), (0, "0s"), ("15s", "15s"), ("3h", "3h")])
+    def test_port_scan_gives_the_host_timeout_a_unit(self, mock_port_scanner, root, host_timeout, argument):
+        """Nmap refuses a bare number of 10000 or more, so such a host timeout made every scan fail (#181)."""
+        with patch("autopwn_suite.scanner.is_root", return_value=root):
+            PortScan("127.0.0.1", MagicMock(), host_timeout=host_timeout)
+
+        arguments = mock_port_scanner.scan.call_args.kwargs["arguments"].split()
+        assert arguments[arguments.index("--host-timeout") + 1] == argument
 
     @pytest.mark.parametrize("technique", ["-sS", "-sA", "-sW", "-sM", "-sN", "-sF", "-sX"])
     @patch("autopwn_suite.scanner.is_root", return_value=False)
@@ -281,6 +292,25 @@ class TestResultParsing:
         AnalyseScanResults(mock_scanner_obj, mock_log, mock_rich_console, target_ip)
 
         mock_log.logger.assert_any_call("info", f"Target {target_ip} seems to be us.")
+
+    @pytest.mark.parametrize("root", [True, False])
+    @pytest.mark.parametrize("target_ip, ours", [
+        ("127.0.0.1", True), ("192.0.2.1", False), ("2001:db8::1", False), ("127.255.255.255", False),
+    ])
+    def test_only_an_address_of_this_machine_is_reported_as_us(self, mock_rich_console, root, target_ip, ours):
+        """With -Pn Nmap's reason is "user-set" for a host outside the local network, which was reported as us (#194)."""
+        mock_log = MagicMock()
+        nm = PortScanner("nmap")
+        nm.load_xml(
+            f'''<nmaprun><host><status state="up" reason="user-set" reason_ttl="0"/>
+            <address addr="{target_ip}" addrtype="{"ipv6" if ":" in target_ip else "ipv4"}"/></host>
+            <runstats><finished exit="success"/><hosts up="1" down="0" total="1"/></runstats></nmaprun>''')
+        assert nm[target_ip]["status"]["reason"] == "user-set"
+
+        with patch("autopwn_suite.scanner.is_root", return_value=root):
+            AnalyseScanResults(nm, mock_log, mock_rich_console, target_ip)
+
+        assert (call("info", f"Target {target_ip} seems to be us.") in mock_log.logger.call_args_list) is ours
 
     @patch("autopwn_suite.scanner.Table")
     def test_analyse_scan_results_table_content(self, mock_table_class, mock_nmap_result, mock_rich_console):

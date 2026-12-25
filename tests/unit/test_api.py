@@ -26,7 +26,7 @@ class TestAutoScanner:
         """Verify that scan arguments are created correctly."""
         args = scanner.CreateScanArgs(host_timeout=240, scan_speed=4, os_scan=False, nmap_args="-sC")
         assert "-sV" in args
-        assert "--host-timeout 240" in args
+        assert "--host-timeout 240s" in args
         assert "-T 4" in args
         assert "-O" not in args  # os_scan is False
         assert "-sC" in args
