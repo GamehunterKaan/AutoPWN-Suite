@@ -87,7 +87,7 @@ from autopwn_suite.text import printable
 from autopwn_suite.vulnerability_db import DatabaseInUse, DatabaseUnavailable, database_path, database_status, update_database
 from autopwn_suite.web.options import CHECKS as WEB_CHECKS
 from autopwn_suite.web.options import normalize_options
-from autopwn_suite.web.runtime import redact_target
+from autopwn_suite.web.runtime import redact_target, redact_text
 from autopwn_suite.web_auth import ACCOUNT_FILE, COOKIE, AccountStore, install_auth, show_credentials
 
 try:
@@ -552,6 +552,19 @@ def _load_settings() -> None:
         _save_settings()
 
 
+def _replace_file(source: Path, target: Path) -> None:
+    """Move a finished file into place. On Windows a virus scanner, an indexer or an editor can hold either file for
+    a moment, so its access denied (5) and sharing violation (32) are retried for half a second."""
+    for wait in (0.05, 0.1, 0.15, 0.2, None):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError as error:
+            if wait is None or getattr(error, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(wait)
+
+
 def _write_json(path: Path, data: dict) -> None:
     """Replace a complete JSON document; an interrupted save keeps the old one."""
     temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
@@ -563,7 +576,7 @@ def _write_json(path: Path, data: dict) -> None:
             json.dump(data, output, indent=2)
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temporary, path)
+        _replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -783,9 +796,12 @@ def _load_profiles() -> None:
         _profiles = {}
 
 
-def _save_profiles() -> None:
-    with _profiles_lock:
-        _write_json(_PROFILES_FILE, _profiles)
+def _store_profiles(updated: dict) -> None:
+    """Write the changed profiles, then publish them: a failed write must leave the running dashboard as it was.
+    The caller holds `_profiles_lock` and passes a new dictionary."""
+    global _profiles
+    _write_json(_PROFILES_FILE, updated)
+    _profiles = updated
 
 
 # ── Schedules persistence ─────────────────────────────────────────────────────
@@ -855,9 +871,32 @@ def _load_schedules() -> None:
         _schedule_last_run.clear()
 
 
+def _store_schedules(updated: dict) -> None:
+    """Write the changed schedules, then publish them, like `_store_profiles`. The caller holds `_schedules_lock`."""
+    global _schedules
+    _write_json(_SCHEDULES_FILE, updated)
+    _schedules = updated
+
+
 def _save_schedules() -> None:
+    """Save what the scheduler already recorded in memory: a started run or a disabled schedule holds without the file."""
     with _schedules_lock:
         _write_json(_SCHEDULES_FILE, _schedules)
+
+
+def _store_profiles_and_schedules(profiles: dict, schedules: dict) -> None:
+    """Store a profile change together with the schedules it turns off. The schedules go first, so an interruption
+    between the two files never leaves one enabled on a profile it was not checked against. The caller holds both locks."""
+    previous = _schedules
+    _store_schedules(schedules)
+    try:
+        _store_profiles(profiles)
+    except Exception:
+        try:
+            _store_schedules(previous)
+        except Exception as error:
+            logging.error("A profile change was not saved, and the schedules it turned off stay off (%s)", type(error).__name__)
+        raise
 
 
 # ── Per-scan job ──────────────────────────────────────────────────────────────
@@ -1262,6 +1301,7 @@ _NOTIFICATION_MESSAGES = (
     N_('Command:'),
     N_('Description'),
     N_('Error:'),
+    N_('Finding'),
     N_('Finished:'),
     N_('Host: {ip}'),
     N_('Hosts Discovered ({count})'),
@@ -1270,6 +1310,7 @@ _NOTIFICATION_MESSAGES = (
     N_('No open ports found.'),
     N_('OS:'),
     N_('Open Ports'),
+    N_('Parameter'),
     N_('Port'),
     N_('Product'),
     N_('Scan ID:'),
@@ -1279,12 +1320,24 @@ _NOTIFICATION_MESSAGES = (
     N_('Started:'),
     N_('Status:'),
     N_('Target:'),
+    N_('URL'),
     N_('Vendor:'),
     N_('Version'),
     N_('Vulnerabilities'),
+    N_('Web findings'),
     N_('[*] Email notification failed: {error}'),
     N_('[*] Webhook delivery failed: {error}'),
 )
+
+
+# Web finding severities, most severe first. The first three count as a vulnerability for "On vulnerabilities found".
+# Most advisories and observations are below them: missing headers, directory listings, an untrusted CA, a reflected Host.
+_WEB_SEVERITIES = ("critical", "high", "medium", "low", "info")
+
+
+def _vulnerabilities_found(hosts: list, web_findings: list) -> bool:
+    """Whether a finished scan is reported under "On vulnerabilities found"."""
+    return any(host["vulns"] for host in hosts) or any(row["severity"] in _WEB_SEVERITIES[:3] for row in web_findings)
 
 
 def _post_webhook(url, payload):
@@ -1310,7 +1363,7 @@ def _deliver_webhook(job: ScanJob) -> None:
         return
 
     hosts = job.hosts_list()
-    vuln_count = sum(len(h["vulns"]) for h in hosts)
+    web_findings = job.web_findings()
 
     # Send if ANY matching condition is enabled
     should_send = False
@@ -1318,7 +1371,7 @@ def _deliver_webhook(job: ScanJob) -> None:
         should_send = True
     if job.status in ("error", "partial") and cfg.get("on_error"):
         should_send = True
-    if vuln_count and cfg.get("on_vuln_found"):
+    if cfg.get("on_vuln_found") and _vulnerabilities_found(hosts, web_findings):
         should_send = True
     if not should_send:
         return
@@ -1328,7 +1381,8 @@ def _deliver_webhook(job: ScanJob) -> None:
         "scan_id":    job.id,
         "target":     job.public_target,
         "host_count": len(hosts),
-        "vuln_count": vuln_count,
+        "vuln_count": sum(len(h["vulns"]) for h in hosts),
+        "web_finding_count": len(web_findings),
         "started_at": job.started_at,
         "finished_at":job.finished_at,
         "error":      job.error,
@@ -1375,7 +1429,7 @@ def _deliver_email(job: ScanJob) -> None:
         return
 
     hosts     = job.hosts_list()
-    vuln_count = sum(len(h["vulns"]) for h in hosts)
+    web_findings = job.web_findings()
 
     # Send if ANY matching condition is enabled
     should_send = False
@@ -1383,7 +1437,7 @@ def _deliver_email(job: ScanJob) -> None:
         should_send = True
     if job.status in ("error", "partial") and cfg.get("on_error"):
         should_send = True
-    if vuln_count and cfg.get("on_vuln_found"):
+    if cfg.get("on_vuln_found") and _vulnerabilities_found(hosts, web_findings):
         should_send = True
     if not should_send:
         return
@@ -1460,7 +1514,7 @@ def _deliver_email(job: ScanJob) -> None:
                 for p in h.get("ports", []):
                     html += f"<tr><td>{_e(str(p.get('port','')))}</td><td>{_e(p.get('service',''))}</td><td>{_e(p.get('product',''))}</td><td>{_e(p.get('version',''))}</td></tr>\n"
                 html += "</table>\n"
-            else:
+            elif job.config.get("scan_ports", True):  # a web-only scan did not look for ports
                 html += f'<p>{tr("No open ports found.")}</p>\n'
 
             vulns = h.get("vulns", [])
@@ -1471,6 +1525,18 @@ def _deliver_email(job: ScanJob) -> None:
                     sev = _e(v.get("severity", "unknown").lower())
                     html += (f"<tr><td>{_e(v.get('cve',''))}</td><td class=\"sev-{sev}\">{_e(v.get('severity', '').upper())}</td>"
                              f"<td>{_e(str(v.get('cvss', '—')))}</td><td>{_e(v.get('description',''))}</td></tr>\n")
+                html += "</table>\n"
+
+            # The mail leaves the dashboard, so every query value is redacted as in the target above. The evidence is the
+            # scanner's own sentence; it tells apart findings that share a title, such as two missing headers.
+            rows = [row for row in web_findings if row["host"] == h.get("ip")]
+            if rows:
+                html += (f'<h4>{tr("Web findings")}</h4><table><tr><th>{tr("Severity")}</th><th>{tr("Finding")}</th>'
+                         f'<th>{tr("URL")}</th><th>{tr("Parameter")}</th><th>{tr("Description")}</th></tr>\n')
+                for row in sorted(rows, key=lambda row: _WEB_SEVERITIES.index(row["severity"])):
+                    html += (f"<tr><td class=\"sev-{_e(row['severity'])}\">{_e(row['severity'].upper())}</td><td>{_e(row['title'])}</td>"
+                             f"<td>{_e(redact_target(row['url']))}</td><td>{_e(row['parameter'] or '—')}</td>"
+                             f"<td>{_e(redact_text(row['evidence']))}</td></tr>\n")
                 html += "</table>\n"
             html += '<hr style="border:0; border-top:2px dashed #eee; margin:30px 0;">\n'
     else:
@@ -2009,8 +2075,8 @@ def _profile_config(body, existing=None):
     return config
 
 
-def _schedule_data(body, existing=None):
-    """Validate the full merged record before changing a saved schedule."""
+def _schedule_data(body, existing=None, profiles=None):
+    """Validate the full merged record before changing a saved schedule, against `profiles` when they are not published yet."""
     if not isinstance(body, dict):
         raise ValueError("Schedule must be an object")
     for record in (existing or {}, body):  # a schedule uses its profile's settings and carries no Nmap options of its own
@@ -2028,7 +2094,7 @@ def _schedule_data(body, existing=None):
         raise ValueError("'target' must be a string")
     result["target"] = result["target"].strip()
     profile_id = result.get("profile_id")
-    profile = _profiles.get(profile_id, {}) if isinstance(profile_id, str) else {}
+    profile = (_profiles if profiles is None else profiles).get(profile_id, {}) if isinstance(profile_id, str) else {}
     target_error = _validate_job_target(result["target"], profile.get("config", {}))
     if target_error:
         raise ValueError(target_error)
@@ -2853,8 +2919,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             "config": config,
         }
         with _profiles_lock:
-            _profiles[pid] = profile
-        _save_profiles()
+            _store_profiles({**_profiles, pid: profile})
         return jsonify(profile), 201
 
     @app.route("/api/profiles/<pid>", methods=["PUT"])
@@ -2882,48 +2947,49 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
                 p["config"] = _profile_config(body, stored)
             except ValueError as error:
                 return jsonify(_refusal_body(error, "Invalid scan configuration", "invalid_scan_config")), 400
-            _profiles[pid] = p
+            profiles = {**_profiles, pid: p}
             # A schedule that no longer validates against the edited profile (a CIDR target on a
             # web-only profile, say) would fail every minute; turn it off now, as a delete does. So is
             # every schedule of a profile that lost stored Nmap options: it would run without them.
             cause = "a profile edit that removed its stored Nmap options" if dropped else "a profile edit"
-            disabled = []
+            disabled = {}
             with _schedules_lock:
-                for schedule in _schedules.values():
+                for sid, schedule in _schedules.items():
                     if not (isinstance(schedule, dict) and schedule.get("profile_id") == pid and schedule.get("enabled") is True):
                         continue
                     if not dropped:
                         try:
-                            _schedule_data(schedule)
+                            _schedule_data(schedule, profiles=profiles)
                             continue
                         except ValueError:
                             pass
-                    schedule["enabled"] = False
-                    disabled.append(str(schedule.get("name") or str(schedule.get("id", ""))[:8]))
-                    _log_schedule_disabled(schedule, cause)
-        _save_profiles()
+                    disabled[sid] = {**schedule, "enabled": False}
+                if disabled:
+                    _store_profiles_and_schedules(profiles, {**_schedules, **disabled})
+                else:
+                    _store_profiles(profiles)
         if disabled:
-            _save_schedules()
-            _scheduler_note("warning", f"[*] Disabled after {cause}: {', '.join(disabled)}. "
+            for schedule in disabled.values():
+                _log_schedule_disabled(schedule, cause)
+            names = ", ".join(str(schedule.get("name") or str(schedule.get("id", ""))[:8]) for schedule in disabled.values())
+            _scheduler_note("warning", f"[*] Disabled after {cause}: {names}. "
                             + ("Check the profile's settings, then enable the schedule again." if dropped
                                else "Edit the schedule and enable it again."))
         return jsonify(p)
 
     @app.route("/api/profiles/<pid>", methods=["DELETE"])
     def api_profiles_delete(pid):
-        disabled = False
         with _profiles_lock:
             if pid not in _profiles:
                 return jsonify({"error": "Profile not found", "code": "profile_not_found"}), 404
-            del _profiles[pid]
+            profiles = {key: value for key, value in _profiles.items() if key != pid}
             with _schedules_lock:
-                for schedule in _schedules.values():
-                    if isinstance(schedule, dict) and schedule.get("profile_id") == pid:
-                        schedule["enabled"] = False
-                        disabled = True
-        _save_profiles()
-        if disabled:
-            _save_schedules()
+                disabled = {sid: {**schedule, "enabled": False} for sid, schedule in _schedules.items()
+                            if isinstance(schedule, dict) and schedule.get("profile_id") == pid}
+                if disabled:
+                    _store_profiles_and_schedules(profiles, {**_schedules, **disabled})
+                else:
+                    _store_profiles(profiles)
         return jsonify({"ok": True})
 
     # ── Schedules ──
@@ -2950,8 +3016,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             if schedule["profile_id"] not in _profiles:
                 return jsonify({"error": "Profile not found", "code": "profile_not_found"}), 400
             with _schedules_lock:
-                _schedules[sid] = schedule
-        _save_schedules()
+                _store_schedules({**_schedules, sid: schedule})
         return jsonify(schedule), 201
 
     @app.route("/api/schedules/<sid>", methods=["PUT"])
@@ -2976,8 +3041,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
                         old.get(key) != s.get(key) for key in ("type", "time_utc", "weekday"))):
                     # A slot that passed before this change is not owed a catch-up run (see _slot_due).
                     s["armed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                _schedules[sid] = s
-        _save_schedules()
+                _store_schedules({**_schedules, sid: s})
         return jsonify(s)
 
     @app.route("/api/schedules/<sid>", methods=["DELETE"])
@@ -2985,10 +3049,9 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         with _schedules_lock:
             if sid not in _schedules:
                 return jsonify({"error": "Schedule not found", "code": "schedule_not_found"}), 404
-            del _schedules[sid]
+            _store_schedules({key: value for key, value in _schedules.items() if key != sid})
         with _schedule_last_run_lock:
             _schedule_last_run.pop(sid, None)
-        _save_schedules()
         return jsonify({"ok": True})
 
     return app

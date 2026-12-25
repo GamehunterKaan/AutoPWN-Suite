@@ -1939,6 +1939,22 @@ msgstr ""
 msgid "Vulnerabilities"
 msgstr ""
 
+#: autopwn_suite/web_ui.py:1288
+msgid "Web findings"
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1284
+msgid "URL"
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1274
+msgid "Parameter"
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1265
+msgid "Finding"
+msgstr ""
+
 #: autopwn_suite/web_ui.py:1279
 #, python-brace-format
 msgid "[*] Email notification failed: {error}"

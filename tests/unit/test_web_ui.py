@@ -293,7 +293,7 @@ class TestSettings:
         previous = wu.os.umask(0o022)
         try:
             wu._load_settings()  # writes the defaults
-            wu._save_profiles()
+            wu._store_profiles(wu._profiles)
             wu._save_schedules()
         finally:
             wu.os.umask(previous)
@@ -770,7 +770,7 @@ class TestProfiles:
     def test_save_and_reload(self, wu, tmp_path):
         wu._load_profiles()
         wu._profiles["p1"] = {"id": "p1", "name": "Test", "config": {"speed": 3}}
-        wu._save_profiles()
+        wu._store_profiles(wu._profiles)
         wu._profiles = {}
         wu._load_profiles()
         assert wu._profiles["p1"]["name"] == "Test"
@@ -2860,7 +2860,7 @@ class TestSettingsLoadError:
         kept = list(path.parent.glob(path.name + ".corrupt-*"))
         assert len(kept) == 1 and kept[0].read_text(encoding="utf-8") == "{truncated"
         assert path.name in caplog.text and kept[0].name in caplog.text
-        getattr(wu, f"_save_{kind}")()  # the first save used to destroy the only copy
+        getattr(wu, f"_store_{kind}")(getattr(wu, f"_{kind}"))  # the first save used to destroy the only copy
         assert kept[0].read_text(encoding="utf-8") == "{truncated"
 
     @pytest.mark.parametrize("kind", ["profiles", "schedules"])
@@ -2873,7 +2873,7 @@ class TestSettingsLoadError:
         kept = list(path.parent.glob(path.name + ".corrupt-*"))
         assert len(kept) == 1 and kept[0].read_text(encoding="utf-8") == original
         assert "Skipped 1 invalid entries" in caplog.text and kept[0].name in caplog.text
-        getattr(wu, f"_save_{kind}")()
+        getattr(wu, f"_store_{kind}")(getattr(wu, f"_{kind}"))
         assert sorted(json.loads(path.read_text(encoding="utf-8"))) == ["a", "c"]
         assert kept[0].read_text(encoding="utf-8") == original
 
@@ -2924,6 +2924,76 @@ class TestEmailFlagDedup:
 # ═══════════════════════════════════════════════════════════════════════════════
 # Email vuln_found trigger
 # ═══════════════════════════════════════════════════════════════════════════════
+
+class TestWebFindingNotifications:
+    """Web findings are vulnerabilities too: they trigger "On vulnerabilities found" and are reported (#176)."""
+
+    @staticmethod
+    def _job(wu, *severities, **config):
+        from autopwn_suite.web.findings import finding
+        from autopwn_suite.web.runtime import ScanContext
+        job = wu.ScanJob("web1", "http://shop.test/", {"scan_web": True, "scan_ports": False, **config})
+        job.get_or_create_host("shop.test")
+        with ScanContext("http://shop.test/", MagicMock()).activate():
+            for number, severity in enumerate(severities):
+                job.add_web_finding("shop.test", "http://shop.test/", finding(
+                    "SQLI", f"http://shop.test/item{number}?q=private-value", f"<b>{number}</b> at http://shop.test/?r=private-value",
+                    severity=severity, parameter=f"<q{number}>"))
+        job.mark_done()
+        return job
+
+    @staticmethod
+    def _webhook(wu, job, **events):
+        wu._load_settings()
+        wu._settings["webhook"] = {"enabled": True, "url": "http://example.com/hook",
+                                   "on_complete": False, "on_error": False, "on_vuln_found": False, **events}
+        with patch.object(wu, "_post_webhook") as post:
+            wu._send_webhook(job)
+        return [call.args[1] for call in post.call_args_list]
+
+    @staticmethod
+    def _email(wu, job, **events):
+        import email
+        wu._load_settings()
+        wu._settings["email"] = {"enabled": True, "smtp_host": "smtp.test.com", "smtp_port": 587, "from_addr": "f@t.com",
+                                 "to_addr": "t@t.com", "on_complete": False, "on_error": False, "on_vuln_found": False, **events}
+        server = MagicMock()
+        with patch.object(wu, "_smtp_connection") as connection:
+            connection.return_value.__enter__ = Mock(return_value=server)
+            connection.return_value.__exit__ = Mock(return_value=False)
+            wu._send_email(job)
+        return [next(part.get_payload(decode=True).decode("utf-8") for part in email.message_from_string(call.args[2]).walk()
+                     if part.get_content_type() == "text/html") for call in server.sendmail.call_args_list]
+
+    @pytest.mark.parametrize("severities, sent", [
+        (["critical"], 1), (["high"], 1), (["medium"], 1), (["info", "low", "medium"], 1), (["low", "info"], 0), ([], 0)])
+    def test_a_medium_or_higher_finding_triggers_on_vulnerabilities_found(self, wu, severities, sent):
+        job = self._job(wu, *severities)
+        assert len(self._webhook(wu, job, on_vuln_found=True)) == len(self._email(wu, job, on_vuln_found=True)) == sent
+        assert self._webhook(wu, job) == self._email(wu, job) == []  # not when the option is off
+
+    def test_the_webhook_counts_web_findings_apart_from_cves(self, wu):
+        job = self._job(wu, "high", "low")
+        job.get_or_create_host("192.0.2.1")["vulns"] = [{"cve": "CVE-2024-0001"}]
+        payload, = self._webhook(wu, job, on_complete=True)
+        assert (payload["vuln_count"], payload["web_finding_count"], payload["host_count"]) == (1, 2, 2)
+
+    def test_the_email_lists_the_findings_of_each_host(self, wu):
+        job = self._job(wu, "low", "high")
+        job.get_or_create_host("192.0.2.1")
+        body, = self._email(wu, job, on_vuln_found=True)
+        found, other = body.split("Host: 192.0.2.1")
+        assert found.index("item1?q=REDACTED") < found.index("item0?q=REDACTED")  # most severe first
+        assert 'class="sev-high">HIGH<' in found and "&lt;q1&gt;" in found and "Web findings" in found
+        assert "Web findings" not in other
+        assert "&lt;b&gt;1&lt;/b&gt; at http://shop.test/?r=REDACTED" in found  # tells apart findings that share a title
+        assert "<q1>" not in body and "<b>1</b>" not in body and "private-value" not in body
+
+    @pytest.mark.parametrize("scan_ports", [True, False])
+    def test_a_web_only_email_does_not_say_that_no_port_is_open(self, wu, scan_ports):
+        body, = self._email(wu, self._job(wu, "high", scan_ports=scan_ports), on_complete=True)
+        assert ("No open ports found." in body) is scan_ports
+
 
 class TestEmailVulnTrigger:
     def test_email_sends_on_vuln_found(self, wu):
