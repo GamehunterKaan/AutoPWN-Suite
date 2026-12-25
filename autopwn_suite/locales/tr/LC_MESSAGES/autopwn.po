@@ -223,10 +223,30 @@ msgstr ""
 msgid "[red]This field cannot be empty.[/red]"
 msgstr "[red]Bu alan boş bırakılamaz.[/red]"
 
+#: autopwn_suite/daemon/daemon_installer.py:109
+#, fuzzy, python-brace-format
+msgid "[red]Host file '{path}' does not exist or is not a file.[/red]"
+msgstr "[red]'{path}' host dosyası yok veya bir dosya değil.[/red]"
+
+#: autopwn_suite/daemon/daemon_installer.py:115
+#, fuzzy, python-brace-format
+msgid "[red]Host file '{path}' contains no targets.[/red]"
+msgstr "[red]'{path}' host dosyasında hedef yok.[/red]"
+
+#: autopwn_suite/daemon/daemon_installer.py:117
+#, fuzzy, python-brace-format
+msgid "[red]Host file '{path}' cannot be read.[/red]"
+msgstr "[red]'{path}' host dosyası okunamıyor.[/red]"
+
 #: autopwn_suite/daemon/daemon_installer.py:119
 #, fuzzy
 msgid "Welcome to AutoPWN Suite Config Creator!"
 msgstr "AutoPWN Suite Yapılandırma Oluşturucusuna hoş geldiniz!"
+
+#: autopwn_suite/daemon/daemon_installer.py:141
+#, fuzzy
+msgid "Enter the scan interval in [cyan]seconds[/cyan]: "
+msgstr "Tarama aralığını [cyan]saniye[/cyan] cinsinden girin: "
 
 #: autopwn_suite/daemon/daemon_installer.py:121
 #, fuzzy

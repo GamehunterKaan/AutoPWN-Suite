@@ -13,10 +13,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from platform import system
 
+from rich.markup import escape
+
 from autopwn_suite.banners import print_banner
 from autopwn_suite.i18n import resolve_language
 from autopwn_suite.subprocess_env import child_environment
-from autopwn_suite.utils import is_root
+from autopwn_suite.utils import is_root, read_host_file
 
 INSTALL_DIR = "/opt/autopwn-suite"
 SERVICE_FILE = "/etc/systemd/system/autopwn-daemon.service"
@@ -90,6 +92,28 @@ def _get_non_empty_input(console, prompt: str) -> str:
             return user_input
         console.print(_("[red]This field cannot be empty.[/red]"))
 
+def _get_host_file(console, target: str, daemon: bool) -> str:
+    """Gets the host file. The service runs in the install directory and not where the wizard runs, so its
+    configuration needs an absolute path. Without a target, a file that is missing, cannot be read or has no targets
+    would make it exit and restart forever."""
+    while True:
+        host_file = console.input(_("Enter [cyan]host file[/cyan] (Leave empty for none - ignored when a target is set): ")).strip()
+        if host_file == "" or not daemon:
+            return host_file
+        path = Path(host_file).absolute()
+        if target:  # the scan does not read the file
+            return str(path)
+        try:
+            if not path.is_file():
+                problem = _("[red]Host file '{path}' does not exist or is not a file.[/red]")
+            elif read_host_file(path):
+                return str(path)
+            else:
+                problem = _("[red]Host file '{path}' contains no targets.[/red]")
+        except (OSError, UnicodeError):  # for example a name that is too long, no permission, or not UTF-8
+            problem = _("[red]Host file '{path}' cannot be read.[/red]")
+        console.print(problem.format(path=escape(str(path))))
+
 @contextmanager
 def _private_file(path, **options):
     """Create `path` for its owner only: it can hold an SMTP password, an NVD key and a webhook URL. The content
@@ -115,10 +139,14 @@ def _write_config(config, config_file):
     with _private_file(config_file, mode='w', encoding='utf-8') as configfile:
         config.write(configfile)
 
-def CreateConfig(console, config_filename=""):
+def CreateConfig(console, config_filename="", *, daemon=False):
+    """Ask for the settings and write them to a configuration file. `daemon` is set when the service will read it."""
     console.print(_("Welcome to AutoPWN Suite Config Creator!"))
 
-    scan_interval = _get_validated_int(console, _("Enter the scan interval in [cyan]seconds[/cyan] (Set to 0 for no interval - if not using as daemon): "), minimum=0)
+    if daemon:  # with 0 the service would scan once and exit, and systemd would start it again after 5 seconds
+        scan_interval = _get_validated_int(console, _("Enter the scan interval in [cyan]seconds[/cyan]: "), minimum=1)
+    else:
+        scan_interval = _get_validated_int(console, _("Enter the scan interval in [cyan]seconds[/cyan] (Set to 0 for no interval - if not using as daemon): "), minimum=0)
 
     report_choice = _get_menu_choice(
         console,
@@ -143,8 +171,8 @@ def CreateConfig(console, config_filename=""):
         report_method = 'none'
         console.print(_("[yellow]No notifications enabled.[/yellow]"))
 
-    target = console.input(_("Enter your [cyan]target[/cyan] (Leave empty for auto detection): "))
-    host_file = console.input(_("Enter [cyan]host file[/cyan] (Leave empty for none - ignored when a target is set): "))
+    target = console.input(_("Enter your [cyan]target[/cyan] (Leave empty for auto detection): ")).strip()
+    host_file = _get_host_file(console, target, daemon)
 
     if target == "" and host_file == "":
         skip_discovery = False
@@ -456,7 +484,7 @@ def InstallDaemon(console) -> bool:
         return False
     if not _check_installable(console, Path(INSTALL_DIR)):
         return False
-    if CreateConfig(console, "autopwn-daemon.conf") is False:
+    if CreateConfig(console, "autopwn-daemon.conf", daemon=True) is False:
         return False
     return CopyFiles(console) is True
 

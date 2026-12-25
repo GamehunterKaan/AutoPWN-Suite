@@ -181,8 +181,27 @@ msgstr ""
 msgid "[red]This field cannot be empty.[/red]"
 msgstr ""
 
+#: autopwn_suite/daemon/daemon_installer.py:109
+#, python-brace-format
+msgid "[red]Host file '{path}' does not exist or is not a file.[/red]"
+msgstr ""
+
+#: autopwn_suite/daemon/daemon_installer.py:115
+#, python-brace-format
+msgid "[red]Host file '{path}' contains no targets.[/red]"
+msgstr ""
+
+#: autopwn_suite/daemon/daemon_installer.py:117
+#, python-brace-format
+msgid "[red]Host file '{path}' cannot be read.[/red]"
+msgstr ""
+
 #: autopwn_suite/daemon/daemon_installer.py:119
 msgid "Welcome to AutoPWN Suite Config Creator!"
+msgstr ""
+
+#: autopwn_suite/daemon/daemon_installer.py:141
+msgid "Enter the scan interval in [cyan]seconds[/cyan]: "
 msgstr ""
 
 #: autopwn_suite/daemon/daemon_installer.py:121
