@@ -87,7 +87,7 @@ from autopwn_suite.text import printable
 from autopwn_suite.vulnerability_db import DatabaseInUse, DatabaseUnavailable, database_path, database_status, update_database
 from autopwn_suite.web.options import CHECKS as WEB_CHECKS
 from autopwn_suite.web.options import normalize_options
-from autopwn_suite.web.runtime import redact_target
+from autopwn_suite.web.runtime import redact_target, redact_text
 from autopwn_suite.web_auth import ACCOUNT_FILE, COOKIE, AccountStore, install_auth, show_credentials
 
 try:
@@ -1301,6 +1301,7 @@ _NOTIFICATION_MESSAGES = (
     N_('Command:'),
     N_('Description'),
     N_('Error:'),
+    N_('Finding'),
     N_('Finished:'),
     N_('Host: {ip}'),
     N_('Hosts Discovered ({count})'),
@@ -1309,6 +1310,7 @@ _NOTIFICATION_MESSAGES = (
     N_('No open ports found.'),
     N_('OS:'),
     N_('Open Ports'),
+    N_('Parameter'),
     N_('Port'),
     N_('Product'),
     N_('Scan ID:'),
@@ -1318,12 +1320,24 @@ _NOTIFICATION_MESSAGES = (
     N_('Started:'),
     N_('Status:'),
     N_('Target:'),
+    N_('URL'),
     N_('Vendor:'),
     N_('Version'),
     N_('Vulnerabilities'),
+    N_('Web findings'),
     N_('[*] Email notification failed: {error}'),
     N_('[*] Webhook delivery failed: {error}'),
 )
+
+
+# Web finding severities, most severe first. The first three count as a vulnerability for "On vulnerabilities found".
+# Most advisories and observations are below them: missing headers, directory listings, an untrusted CA, a reflected Host.
+_WEB_SEVERITIES = ("critical", "high", "medium", "low", "info")
+
+
+def _vulnerabilities_found(hosts: list, web_findings: list) -> bool:
+    """Whether a finished scan is reported under "On vulnerabilities found"."""
+    return any(host["vulns"] for host in hosts) or any(row["severity"] in _WEB_SEVERITIES[:3] for row in web_findings)
 
 
 def _post_webhook(url, payload):
@@ -1349,7 +1363,7 @@ def _deliver_webhook(job: ScanJob) -> None:
         return
 
     hosts = job.hosts_list()
-    vuln_count = sum(len(h["vulns"]) for h in hosts)
+    web_findings = job.web_findings()
 
     # Send if ANY matching condition is enabled
     should_send = False
@@ -1357,7 +1371,7 @@ def _deliver_webhook(job: ScanJob) -> None:
         should_send = True
     if job.status in ("error", "partial") and cfg.get("on_error"):
         should_send = True
-    if vuln_count and cfg.get("on_vuln_found"):
+    if cfg.get("on_vuln_found") and _vulnerabilities_found(hosts, web_findings):
         should_send = True
     if not should_send:
         return
@@ -1367,7 +1381,8 @@ def _deliver_webhook(job: ScanJob) -> None:
         "scan_id":    job.id,
         "target":     job.public_target,
         "host_count": len(hosts),
-        "vuln_count": vuln_count,
+        "vuln_count": sum(len(h["vulns"]) for h in hosts),
+        "web_finding_count": len(web_findings),
         "started_at": job.started_at,
         "finished_at":job.finished_at,
         "error":      job.error,
@@ -1414,7 +1429,7 @@ def _deliver_email(job: ScanJob) -> None:
         return
 
     hosts     = job.hosts_list()
-    vuln_count = sum(len(h["vulns"]) for h in hosts)
+    web_findings = job.web_findings()
 
     # Send if ANY matching condition is enabled
     should_send = False
@@ -1422,7 +1437,7 @@ def _deliver_email(job: ScanJob) -> None:
         should_send = True
     if job.status in ("error", "partial") and cfg.get("on_error"):
         should_send = True
-    if vuln_count and cfg.get("on_vuln_found"):
+    if cfg.get("on_vuln_found") and _vulnerabilities_found(hosts, web_findings):
         should_send = True
     if not should_send:
         return
@@ -1499,7 +1514,7 @@ def _deliver_email(job: ScanJob) -> None:
                 for p in h.get("ports", []):
                     html += f"<tr><td>{_e(str(p.get('port','')))}</td><td>{_e(p.get('service',''))}</td><td>{_e(p.get('product',''))}</td><td>{_e(p.get('version',''))}</td></tr>\n"
                 html += "</table>\n"
-            else:
+            elif job.config.get("scan_ports", True):  # a web-only scan did not look for ports
                 html += f'<p>{tr("No open ports found.")}</p>\n'
 
             vulns = h.get("vulns", [])
@@ -1510,6 +1525,18 @@ def _deliver_email(job: ScanJob) -> None:
                     sev = _e(v.get("severity", "unknown").lower())
                     html += (f"<tr><td>{_e(v.get('cve',''))}</td><td class=\"sev-{sev}\">{_e(v.get('severity', '').upper())}</td>"
                              f"<td>{_e(str(v.get('cvss', '—')))}</td><td>{_e(v.get('description',''))}</td></tr>\n")
+                html += "</table>\n"
+
+            # The mail leaves the dashboard, so every query value is redacted as in the target above. The evidence is the
+            # scanner's own sentence; it tells apart findings that share a title, such as two missing headers.
+            rows = [row for row in web_findings if row["host"] == h.get("ip")]
+            if rows:
+                html += (f'<h4>{tr("Web findings")}</h4><table><tr><th>{tr("Severity")}</th><th>{tr("Finding")}</th>'
+                         f'<th>{tr("URL")}</th><th>{tr("Parameter")}</th><th>{tr("Description")}</th></tr>\n')
+                for row in sorted(rows, key=lambda row: _WEB_SEVERITIES.index(row["severity"])):
+                    html += (f"<tr><td class=\"sev-{_e(row['severity'])}\">{_e(row['severity'].upper())}</td><td>{_e(row['title'])}</td>"
+                             f"<td>{_e(redact_target(row['url']))}</td><td>{_e(row['parameter'] or '—')}</td>"
+                             f"<td>{_e(redact_text(row['evidence']))}</td></tr>\n")
                 html += "</table>\n"
             html += '<hr style="border:0; border-top:2px dashed #eee; margin:30px 0;">\n'
     else:
