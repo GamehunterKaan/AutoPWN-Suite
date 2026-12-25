@@ -584,6 +584,13 @@ def InitArgsScanType(args, log) -> ScanType:
     return scantype
 
 
+def read_host_file(path) -> list[str]:
+    """The targets in a host file, one per line. Blank lines and lines that start with "#" are skipped."""
+    with open(path, "r", encoding="utf-8-sig") as target_file:
+        return [line.strip() for line in target_file.read().splitlines()
+                if line.strip() and not line.lstrip().startswith("#")]
+
+
 def InitArgsTarget(args, log):
     if args.target:
         target = args.target
@@ -591,9 +598,7 @@ def InitArgsTarget(args, log):
         if args.host_file:
             # read targets from host file and insert all of them into an array
             try:
-                with open(args.host_file, "r", encoding="utf-8-sig") as target_file:
-                    target = [line.strip() for line in target_file.read().splitlines()
-                              if line.strip() and not line.lstrip().startswith("#")]
+                target = read_host_file(args.host_file)
             except FileNotFoundError:
                 log.logger("error", _("Host file not found!"))
             except PermissionError:

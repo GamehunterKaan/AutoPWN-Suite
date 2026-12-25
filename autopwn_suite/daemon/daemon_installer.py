@@ -18,7 +18,7 @@ from rich.markup import escape
 from autopwn_suite.banners import print_banner
 from autopwn_suite.i18n import resolve_language
 from autopwn_suite.subprocess_env import child_environment
-from autopwn_suite.utils import is_root
+from autopwn_suite.utils import is_root, read_host_file
 
 INSTALL_DIR = "/opt/autopwn-suite"
 SERVICE_FILE = "/etc/systemd/system/autopwn-daemon.service"
@@ -94,19 +94,25 @@ def _get_non_empty_input(console, prompt: str) -> str:
 
 def _get_host_file(console, target: str, daemon: bool) -> str:
     """Gets the host file. The service runs in the install directory and not where the wizard runs, so its
-    configuration needs an absolute path. Without a target, a missing file would make it exit and restart forever."""
+    configuration needs an absolute path. Without a target, a file that is missing, cannot be read or has no targets
+    would make it exit and restart forever."""
     while True:
         host_file = console.input(_("Enter [cyan]host file[/cyan] (Leave empty for none - ignored when a target is set): ")).strip()
         if host_file == "" or not daemon:
             return host_file
         path = Path(host_file).absolute()
-        try:
-            usable = bool(target) or path.is_file()
-        except OSError:  # for example a name that is too long
-            usable = False
-        if usable:
+        if target:  # the scan does not read the file
             return str(path)
-        console.print(_("[red]Host file '{path}' does not exist or is not a file.[/red]").format(path=escape(str(path))))
+        try:
+            if not path.is_file():
+                problem = _("[red]Host file '{path}' does not exist or is not a file.[/red]")
+            elif read_host_file(path):
+                return str(path)
+            else:
+                problem = _("[red]Host file '{path}' contains no targets.[/red]")
+        except (OSError, UnicodeError):  # for example a name that is too long, no permission, or not UTF-8
+            problem = _("[red]Host file '{path}' cannot be read.[/red]")
+        console.print(problem.format(path=escape(str(path))))
 
 @contextmanager
 def _private_file(path, **options):

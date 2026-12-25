@@ -373,6 +373,40 @@ class TestCreateConfig:
         parser.read("autopwn-daemon.conf", encoding="utf-8")
         assert parser["AUTOPWN"]["hostfile"] == (str(Path.cwd() / stored) if stored else "")
 
+    @pytest.mark.parametrize("content, message", [
+        (b"", "contains no targets"),
+        (b"\xef\xbb\xbf", "contains no targets"),  # only a byte order mark
+        (b"# office\n\n   \n  # 192.0.2.1\n", "contains no targets"),
+        (b"192.0.2.1 # caf\xe9\n", "cannot be read"),  # Latin-1
+    ])
+    def test_the_daemon_wizard_asks_again_for_a_host_file_without_targets(self, mock_console, tmp_path, content, message):
+        """The service would exit with status 1 on such a file, and systemd would start it again after 5 seconds."""
+        unusable, usable = tmp_path / "unusable.txt", tmp_path / "hosts.txt"
+        unusable.write_bytes(content)
+        usable.write_bytes(b"\xef\xbb\xbf# office\n192.0.2.1\n")
+        mock_console.input.side_effect = [
+            "3600", "3", "", str(unusable), str(usable), "n", "", "", "", "1", "", "1", "", "",
+        ]
+        config_path = tmp_path / "autopwn-daemon.conf"
+
+        assert CreateConfig(mock_console, str(config_path), daemon=True) is True
+
+        assert [message in str(shown) for shown in mock_console.print.call_args_list].count(True) == 1
+        parser = ConfigParser(interpolation=None)
+        parser.read(config_path, encoding="utf-8")
+        assert parser["AUTOPWN"]["hostfile"] == str(usable)
+
+    def test_the_daemon_wizard_asks_again_for_a_host_file_it_may_not_read(self, mock_console, tmp_path, monkeypatch):
+        """Permissions do not stop root, so the refusal is simulated."""
+        hosts = tmp_path / "hosts.txt"
+        hosts.write_text("192.0.2.1\n", encoding="utf-8")
+        monkeypatch.setattr(daemon_installer, "read_host_file", MagicMock(side_effect=[PermissionError(), ["192.0.2.1"]]))
+        mock_console.input.side_effect = [str(hosts), str(hosts)]
+
+        assert daemon_installer._get_host_file(mock_console, "", daemon=True) == str(hosts)
+
+        assert "cannot be read" in mock_console.print.call_args.args[0]
+
     def test_create_config_keeps_an_interval_of_zero_and_a_relative_host_file(self, mock_console, tmp_path):
         """A configuration for the command line is used from the directory the user chooses."""
         mock_console.input.side_effect = [

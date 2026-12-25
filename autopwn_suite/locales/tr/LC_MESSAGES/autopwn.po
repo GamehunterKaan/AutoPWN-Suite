@@ -228,6 +228,16 @@ msgstr "[red]Bu alan boş bırakılamaz.[/red]"
 msgid "[red]Host file '{path}' does not exist or is not a file.[/red]"
 msgstr "[red]'{path}' host dosyası yok veya bir dosya değil.[/red]"
 
+#: autopwn_suite/daemon/daemon_installer.py:115
+#, fuzzy, python-brace-format
+msgid "[red]Host file '{path}' contains no targets.[/red]"
+msgstr "[red]'{path}' host dosyasında hedef yok.[/red]"
+
+#: autopwn_suite/daemon/daemon_installer.py:117
+#, fuzzy, python-brace-format
+msgid "[red]Host file '{path}' cannot be read.[/red]"
+msgstr "[red]'{path}' host dosyası okunamıyor.[/red]"
+
 #: autopwn_suite/daemon/daemon_installer.py:119
 #, fuzzy
 msgid "Welcome to AutoPWN Suite Config Creator!"
