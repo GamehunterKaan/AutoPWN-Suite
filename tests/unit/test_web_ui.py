@@ -293,7 +293,7 @@ class TestSettings:
         previous = wu.os.umask(0o022)
         try:
             wu._load_settings()  # writes the defaults
-            wu._save_profiles()
+            wu._store_profiles(wu._profiles)
             wu._save_schedules()
         finally:
             wu.os.umask(previous)
@@ -770,7 +770,7 @@ class TestProfiles:
     def test_save_and_reload(self, wu, tmp_path):
         wu._load_profiles()
         wu._profiles["p1"] = {"id": "p1", "name": "Test", "config": {"speed": 3}}
-        wu._save_profiles()
+        wu._store_profiles(wu._profiles)
         wu._profiles = {}
         wu._load_profiles()
         assert wu._profiles["p1"]["name"] == "Test"
@@ -2860,7 +2860,7 @@ class TestSettingsLoadError:
         kept = list(path.parent.glob(path.name + ".corrupt-*"))
         assert len(kept) == 1 and kept[0].read_text(encoding="utf-8") == "{truncated"
         assert path.name in caplog.text and kept[0].name in caplog.text
-        getattr(wu, f"_save_{kind}")()  # the first save used to destroy the only copy
+        getattr(wu, f"_store_{kind}")(getattr(wu, f"_{kind}"))  # the first save used to destroy the only copy
         assert kept[0].read_text(encoding="utf-8") == "{truncated"
 
     @pytest.mark.parametrize("kind", ["profiles", "schedules"])
@@ -2873,7 +2873,7 @@ class TestSettingsLoadError:
         kept = list(path.parent.glob(path.name + ".corrupt-*"))
         assert len(kept) == 1 and kept[0].read_text(encoding="utf-8") == original
         assert "Skipped 1 invalid entries" in caplog.text and kept[0].name in caplog.text
-        getattr(wu, f"_save_{kind}")()
+        getattr(wu, f"_store_{kind}")(getattr(wu, f"_{kind}"))
         assert sorted(json.loads(path.read_text(encoding="utf-8"))) == ["a", "c"]
         assert kept[0].read_text(encoding="utf-8") == original
 
