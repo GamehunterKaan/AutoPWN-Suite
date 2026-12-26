@@ -127,3 +127,20 @@ def test_the_dashboard_has_no_free_text_nmap_options_field(app_js: str, index_pa
     for ident in ("f-scantech", "f-ports", "f-vint", "f-os", "f-timeout", "f-mode", "f-speed",
                   "pf-scantech", "pf-ports", "pf-vint", "pf-os", "pf-timeout", "pf-mode", "pf-speed"):
         assert index_page.find(id=ident) is not None, ident
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("ident", ["f-speed", "pf-speed"])
+def test_speed_selects_offer_every_nmap_timing_template_under_its_own_name(index_page: BeautifulSoup, ident: str) -> None:
+    """The selected value goes to Nmap as `-T <value>`, so each option carries Nmap's name for that template
+    (T0 paranoid ... T5 insane), and 0, which the server accepts, can be chosen and shown (#110)."""
+    options = index_page.select(f"#{ident} option")
+    assert [(o["value"], o.get("data-i18n"), o.get_text()) for o in options] == [
+        ("0", "scan.speed_0", "0 – Paranoid"), ("1", "scan.speed_1", "1 – Sneaky"), ("2", "scan.speed_2", "2 – Polite"),
+        ("3", "scan.speed_3", "3 – Normal"), ("4", "scan.speed_4", "4 – Aggressive"), ("5", "scan.speed_5", "5 – Insane")]
+    assert [o["value"] for o in options if o.has_attr("selected")] == ["3"]
+    # The page's English text and the English catalog entry are the same label.
+    catalog = (STATIC / "i18n.js").read_text(encoding="utf-8")
+    english = catalog[catalog.index("    en: {"):catalog.index("    tr: {")]
+    for option in options:
+        assert f"'{option['data-i18n']}': '{option.get_text()}'," in english, option["data-i18n"]
