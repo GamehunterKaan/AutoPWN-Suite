@@ -202,9 +202,12 @@ def test_non_staged_install_creates_venv_without_sudo(source_tree, tmp_path):
     assert f"install --require-hashes --only-binary=:all: -r {source_tree}/requirements-locked.txt" in log
     assert "wheel --no-deps --no-build-isolation --wheel-dir" in log and log.rstrip().endswith(".whl")
 
-    run_script(source_tree, "uninstall.sh", {"APPDIR": str(app), "BINDIR": str(bindir),
-                                            "PATH": env["PATH"]})
-    assert not app.exists() and not os.path.lexists(bindir / "autopwn-suite")
+    result = run_script(source_tree, "uninstall.sh", {"APPDIR": str(app), "BINDIR": str(bindir),
+                                                      "PATH": env["PATH"]})
+    assert not (app / ".venv").exists() and not os.path.lexists(bindir / "autopwn-suite")
+    # The daemon configuration was not created by install.sh, so it is kept and reported.
+    assert (app / "autopwn-daemon.conf").read_text() == "[DAEMON]\n"
+    assert str(app / "autopwn-daemon.conf") in result.stdout
 
 
 @posix_only
@@ -432,6 +435,30 @@ def test_uninstall_destdir_removes_only_staged_files(source_tree, tmp_path):
     assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
     assert not unit.exists()
     assert keep.read_text() == "keep\n"
+
+
+@posix_only
+def test_uninstall_keeps_and_reports_user_data(source_tree, tmp_path):
+    # Scan reports and other files the daemon or the user added under the
+    # application directory are not created by install.sh, so uninstall must
+    # keep them and print their paths instead of deleting them silently (#190).
+    stage = tmp_path / "stage"
+    env = {"DESTDIR": str(stage), "PREFIX": "/usr"}
+    run_script(source_tree, "install.sh", env)
+    app = stage / "usr/lib/autopwn-suite"
+    report = app / "outputs" / "scan.html"
+    report.parent.mkdir()
+    report.write_text("<html>report</html>\n")
+    api = app / "api.txt"
+    api.write_text("secret\n")
+
+    result = run_script(source_tree, "uninstall.sh", env)
+
+    assert not (app / "src").exists()
+    assert report.read_text() == "<html>report</html>\n"
+    assert api.read_text() == "secret\n"
+    assert str(app / "outputs") in result.stdout and str(api) in result.stdout
+    assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
 
 
 @posix_only
