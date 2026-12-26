@@ -63,8 +63,9 @@
       </div>
       <div><div class="fl" data-i18n="scan.speed">Speed</div>
         <select id="f-speed" onchange="updateNmapPreview()">
-          <option value="1" data-i18n="scan.speed_1">1 – Paranoid</option>
-          <option value="2" data-i18n="scan.speed_2">2 – Sneaky</option>
+          <option value="0" data-i18n="scan.speed_0">0 – Paranoid</option>
+          <option value="1" data-i18n="scan.speed_1">1 – Sneaky</option>
+          <option value="2" data-i18n="scan.speed_2">2 – Polite</option>
           <option value="3" selected data-i18n="scan.speed_3">3 – Normal</option>
           <option value="4" data-i18n="scan.speed_4">4 – Aggressive</option>
           <option value="5" data-i18n="scan.speed_5">5 – Insane</option>
@@ -334,7 +335,7 @@
               <select id="pf-mode" onchange="updateProfilePreview()"><option value="normal" data-i18n="scan.mode_normal">Normal</option><option value="evade" data-i18n="scan.mode_evade">Evasion</option><option value="noise" data-i18n="scan.mode_noise">Noise</option></select>
             </div>
             <div><div class="fl" data-i18n="scan.speed">Speed</div>
-              <select id="pf-speed" onchange="updateProfilePreview()"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
+              <select id="pf-speed" onchange="updateProfilePreview()"><option value="0" data-i18n="scan.speed_0">0 – Paranoid</option><option value="1" data-i18n="scan.speed_1">1 – Sneaky</option><option value="2" data-i18n="scan.speed_2">2 – Polite</option><option value="3" selected data-i18n="scan.speed_3">3 – Normal</option><option value="4" data-i18n="scan.speed_4">4 – Aggressive</option><option value="5" data-i18n="scan.speed_5">5 – Insane</option></select>
             </div>
             <div><div class="fl" data-i18n="scan.scan_type">Scan Type</div>
               <select id="pf-scantype"><option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option></select>
