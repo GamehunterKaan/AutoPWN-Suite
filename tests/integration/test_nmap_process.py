@@ -107,8 +107,12 @@ time.sleep(60)
     def broken_callback(*args):
         raise RuntimeError("consumer failed")
 
+    # The callback fails as soon as the child emits its first task line, so the
+    # test still ends quickly when it passes. A generous timeout only guards
+    # against a slow child start under parallel load, which otherwise turns the
+    # expected callback failure into a spurious TimeoutError (see #204).
     with pytest.raises(RuntimeError, match="Could not read Nmap"):
-        scanner.scan("127.0.0.1", progress=broken_callback, timeout=5)
+        scanner.scan("127.0.0.1", progress=broken_callback, timeout=30)
     assert children[0].poll() is not None
     assert children[0].stdout.closed and children[0].stderr.closed
 
