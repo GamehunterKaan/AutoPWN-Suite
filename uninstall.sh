@@ -101,10 +101,24 @@ else
     echo "No systemd service file found at $SERVICE_FILE; skipping."
 fi
 
-echo "[2/3] Removing AutoPWN Suite directory $TARGET_DIR ..."
+echo "[2/3] Removing installed AutoPWN Suite files from $TARGET_DIR ..."
 if [ -d "$TARGET_DIR" ]; then
-    run_for "$TARGET_DIR" rm -rf "$TARGET_DIR"
-    echo "Removed $TARGET_DIR"
+    # install.sh creates the virtual environment and, for a staged install, the
+    # source tree. Remove only those; scan reports, downloaded exploits, api.txt
+    # and the daemon configuration stay and are reported below.
+    for entry in "$TARGET_DIR/.venv" "$TARGET_DIR/src"; do
+        if [ -e "$entry" ] || [ -L "$entry" ]; then
+            run_for "$entry" rm -rf "$entry"
+        fi
+    done
+    leftover="$(find "$TARGET_DIR" -mindepth 1 -maxdepth 1 2>/dev/null || true)"
+    if [ -n "$leftover" ]; then
+        echo "Kept files that install.sh did not create (reports, configuration, downloads):"
+        printf '%s\n' "$leftover"
+    else
+        run_for "$TARGET_DIR" rmdir "$TARGET_DIR" 2>/dev/null || true
+        echo "Removed $TARGET_DIR"
+    fi
 else
     echo "Directory $TARGET_DIR does not exist; skipping."
 fi
