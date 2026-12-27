@@ -50,6 +50,10 @@ existing release summaries; they do not retroactively claim artifact signing.
   because the save failed therefore stays active (#184).
 - On Windows, saving settings, profiles or schedules tries again for half a second when another program, such as a virus
   scanner, holds the file (#184).
+- An empty or out-of-range web limit no longer blocks a network scan, or saving a profile, while web checks are off. The
+  dashboard sends the default for that limit instead. With web checks on, the message that names the limit stays (#186).
+- The scan cards of the dashboard keep "Finished ... ago" and "Started ... ago" up to date while the page stays open.
+  Before, the text froze as soon as the scan data stopped changing (#187).
 - Release: both release workflows stop in their first job when a version such as `2.13.0-rc.1` is not marked as a
   pre-release on GitHub, or a stable one is. GitHub named such a release candidate the latest release, and
   `--check-update` offered it to everyone (#191).
@@ -95,6 +99,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - No security impact: the same value is passed, now with its unit (#181).
 - A schedule whose creation, edit or deletion was reported as failed no longer differs from the saved one, so the
   dashboard does not start scans that its owner was told were not scheduled (#184).
+- No security impact: the server checks the limits as before, and the replacement is its own default (#186).
+- No security impact: the page redraws data that it already has (#187).
 - An installation that follows Docker's `latest` tag or the AUR is not taken back to a release without the newer fixes
   (#192). The job that pushes the image can now read the repository, and still not write to it.
 - No security impact: only the message about the local machine changes, not what is scanned (#194).
