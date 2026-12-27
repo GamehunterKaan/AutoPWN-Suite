@@ -996,6 +996,22 @@ assert.equal(nodes.get('pf-timeout-slow-hint-text').hidden, true);
 """)
 
 
+def test_a_new_schedule_does_not_start_with_the_values_of_the_last_edited_one():
+    run_js("""
+const fields=['sf-id','sf-name','sf-target','sf-profile','sf-type','sf-interval-value','sf-interval-unit','sf-time','sf-weekday'];
+const shown=()=>fields.map(id=>document.getElementById(id).value).join();
+schedules={s1:{name:'Weekly DMZ',target:'10.0.0.0/24',profile_id:'p1',enabled:false,type:'weekly',
+  interval_value:3,interval_unit:'days',time_utc:'13:30',weekday:4}};
+editSchedule('s1');
+assert.equal(shown(),'s1,Weekly DMZ,10.0.0.0/24,p1,weekly,3,days,13:30,4');
+hideScheduleForm();
+showScheduleForm();
+assert.equal(shown(),',,,,interval,24,hours,02:00,0');
+assert.equal(nodes.get('sf-enabled').checked,true);
+assert.equal(nodes.get('sf-weekday-wrap').style.display,'none');
+""")
+
+
 def test_scan_pdf_fetches_its_snapshot_and_opens_before_download():
     run_js("""
 scans={old:{id:'old',target:'old scan',status:'completed',host_count:1}};
