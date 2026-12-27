@@ -48,6 +48,14 @@ def _tokens(value):
     raise TypeError("Nmap targets and arguments must be strings or lists of strings")
 
 
+def check_flags(arguments):
+    """Return the Nmap arguments as a list, or raise ValueError for ones that would break the XML output."""
+    flags = _tokens(arguments)
+    if any(replaces_xml_output(flag) for flag in flags):
+        raise ValueError("XML scan output cannot be redirected")
+    return flags
+
+
 def check_targets(hosts):
     """The target tokens Nmap would get; ValueError for an unmatched quote or a target that is an Nmap option."""
     targets = _tokens(" ".join(hosts) if isinstance(hosts, (list, tuple)) else hosts)
@@ -111,10 +119,8 @@ _PROGRESS_OPTIONS = ["-v", "--stats-every", "1s"]
 def scan_with_progress(scanner, hosts, arguments, progress=None, should_stop=None, *, timeout=None):
     """Run only this job's Nmap process; drain both pipes and stop it on request."""
     scanner.clear()
-    flags = _tokens(arguments)
+    flags = check_flags(arguments)
     targets = _tokens(hosts)
-    if any(replaces_xml_output(flag) for flag in flags):
-        raise ValueError("XML scan output cannot be redirected")
     if any(target.startswith("-") for target in targets):
         raise ValueError("Targets cannot contain Nmap options")
     if progress is not None and not callable(progress):
