@@ -35,7 +35,7 @@ quarterly, on role changes, and immediately after a suspected compromise.
   The CodeQL workflows use only their job token: `codeql-upload.yml` holds `security-events: write` to
   upload a pull request's results and holds no secret; it never checks out pull request code.
   `retry-missing-runners.yml` likewise uses only its job token, with `actions: write` to rerun jobs that never
-  got a runner; it checks out no code.
+  got a runner, those of a release included; it checks out no code.
 - Never commit secrets, recovery codes, private keys, `.env` values, scanner
   configuration or credential-bearing scan evidence. Secret scanning and push
   protection are enabled on the authoritative repository. Do not bypass an alert
