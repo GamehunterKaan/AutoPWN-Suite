@@ -84,7 +84,8 @@
           </select>
         </div>
         <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div>
-          <input type="number" id="f-timeout" placeholder="240" min="1" oninput="updateNmapPreview()"/>
+          <input type="number" id="f-timeout" placeholder="240" min="1" aria-describedby="f-timeout-slow-hint" oninput="updateNmapPreview()"/>
+          <div id="f-timeout-slow-hint" class="s-row-hint slow-hint" role="status"><span id="f-timeout-slow-hint-text" data-i18n="scan.timeout_slow_hint" hidden>Speeds 0 and 1 wait up to 5 minutes between probes. Raise the timeout, or the scan ends before the ports are covered.</span></div>
         </div>
       </div>
       <div class="row2">
@@ -340,7 +341,7 @@
             <div><div class="fl" data-i18n="scan.scan_type">Scan Type</div>
               <select id="pf-scantype"><option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option></select>
             </div>
-            <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div><input type="number" id="pf-timeout" value="240" min="1" oninput="updateProfilePreview()"/></div>
+            <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div><input type="number" id="pf-timeout" value="240" min="1" aria-describedby="pf-timeout-slow-hint" oninput="updateProfilePreview()"/><div id="pf-timeout-slow-hint" class="s-row-hint slow-hint" role="status"><span id="pf-timeout-slow-hint-text" data-i18n="scan.timeout_slow_hint" hidden>Speeds 0 and 1 wait up to 5 minutes between probes. Raise the timeout, or the scan ends before the ports are covered.</span></div></div>
           </div>
           <div class="form-grid">
             <div><div class="fl" data-i18n="scan.scan_technique">Scan Technique</div>
