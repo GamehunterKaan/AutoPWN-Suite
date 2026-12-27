@@ -11,7 +11,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # The root Dockerfile is left out on purpose: its base image and its Debian snapshot date have to move together, which
+  # The root Dockerfile is left out on purpose: its base image and its Alpine packages have to move together, which
   # scripts/update_base_image.py does. pinned-inputs.yml reminds of them.
   - package-ecosystem: docker
     directory: /.clusterfuzzlite

@@ -1,0 +1,59 @@
+name: Container image
+
+# Builds the image twice and scans it before a release needs it: publish-docker.yml first builds it once the tag exists.
+# The version file is in the list so that every release pull request runs this. Not a required check.
+
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - requirements-locked.txt
+      - autopwn_suite/__init__.py
+      - scripts/security_policy.py
+      - scripts/install_security_tools.py
+      - .github/workflows/container-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-image-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build and scan the container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Install the checksum-pinned scanner
+        run: python scripts/install_security_tools.py --directory "$RUNNER_TEMP/security-tools"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image twice and compare the bytes
+        run: |
+          set -euo pipefail
+          epoch="$(git log -1 --format=%ct)"
+          for n in 1 2; do
+            docker buildx build --no-cache --platform linux/amd64 --build-arg SOURCE_DATE_EPOCH="$epoch" --tag autopwn-check \
+              --output "type=docker,dest=$RUNNER_TEMP/image-$n.tar,rewrite-timestamp=true" .
+          done
+          cmp "$RUNNER_TEMP/image-1.tar" "$RUNNER_TEMP/image-2.tar"
+      - name: Start Nmap and AutoPWN Suite in it
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/image-1.tar"
+          docker run --rm --entrypoint nmap autopwn-check --version
+          docker run --rm autopwn-check --version
+      - name: Scan the packages in it
+        run: python scripts/security_policy.py --output "$RUNNER_TEMP/reports" --osv "$RUNNER_TEMP/security-tools/osv-scanner" --image-archive "$RUNNER_TEMP/image-1.tar"

@@ -55,8 +55,10 @@ def collect(root, version, date):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    import update_base_image
     import update_contributors
     # Asked first, so that a failed request changes no file.
     people = update_contributors.contributors()
+    update_base_image.main([])
     collect(ROOT, *sys.argv[1:])
     update_contributors.update(ROOT / "README.md", people)

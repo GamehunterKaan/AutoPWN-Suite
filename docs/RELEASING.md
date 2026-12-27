@@ -13,9 +13,12 @@
 2. Run `python scripts/collect_changelog.py VERSION YYYY-MM-DD`. It moves the notes in
    `changelog.d/` and any `Unreleased` section into a `## [VERSION] - YYYY-MM-DD` changelog
    entry with `### Functional changes` and `### Security changes`; review the text. It also regenerates the README's
-   Thanks section from GitHub's contributor list, for which the GitHub CLI (`gh`) has to be signed in. With no
+   Thanks section from GitHub's contributor list, for which the GitHub CLI (`gh`) has to be signed in, and refreshes the
+   container image's pins in the `Dockerfile`. With no
    notes to move, as after a release candidate without further changes, write the entry by hand and run
-   `python scripts/update_contributors.py`.
+   `python scripts/update_contributors.py` and `python scripts/update_base_image.py`.
+   `container-image.yml` builds and scans the image in the release pull request. Alpine deletes replaced package versions, so
+   publish the release soon after; if `publish-docker.yml` fails because one is gone, that release needs a new patch version.
    Describe security impact and link applicable advisories; do not publish uncoordinated
    exploit details.
    If no security changes were made, say so explicitly rather than inventing one.
@@ -71,8 +74,8 @@ Keep at least two project owners (see [continuity](CONTINUITY.md)).
 
 Read-only jobs validate/archive the release and run source security checks, then
 build each architecture without publication secrets. Syft generates a CycloneDX
-SBOM from each actual image archive; OSV checks installed OS/Python dependencies
-and Python licenses before registry publication. A separate push job, which waits for
+SBOM from each actual image archive; OSV checks installed Alpine/Python dependencies
+and Python licenses before registry publication, and a known vulnerability in either stops the release. A separate push job, which waits for
 the image builds, the dynamic analysis and the standalone binaries, has no
 write permission, reads only which release is the latest, and holds only the Docker Hub credentials it needs. Signing
 gets `contents:read`, `id-token:write` and registry signature-push access. Upload

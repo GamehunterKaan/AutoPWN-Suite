@@ -38,9 +38,9 @@ by AutoPWN. They must not be treated as package dependencies or checked into Git
 
 The project's dependencies are its **Python requirements** (`pyproject.toml`, `poetry.lock`). Those are what
 OSV-Scanner checks on every change, what Dependabot alerts cover, and what must be fixed or documented before
-a release. Operating-system packages inside the container image are inherited from the Debian base image and
-updated by rebuilding on a newer pinned base; they are listed in the signed image SBOM and scan reports but are
-not managed as project dependencies.
+a release. The Alpine packages inside the container image come from the pinned base image and from the pinned list in the
+`Dockerfile`; every release refreshes both, they are listed in the signed image SBOM and scan reports, and a known
+vulnerability in one of them stops the release.
 
 The tools that build the release artifacts are pinned separately and are not shipped: PyInstaller and its helpers
 (`packaging/requirements-build.in` and the hash-pinned `.txt` generated from it), the CPython interpreter that builds
@@ -100,8 +100,8 @@ can update itself, and because the same upward chain is only exercised by the up
    the ones in `packaging/requirements-publish.txt` and `packaging/requirements-install.txt`.
 4. Review GitHub dependency alerts and Dependabot pull requests: security updates for the Python packages, and weekly
    version updates (`.github/dependabot.yml`) for the GitHub Actions, once a version is a week old, and the fuzzing base
-   image. Dependabot does not touch the root `Dockerfile`, because its base image and `DEBIAN_SNAPSHOT` have to move
-   together (`python scripts/update_base_image.py`), nor `packaging/build-python.json`; `pinned-inputs.yml` fails when
+   image. Dependabot does not touch the root `Dockerfile`, because its base image and Alpine packages have to move
+   together (`python scripts/update_base_image.py`, run for every release), nor `packaging/build-python.json`; `pinned-inputs.yml` fails when
    either is older than 90 days.
    Check whether an advisory affects our reachable use and prioritize exploitable
    issues. Test upgrades and explain security-relevant changes in the changelog.

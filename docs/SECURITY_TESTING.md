@@ -21,9 +21,10 @@ pip resolution differences from the Poetry environment. That inventory must
 name every package `requirements-locked.txt` pins without an environment marker
 (the file the image installs from), so a scan that found no Python packages, or
 lost one, fails instead of passing on operating-system packages alone.
-Operating-system packages inherited from the base image are inventoried in the
-signed SBOM and scan reports but do not block a release; a known malicious
-package blocks in any ecosystem.
+The image's Alpine packages block a release in the same way as the Python ones.
+The Debian packages of the images up to 2.13.0 are inventoried in the signed SBOM
+and scan reports but do not block a signature backfill; a known malicious package
+blocks in any ecosystem.
 
 **Threshold:** every known applicable dependency vulnerability, regardless of
 severity or available fix, blocks merge/release until upgraded, removed or
@@ -177,7 +178,8 @@ required status checks are `test` and `Security policy`, plus the CodeQL checks 
 | `codeql-upload.yml` | `workflow_run` of `codeql.yml`, from `main` | `security-events: write` in its one job | Uploads a pull request's CodeQL results to code scanning, which produces the `CodeQL` check, including for a fork; checks out no pull request code (see [below](#codeql-for-pull-requests-from-forks)). |
 | `install-smoke.yml` | Pull request and push to `main` and `dev` | None | Installs the built wheel into a clean environment and starts it (Ubuntu, Windows and, on a push only, macOS; Python 3.11 and 3.14); archives the commit the way a release does and builds the standalone binaries from that archive through `build-binary.yml`. |
 | `retry-missing-runners.yml` | When an install smoke or release run ends, and on a schedule as a backup, from `main` | `actions: write` in its one job | Reruns the jobs of `install-smoke.yml` that GitHub ended without starting them for lack of a runner, for pushes to `main` and `dev` of the last 24 hours, and those of the newest release's `publish-docker.yml` run, up to 40 attempts. It leaves a run alone when any of its jobs really failed. Checks out no code. |
-| `pinned-inputs.yml` | Weekly; manually | None | Fails once the Debian snapshot in the `Dockerfile` or the interpreter in `packaging/build-python.json` is older than 90 days (`scripts/check_pinned_inputs.py`), as a reminder to update them, because Dependabot covers neither. It gates nothing. |
+| `pinned-inputs.yml` | Weekly; manually | None | Fails once the base image and Alpine packages in the `Dockerfile` or the interpreter in `packaging/build-python.json` is older than 90 days (`scripts/check_pinned_inputs.py`), as a reminder to update them, because Dependabot covers neither. It gates nothing. |
+| `container-image.yml` | Pull requests to `main` that change the `Dockerfile`, `.dockerignore`, `requirements-locked.txt`, the version (so every release pull request), the scan scripts or the workflow itself (a path filter; not a required check); manually | None | Builds the amd64 container image twice and fails unless the archives are identical, starts Nmap and AutoPWN Suite in it, and scans its Python and Alpine packages with `scripts/security_policy.py`, as `publish-docker.yml` does for both architectures at the release. |
 | `build-binary.yml` | Reusable: called by `install-smoke.yml` and `publish-docker.yml` | None | Builds each standalone binary twice on its own runner (Linux amd64 and arm64, Windows amd64 and, except on a pull request, macOS arm64) from the pinned interpreter and hash-pinned requirements, fails unless both builds are identical, smoke-tests it and writes its SBOM. |
 | `security.yml` | Pull request and push to `main`; reusable with a release commit | None | Check `Security policy`: `scripts/security_policy.py` (OSV-Scanner SCA of the lockfile and the pinned release build tools, Bandit SAST). The release workflows run it on the exact release commit. |
 | `dynamic-analysis.yml` | Pull request and push to `main`, manually; reusable with a release commit | None | OWASP ZAP baseline scan of the running dashboard, unauthenticated and signed in (see [Dynamic analysis](#dynamic-analysis-owasp-zap-baseline)). The release workflows need it before they push or publish anything. |
