@@ -27,10 +27,15 @@ function _withNmapFlags(base, flags) {
   const combined = flags.join(' ').trim();
   return combined ? `${base} ${combined}` : base;
 }
+// Nmap waits minutes (0) or 15 seconds (1) between probes, so the default timeout cuts these scans short.
+function toggleSlowHint(timeoutId, speed) {
+  document.getElementById(timeoutId + '-slow-hint-text').hidden = Number(speed) > 1;
+}
 function updateNmapPreview() {
   const target = document.getElementById('f-target').value.trim() || '<target>';
   const mode = document.getElementById('f-mode').value;
   const speed = document.getElementById('f-speed').value;
+  toggleSlowHint('f-timeout', speed);
   const to = document.getElementById('f-timeout').value || 240;
   const tech = document.getElementById('f-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
@@ -52,6 +57,7 @@ function updateNmapPreview() {
 function updateProfilePreview() {
   const mode = document.getElementById('pf-mode').value;
   const speed = document.getElementById('pf-speed').value;
+  toggleSlowHint('pf-timeout', speed);
   const to = document.getElementById('pf-timeout').value || 240;
   const tech = document.getElementById('pf-scantech');
   const technique = (tech && tech.value) ? tech.value : '';

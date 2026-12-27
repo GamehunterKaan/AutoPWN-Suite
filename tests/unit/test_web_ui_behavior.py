@@ -976,6 +976,26 @@ assert.equal(nodes.get('pf-vint').value,'0');
 """)
 
 
+def test_slow_speeds_show_the_timeout_hint_in_both_forms():
+    run_js("""
+for (const [form, update] of [['f', updateNmapPreview], ['pf', updateProfilePreview]]) {
+  for (const [speed, hidden] of [['0', false], ['1', false], ['2', true], ['3', true], ['5', true]]) {
+    document.getElementById(form + '-speed').value = speed;
+    update();
+    assert.equal(nodes.get(form + '-timeout-slow-hint-text').hidden, hidden, form + ' speed ' + speed);
+  }
+}
+profiles={slow:{id:'slow',config:{speed:1}}};
+document.getElementById('f-profile').value='slow';
+loadProfile();
+assert.equal(nodes.get('f-timeout-slow-hint-text').hidden, false);
+editProfile('slow');
+assert.equal(nodes.get('pf-timeout-slow-hint-text').hidden, false);
+showProfileForm();
+assert.equal(nodes.get('pf-timeout-slow-hint-text').hidden, true);
+""")
+
+
 def test_scan_pdf_fetches_its_snapshot_and_opens_before_download():
     run_js("""
 scans={old:{id:'old',target:'old scan',status:'completed',host_count:1}};

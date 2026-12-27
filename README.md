@@ -688,7 +688,7 @@ autopwn-suite -t <target ip address>
 #### Change Scanning Speed
 
 ```console
-autopwn-suite -s <1, 2, 3, 4, 5>
+autopwn-suite -s <0, 1, 2, 3, 4, 5>
 ```
 
 #### Change Scanning Mode

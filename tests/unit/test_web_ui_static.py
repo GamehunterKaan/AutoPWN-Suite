@@ -144,3 +144,10 @@ def test_speed_selects_offer_every_nmap_timing_template_under_its_own_name(index
     english = catalog[catalog.index("    en: {"):catalog.index("    tr: {")]
     for option in options:
         assert f"'{option['data-i18n']}': '{option.get_text()}'," in english, option["data-i18n"]
+
+
+@pytest.mark.parametrize("ident", ["f-timeout", "pf-timeout"])
+def test_timeout_fields_are_described_by_a_hint_that_starts_hidden(index_page: BeautifulSoup, ident: str) -> None:
+    hint = index_page.find(id=index_page.find(id=ident)["aria-describedby"])
+    assert hint["role"] == "status" and not hint.has_attr("hidden")
+    assert hint.find(id=f"{ident}-slow-hint-text").has_attr("hidden")

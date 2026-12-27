@@ -61,7 +61,7 @@ input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
 /* The switch's real input is invisible and selects drop the browser outline, so keyboard focus is drawn here. */
 .toggle input:focus-visible+.toggle-slider,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* The update section's own text is the muted color that passes 4.5:1 (--text3 is about 2.9:1). */
-#updates-section .s-row-label,#updates-section .s-row-hint{color:var(--text2)}
+#updates-section .s-row-label,#updates-section .s-row-hint,.s-row-hint.slow-hint{color:var(--text2)}
 .toggle input:checked+.toggle-slider::before{transform:translateX(18px);background:var(--accent)}
 
 /* ── Buttons ── */
