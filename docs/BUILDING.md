@@ -324,10 +324,11 @@ both `docker save` archives' layer tarballs and compare entries ignoring mtime.
   from two clean checkouts with different file modification times, and got
   byte-identical image archives for each platform (the two platforms naturally
   differ from each other). That was the Debian image of the releases up to 2.13.0;
-  for the Alpine image, @@PI@@. Builds on other hosts and on
-  different days have not been verified to be identical; they should be while the
-  pinned packages are available, because the inputs are pinned, but check with the
-  procedure above before relying on it.
+  the Alpine image was built twice for linux/arm64 on one arm64 machine with
+  byte-identical archives, and `container-image.yml` compares two linux/amd64 builds.
+  Builds on other hosts and on different days have not been verified to be
+  identical; they should be while the pinned packages are available, because the
+  inputs are pinned, but check with the procedure above before relying on it.
 - The reproducibility depends on third-party availability: Docker Hub (digest),
   the Alpine mirror and PyPI file hosting must still serve the pinned content.
   Alpine deletes a package version when a newer one replaces it, so the image of an

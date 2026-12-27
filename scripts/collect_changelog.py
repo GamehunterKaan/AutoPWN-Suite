@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
-"""Move the change notes in changelog.d/ into CHANGELOG.md for a release, and refresh the README's Thanks section.
+"""Move the change notes in changelog.d/ into CHANGELOG.md for a release, and refresh the README's Thanks section
+and the pins of the container image.
 
 Usage:
     python scripts/collect_changelog.py 2.12.0 2027-01-15
