@@ -1479,7 +1479,21 @@ function updateScheduleTypeUI(){
   document.getElementById('sf-time-wrap').style.display     = t!=='interval'?'':'none';
   document.getElementById('sf-weekday-wrap').style.display  = t==='weekly'?'':'none';
 }
-function showScheduleForm(){ document.getElementById('schedule-form').style.display='flex'; document.getElementById('sf-id').value=''; document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.new_schedule'); updateScheduleTypeUI(); }
+function showScheduleForm(){
+  document.getElementById('schedule-form').style.display='flex';
+  document.getElementById('sf-id').value='';
+  document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.new_schedule');
+  document.getElementById('sf-name').value='';
+  document.getElementById('sf-target').value='';
+  document.getElementById('sf-profile').value='';
+  document.getElementById('sf-enabled').checked=true;
+  document.getElementById('sf-type').value='interval';
+  document.getElementById('sf-interval-value').value='24';
+  document.getElementById('sf-interval-unit').value='hours';
+  document.getElementById('sf-time').value='02:00';
+  document.getElementById('sf-weekday').value='0';
+  updateScheduleTypeUI();
+}
 function hideScheduleForm(){ document.getElementById('schedule-form').style.display='none'; }
 function editSchedule(sid){
   const s=schedules[sid]; if(!s) return;
