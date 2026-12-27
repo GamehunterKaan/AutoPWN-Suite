@@ -151,3 +151,10 @@ def test_timeout_fields_are_described_by_a_hint_that_starts_hidden(index_page: B
     hint = index_page.find(id=index_page.find(id=ident)["aria-describedby"])
     assert hint["role"] == "status" and not hint.has_attr("hidden")
     assert hint.find(id=f"{ident}-slow-hint-text").has_attr("hidden")
+
+
+@pytest.mark.parametrize("kind", ["email", "webhook"])
+def test_turning_notifications_off_leaves_the_save_button_visible(index_page: BeautifulSoup, kind: str) -> None:
+    # Unticking the checkbox hides this section; the change still has to be saved.
+    assert index_page.find(id=f"{kind}-section").find(id=f"s-{kind}-save") is None
+    assert index_page.find(id=f"s-{kind}-save") is not None
