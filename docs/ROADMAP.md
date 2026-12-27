@@ -93,7 +93,7 @@ below before starting large work.
 ### Q3 2027 (July-September): scanner quality
 
 - Improve CVE matching accuracy and local vulnerability database workflows
-  (see the [offline database](../README.md#offline-vulnerability-database) section),
+  (see the [offline database](VULNERABILITY_DATA.md#offline-vulnerability-database) section),
   tracking false-positive reports in issues.
 - Extend web-check coverage conservatively. New checks must stay within the existing
   request budgets, same-origin and no-ambient-credential rules, and report candidates

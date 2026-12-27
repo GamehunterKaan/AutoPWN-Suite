@@ -9,8 +9,11 @@ Please note we have a code of conduct, please follow it in all your interactions
 
 1. Ensure any install or build dependencies are removed before the end of the layer when doing a 
    build.
-2. Update the README.md with details of changes to the interface, this includes new environment 
-   variables, exposed ports, useful file locations and container parameters.
+2. Update the user guides in `docs/` ([installation](../docs/INSTALLATION.md), [dashboard](../docs/DASHBOARD.md),
+   [web checks](../docs/WEB_CHECKS.md), [vulnerability data](../docs/VULNERABILITY_DATA.md),
+   [updating](../docs/UPDATING.md)) and [INTERFACES.md](../docs/INTERFACES.md) with details of changes to the
+   interface: new environment variables, exposed ports, useful file locations and container parameters. Keep the
+   README.md an overview that links to them.
 3. Add or update tests for behavior changes and document functional and security
    modifications in a new file in [changelog.d](../changelog.d/README.md), not in
    `CHANGELOG.md`, where pull requests conflict with each other. The maintainer
@@ -182,6 +185,8 @@ in [BUILDING.md](../docs/BUILDING.md). Pytest runs unit and integration tests in
 probe budgets, dashboard/API/scheduler state, persistence, provider parsing and
 release/security gates. Install Nmap for loopback integration tests. Tests use
 synthetic/mock targets where possible; never substitute an unauthorized host.
+`poetry run pytest --no-cov PATH` runs a part of the suite, and `-m unit`, `-m integration` or
+`-m "not slow"` selects by kind.
 
 CI runs the Poetry suite on every PR to main and every main push. It requires
 all tests to pass and at least **80% branch-aware overall coverage**; failures,

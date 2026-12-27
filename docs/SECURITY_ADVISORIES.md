@@ -40,7 +40,8 @@ release that contains it.
   bind is now `127.0.0.1` (the supplied Compose file sets it explicitly; the
   Dockerfile still sets `0.0.0.0` inside the container, so publish the port to
   loopback only; a bridge-published port is not loopback to the dashboard, so
-  signing in through it needs HTTPS or host networking, as README.md explains).
+  signing in through it needs HTTPS or host networking, as
+  [DASHBOARD.md](DASHBOARD.md) explains).
 - Residual after the v2.6.1 mitigation: one shared administrator account with
   no MFA or per-user roles, settings still stored as plaintext at rest unless
   `*_FILE` credential files are used, and HTTPS for remote access is the
@@ -868,7 +869,8 @@ release that contains it.
   counted by the failed-sign-in throttle (which counts failed `POST` requests), and did
   not evict signed-in sessions (a session survived 1000 challenge requests). The
   dashboard uses the TCP peer address and ignores `X-Forwarded-For`, so clients behind one
-  TLS-terminating proxy, a Docker bridge gateway (README.md) or loopback share one peer
+  TLS-terminating proxy, a Docker bridge gateway
+  ([DASHBOARD.md](DASHBOARD.md)) or loopback share one peer
   address; any limit per address isolated none of them.
   Not removed by the fix in v2.7.0:
   - A flood of `GET /api/auth/login` still costs the dashboard one read of the account

@@ -12,8 +12,10 @@
    container release still goes ahead.
 2. Run `python scripts/collect_changelog.py VERSION YYYY-MM-DD`. It moves the notes in
    `changelog.d/` and any `Unreleased` section into a `## [VERSION] - YYYY-MM-DD` changelog
-   entry with `### Functional changes` and `### Security changes`; review the text. With no
-   notes to move, as after a release candidate without further changes, write the entry by hand.
+   entry with `### Functional changes` and `### Security changes`; review the text. It also regenerates the README's
+   Thanks section from GitHub's contributor list, for which the GitHub CLI (`gh`) has to be signed in. With no
+   notes to move, as after a release candidate without further changes, write the entry by hand and run
+   `python scripts/update_contributors.py`.
    Describe security impact and link applicable advisories; do not publish uncoordinated
    exploit details.
    If no security changes were made, say so explicitly rather than inventing one.

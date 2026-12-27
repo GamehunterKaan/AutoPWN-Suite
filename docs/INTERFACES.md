@@ -85,7 +85,7 @@ whose applicability lists that CPE's product (`searchCPE` online, the mirror's p
 only the applicability entries of the product they identify; a CPE whose product shares no word with the
 service's name (`python:python` for Werkzeug) is ignored. The product they identify is its application CPEs, or without one, an operating system or
 device CPE that the service's name names (`VxWorks ftpd` and `cpe:/o:windriver:vxworks`, which is searched as
-`VxWorks`); the README's "How Does It Work?" lists the spellings that count. When no search result names that
+`VxWorks`); [Vulnerability data](VULNERABILITY_DATA.md#from-a-service-to-its-cves) lists the spellings that count. When no search result names that
 product, or there is no CPE, the product's name decides as above. `Vulnerability.affected` holds the
 record's vulnerable CPE matches as (part, vendor, product, version, update, start including, start excluding,
 end including, end excluding) tuples. Failures may raise scanner/database exceptions;
@@ -100,7 +100,7 @@ The web-check module additionally exposes
 `autopwn_suite.web.webvuln.webvuln(target, log, console)`, returning structured finding
 dictionaries. Targets may be hostname, host:port, IPv6 or an HTTP(S) URL. Findings
 include type, URL, parameter, severity/confidence, evidence, reproduction plan,
-timestamps and remediation/impact context. See the README for check semantics. The log lines, the coverage `issues` and the `target` of the `on_complete` summary, and the announcement line printed to `console`, redact every query value, userinfo and fragment of a URL (`redact_text` in `autopwn_suite/web/runtime.py`, and `redact_target` for a string that is one target); a finding redacts only the values of credential-named parameters (see Redaction under Scan and web controls).
+timestamps and remediation/impact context. See [Web application checks](WEB_CHECKS.md) for check semantics. The log lines, the coverage `issues` and the `target` of the `on_complete` summary, and the announcement line printed to `console`, redact every query value, userinfo and fragment of a URL (`redact_text` in `autopwn_suite/web/runtime.py`, and `redact_target` for a string that is one target); a finding redacts only the values of credential-named parameters (see Redaction under Scan and web controls).
 Other implementation helpers are internal and are not a compatibility promise.
 
 ## HTTP API
