@@ -53,7 +53,11 @@ jobs:
         run: |
           set -euo pipefail
           docker load --input "$RUNNER_TEMP/image-1.tar"
-          docker run --rm --entrypoint nmap autopwn-check --version
           docker run --rm autopwn-check --version
+          # A service scan of a web server in the same container, without an error of an Nmap script.
+          docker run --rm --entrypoint sh autopwn-check -c \
+            'python -m http.server 8000 >/dev/null 2>&1 & sleep 3; nmap -sV -sC -p 8000 127.0.0.1' | tee "$RUNNER_TEMP/nmap.txt"
+          grep -q SimpleHTTPServer "$RUNNER_TEMP/nmap.txt"
+          ! grep -i "script execution failed" "$RUNNER_TEMP/nmap.txt" || exit 1
       - name: Scan the packages in it
         run: python scripts/security_policy.py --output "$RUNNER_TEMP/reports" --osv "$RUNNER_TEMP/security-tools/osv-scanner" --image-archive "$RUNNER_TEMP/image-1.tar"

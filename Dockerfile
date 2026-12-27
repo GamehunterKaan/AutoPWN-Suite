@@ -32,6 +32,14 @@ RUN set -eux; \
     apk info -v | grep -v '^\.python-rundeps' | sort | diff /tmp/pinned -; \
     rm /tmp/pinned
 
+# Nmap 7.992 fails to run most scripts of its version detection (https://github.com/nmap/nmap/issues/3557, fixed in
+# 7.993), because they look for a global that it no longer sets. This sets it; other versions are left alone.
+RUN set -eux; \
+    if apk info -v | grep -q '^nmap-7\.992-'; then \
+      sed -i 's/^local nmap = require "nmap";$/&\n_G.nmap = nmap;/' /usr/share/nmap/nse_main.lua; \
+      grep -q '^_G\.nmap = nmap;$' /usr/share/nmap/nse_main.lua; \
+    fi
+
 # Hash-checked, wheel-only, no bytecode compilation (pyc files embed install
 # time and would make the layer differ between builds). Nothing in the image needs
 # pip afterwards, and scanners report the packages it bundles.
