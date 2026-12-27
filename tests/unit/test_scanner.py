@@ -48,8 +48,14 @@ class TestDiscoveryFunctions:
 
         hosts = TestPing(target)
 
-        mock_port_scanner.scan.assert_called_once_with(hosts=target, arguments="-sn")
+        mock_port_scanner.scan.assert_called_once_with(hosts=target, arguments="-sn --min-rtt-timeout 500ms --min-rate 100")
         assert hosts == [target]
+
+    def test_arp_discovery_waits_for_devices_that_answer_slowly(self, mock_port_scanner):
+        """Without the wait Nmap gives up after 100 ms on a network with a fast router (issue 254)."""
+        TestArp("192.0.2.0/24")
+
+        mock_port_scanner.scan.assert_called_once_with(hosts="192.0.2.0/24", arguments="-sn -PR --min-rtt-timeout 500ms --min-rate 100")
 
     @patch("autopwn_suite.scanner.is_root", return_value=True)
     def test_test_arp_evade_mode(self, mock_is_root, mock_port_scanner):
