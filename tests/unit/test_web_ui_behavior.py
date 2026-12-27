@@ -1804,3 +1804,24 @@ assert.equal(part.time.innerHTML,'Finished 2h ago');
 // The rest of the card did not change, so its buttons keep the focus.
 assert.equal(part.actions.innerHTML,'untouched');
 """)
+
+
+def test_a_poll_asked_for_while_one_is_running_runs_after_it():
+    run_js("""
+renderScans=renderHosts=renderVulnTable=updateBadges=()=>{};
+let jobs=[], release, requests=0;
+const held=new Promise(resolve=>{release=resolve});
+fetch=async url=>{
+  if(url!=='/api/scans') return {ok:true,json:async()=>[]};
+  const answer=jobs;                       // what the server knew when the request arrived
+  if(++requests===1) await held;
+  return {ok:true,json:async()=>answer};
+};
+const first=poll();
+jobs=[{id:'a',target:'192.0.2.1',status:'running'}];
+pollNow(); pollNow();                      // asked for twice while the first one waits
+release(); await first;
+while(pollBusy) await Promise.resolve();
+assert.equal(scans.a.status,'running');
+assert.equal(requests,2);                  // one extra poll, not one for each request
+""")

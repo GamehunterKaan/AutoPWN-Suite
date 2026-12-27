@@ -11,6 +11,7 @@ let pollT    = null;
 let lastScansStr = '';
 let lastHostsStr = '';
 let pollBusy = false;
+let pollAgain = false;  // a poll was asked for while one was running
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
 function _buildNmapBase(target, mode, speed, to, technique, osDetection) {
@@ -634,7 +635,7 @@ async function startScan(){
     addTermFilterOption(d.scan_id, target);
     if(body.scan_web && body.scan_ports === false) switchTab('web', document.getElementById('web-tab-button'));
     else switchTab('scans', document.querySelector('.tab'));
-    poll();
+    pollNow();
   }catch(e){ reportUnreachable(e); }
   finally{
     startingScan = false;
@@ -686,10 +687,10 @@ function connectSSE(){
       }
       return;
     }
-    if(d.level==='__scan_done__'){ poll(); window.webSecurity?.refresh(); return; }
+    if(d.level==='__scan_done__'){ pollNow(); window.webSecurity?.refresh(); return; }
     if(d.level==='__web_finding__'){ window.webSecurity?.refresh(); return; }
     addLog(d.scan_id, d.msg, d.level, d.ts);
-    if(d.msg && d.msg.includes('Scheduled scan fired')){ loadSchedulesFromServer(); poll(); }
+    if(d.msg && d.msg.includes('Scheduled scan fired')){ loadSchedulesFromServer(); pollNow(); }
     // The scheduler switches off a schedule that no longer validates: show it as disabled without a reload.
     else if(d.msg && d.msg.includes('Scheduled scan disabled')) loadSchedulesFromServer();
   };
@@ -710,6 +711,12 @@ function schedulePoll(){
   pollT = setTimeout(async()=>{ if(!document.hidden) await poll(); schedulePoll(); }, pollScheduledDelay);
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) poll(); });
+// For something that just happened, such as a scan started now: a poll that is already running was sent before it,
+// so another one follows when it ends.
+function pollNow(){
+  if(pollBusy){ pollAgain = true; return; }
+  return poll();
+}
 async function poll(){
   if(pollBusy) return;
   pollBusy = true;
@@ -750,7 +757,10 @@ async function poll(){
       document.getElementById('det-content').style.display = 'none';
     }
   }catch(_){}
-  finally{ pollBusy = false; }
+  finally{
+    pollBusy = false;
+    if(pollAgain){ pollAgain = false; poll(); }
+  }
 }
 
 // ── Render: Active Scans ──────────────────────────────────────────────────────
