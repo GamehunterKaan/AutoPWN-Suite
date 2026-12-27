@@ -27,15 +27,47 @@ function _withNmapFlags(base, flags) {
   const combined = flags.join(' ').trim();
   return combined ? `${base} ${combined}` : base;
 }
-// Nmap waits minutes (0) or 15 seconds (1) between probes, so the default timeout cuts these scans short.
-function toggleSlowHint(timeoutId, speed) {
-  document.getElementById(timeoutId + '-slow-hint-text').hidden = Number(speed) > 1;
+// Seconds Nmap waits between two probes to a host at speeds 0, 1 and 2, where the default timeout ends a scan early.
+const DEFAULT_TIMEOUT = 240, PROBE_DELAY = [300, 15, 0.4];
+const MAX_TIMEOUT = 2147483;  // Nmap on Windows refuses more: it counts milliseconds in 32 bits
+function probeTime(form) {
+  // Nmap sends one probe at a time at these speeds, and a second one to every port that does not answer.
+  const delay = PROBE_DELAY[document.getElementById(form + '-speed').value] || 0;
+  const ports = document.getElementById(form + '-ports').value.trim();
+  const count = !ports || portsError(ports) ? 1000 : ports.split(',').reduce((sum, range) => {
+    const [first, last = first] = range.split('-').map(Number);
+    return sum + last - first + 1;
+  }, 0);
+  return Math.min(MAX_TIMEOUT, Math.ceil(2 * count * delay));
+}
+function neededTimeout(form) { return Math.max(DEFAULT_TIMEOUT, probeTime(form)); }
+// The timeout follows the speed and the ports until the user, or a saved profile, sets another value.
+function adjustTimeout(form) {
+  const field = document.getElementById(form + '-timeout');
+  if (!field.value || field.value === (field.dataset.auto || String(DEFAULT_TIMEOUT))) field.value = String(neededTimeout(form));
+  markAutoTimeout(form);
+}
+function markAutoTimeout(form) { document.getElementById(form + '-timeout').dataset.auto = String(neededTimeout(form)); }
+function durationText(seconds) {
+  const minutes = Math.ceil(seconds / 60);
+  return [[Math.floor(minutes / 1440), 'time.unit_days'], [Math.floor(minutes / 60) % 24, 'time.unit_hours'], [minutes % 60, 'time.unit_minutes']]
+    .filter(([n]) => n).map(([n, key]) => window.i18n.t(key, {n})).join(' ');
+}
+function updateTimeoutHint(form) {
+  const speed = document.getElementById(form + '-speed').value;
+  const needed = probeTime(form);
+  const timeout = parseInt(document.getElementById(form + '-timeout').value) || DEFAULT_TIMEOUT;
+  const hint = document.getElementById(form + '-timeout-hint-text');
+  hint.hidden = needed <= DEFAULT_TIMEOUT ? timeout >= needed : timeout > needed;
+  const text = hint.hidden ? '' : window.i18n.t(timeout === needed ? 'scan.timeout_adjusted' : 'scan.timeout_short',
+    {speed, delay: PROBE_DELAY[speed].toLocaleString(window.i18n.getLang()), timeout, needed, duration: durationText(needed)});
+  if (hint.textContent !== text) hint.textContent = text;  // a screen reader announces every change
 }
 function updateNmapPreview() {
   const target = document.getElementById('f-target').value.trim() || '<target>';
   const mode = document.getElementById('f-mode').value;
   const speed = document.getElementById('f-speed').value;
-  toggleSlowHint('f-timeout', speed);
+  updateTimeoutHint('f');
   const to = document.getElementById('f-timeout').value || 240;
   const tech = document.getElementById('f-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
@@ -57,7 +89,7 @@ function updateNmapPreview() {
 function updateProfilePreview() {
   const mode = document.getElementById('pf-mode').value;
   const speed = document.getElementById('pf-speed').value;
-  toggleSlowHint('pf-timeout', speed);
+  updateTimeoutHint('pf');
   const to = document.getElementById('pf-timeout').value || 240;
   const tech = document.getElementById('pf-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
@@ -547,6 +579,7 @@ function loadProfile(){
   document.getElementById('f-vulns').checked  = c.scan_vulns !== false;
   document.getElementById('f-vuln-source').value = offlineServer ? 'offline' : (c.vulnerability_source || 'auto');
   window.webSecurity?.setControls('f', c);
+  markAutoTimeout('f');
   updateNmapPreview();
   if(hasLegacyOptions(c)) toast(window.i18n.t('profile.legacy_loaded'), false);
 }
@@ -1380,6 +1413,7 @@ function showProfileForm(){
   document.getElementById('pf-vulns').checked=true;
   document.getElementById('pf-vuln-source').value='auto';
   window.webSecurity?.setControls('pf', {});
+  markAutoTimeout('pf');
   updateProfilePreview();
 }
 function hideProfileForm(){ document.getElementById('profile-form').style.display='none'; }
@@ -1403,6 +1437,7 @@ function editProfile(pid){
   document.getElementById('pf-vulns').checked=c.scan_vulns!==false;
   document.getElementById('pf-vuln-source').value=c.vulnerability_source||'auto';
   window.webSecurity?.setControls('pf', c);
+  markAutoTimeout('pf');
   updateProfilePreview();
   if(hasLegacyOptions(c)) toast(window.i18n.t('profile.legacy_saving'), false);
 }
