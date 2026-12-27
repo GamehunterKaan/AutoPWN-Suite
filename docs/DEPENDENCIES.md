@@ -22,8 +22,10 @@ within declared constraints and is not an identical locked environment.
 
 Nmap is a separately installed executable. Obtain it from the OS package manager
 or [Nmap's official distribution](https://nmap.org/download.html) and put it on
-`PATH`. CI uses APT or Homebrew. The container uses the official Python slim image
-and APT for Nmap. Python's standard library handles Nmap XML and process control;
+`PATH`. CI uses APT or Homebrew. The container uses the official Python Alpine image
+and Alpine's Nmap package. While that package is Nmap 7.992, the `Dockerfile` adds one line to its
+`nse_main.lua`, because most version detection scripts of 7.992 fail without it
+([nmap/nmap#3557](https://github.com/nmap/nmap/issues/3557), fixed in 7.993). Python's standard library handles Nmap XML and process control;
 there is no Python Nmap wrapper dependency. GitHub Actions dependencies are
 declared in workflow `uses:` entries; review upstream action changes before
 updating them. Release actions are pinned to commit SHAs.

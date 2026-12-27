@@ -33,10 +33,11 @@ RUN set -eux; \
     rm /tmp/pinned
 
 # Nmap 7.992 fails to run most scripts of its version detection (https://github.com/nmap/nmap/issues/3557, fixed in
-# 7.993), because they look for a global that it no longer sets. This sets it; other versions are left alone.
+# 7.993), because they look for a global that it no longer sets. This sets it; other versions are left alone. The
+# comment it writes is the notice of the change that Nmap's license asks for.
 RUN set -eux; \
     if apk info -v | grep -q '^nmap-7\.992-'; then \
-      sed -i 's/^local nmap = require "nmap";$/&\n_G.nmap = nmap;/' /usr/share/nmap/nse_main.lua; \
+      sed -i 's/^local nmap = require "nmap";$/&\n-- Changed on 2026-12-27 for the AutoPWN Suite image: the next line works around nmap issue 3557.\n_G.nmap = nmap;/' /usr/share/nmap/nse_main.lua; \
       grep -q '^_G\.nmap = nmap;$' /usr/share/nmap/nse_main.lua; \
     fi
 

@@ -276,6 +276,7 @@ Container inputs that are pinned:
   not depend on when you build, and the build fails when the image holds a package
   that is not in the list. Alpine keeps only the newest version of a package in a release branch;
   once one of these is replaced, the build fails until the pins are refreshed.
+  The build changes one file of Nmap 7.992, `nse_main.lua` ([Dependencies](DEPENDENCIES.md)).
 - **Python dependencies**: installed from `requirements-locked.txt` with
   `pip install --no-compile --require-hashes --only-binary=:all:`. That file is
   generated from `poetry.lock` (runtime group only, every artifact hash, no

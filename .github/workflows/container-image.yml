@@ -56,7 +56,7 @@ jobs:
           docker run --rm autopwn-check --version
           # A service scan of a web server in the same container, without an error of an Nmap script.
           docker run --rm --entrypoint sh autopwn-check -c \
-            'python -m http.server 8000 >/dev/null 2>&1 & sleep 3; nmap -sV -sC -p 8000 127.0.0.1' | tee "$RUNNER_TEMP/nmap.txt"
+            'python -m http.server 8000 >/dev/null 2>&1 & until wget -q -O /dev/null http://127.0.0.1:8000/; do sleep 1; done; nmap -sV -sC -p 8000 127.0.0.1' | tee "$RUNNER_TEMP/nmap.txt"
           grep -q SimpleHTTPServer "$RUNNER_TEMP/nmap.txt"
           ! grep -i "script execution failed" "$RUNNER_TEMP/nmap.txt" || exit 1
       - name: Scan the packages in it
