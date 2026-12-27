@@ -58,12 +58,17 @@ def os_report(vulns=(), ecosystem="Debian:13"):
 
 
 def test_only_python_requirements_block_on_known_vulnerabilities(root):
-    # Operating-system packages from the base image are inventoried but do not block.
+    # The Debian packages of the images up to 2.13.0 are inventoried but do not block.
     assert policy.evaluate_sca(os_report(["DEBIAN-CVE-TEST-1"]), "2.6.0", root) == ([], 1)
     # The same finding in a Python requirement (including one installed in an image) blocks.
     combined = {"results": os_report(["DEBIAN-CVE-TEST-1"])["results"] + report(["CVE-TEST-1"])["results"]}
     violations, count = policy.evaluate_sca(combined, "2.6.0", root)
     assert count == 2 and violations == ["pkg:pypi/example@1.0: CVE-TEST-1"]
+
+
+def test_alpine_packages_of_the_image_block_on_known_vulnerabilities(root):
+    violations, _ = policy.evaluate_sca(os_report(["ALPINE-CVE-TEST-1"], ecosystem="Alpine:v3.25"), "2.6.0", root)
+    assert len(violations) == 1 and violations[0].endswith(": ALPINE-CVE-TEST-1")
 
 
 def test_known_malware_blocks_in_any_ecosystem(root):

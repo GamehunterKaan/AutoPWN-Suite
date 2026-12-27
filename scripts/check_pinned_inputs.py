@@ -16,12 +16,12 @@ MAX_AGE_DAYS = 90
 def pinned_inputs(root):
     """(what, date of the pin as YYYYMMDD, how to update it) of each input."""
     dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
-    snapshot = re.search(r"^ARG DEBIAN_SNAPSHOT=(\d{8})T\d{6}Z$", dockerfile, re.MULTILINE)
-    if not snapshot:
-        raise ValueError("Dockerfile has no ARG DEBIAN_SNAPSHOT")
+    pinned = re.search(r"^# Pins updated: (\d{4}-\d{2}-\d{2})$", dockerfile, re.MULTILINE)
+    if not pinned:
+        raise ValueError("Dockerfile has no \"Pins updated\" line")
     release = json.loads((root / "packaging/build-python.json").read_text(encoding="utf-8"))["release"]
     return [
-        ("Container base image and Debian snapshot (Dockerfile)", snapshot[1], "run python scripts/update_base_image.py"),
+        ("Container base image and Alpine packages (Dockerfile)", pinned[1].replace("-", ""), "run python scripts/update_base_image.py"),
         ("Interpreter of the standalone binaries (packaging/build-python.json)", release,
          "take the newest python-build-standalone release, with the SHA-256 of each archive"),
     ]

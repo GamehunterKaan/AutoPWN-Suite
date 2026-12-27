@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
-"""Refresh the digest-pinned base image and Debian snapshot date in the Dockerfile.
+"""Refresh the digest-pinned base image and the pinned Alpine packages in the Dockerfile.
 
 Policy: the Dockerfile pins ``BASE_IMAGE`` as ``<tag>@sha256:<index digest>`` and
-``DEBIAN_SNAPSHOT`` as a snapshot.debian.org timestamp that is on or after the
-base image's creation time. Run this script (and review the diff) whenever base
-image or Debian security updates should be picked up; builds never float.
+``ALPINE_PACKAGES`` as the exact version of every Alpine package in the image,
+those of the base image included, because it is rebuilt less often than Alpine
+fixes packages. Run this script (and review the diff) in each release pull request and
+whenever security updates should be picked up; builds never float. Alpine deletes
+a package version once a newer one replaces it, so an outdated pin fails the build.
 
 The digest is the multi-architecture image index digest from Docker Hub, and the
 script refuses to write it unless the index lists linux/amd64 and linux/arm64.
 
 Usage:
-    python scripts/update_base_image.py                 # same tag, new digest + today's snapshot
-    python scripts/update_base_image.py --tag python:3.13-slim-trixie
+    python scripts/update_base_image.py                 # same tag, new digest + current packages
+    python scripts/update_base_image.py --tag python:3.13-alpine3.25
     python scripts/update_base_image.py --dry-run
 """
 
@@ -21,15 +23,18 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import io
 import json
 import re
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
 DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
 BASE_RE = re.compile(r"^ARG BASE_IMAGE=(?P<tag>[^@\s]+)(?:@(?P<digest>sha256:[0-9a-f]{64}))?$", re.M)
-SNAPSHOT_RE = re.compile(r"^ARG DEBIAN_SNAPSHOT=(?P<value>\d{8}T\d{6}Z)$", re.M)
+PACKAGES_RE = re.compile(r'^ARG ALPINE_PACKAGES="(?P<pins>[^"]+)"$', re.M)
+DATE_RE = re.compile(r"^# Pins updated: \d{4}-\d{2}-\d{2}$", re.M)
 INDEX_TYPES = ",".join(
     (
         "application/vnd.oci.image.index.v1+json",
@@ -73,32 +78,51 @@ def resolve_digest(tag: str) -> str:
     return digest
 
 
+def package_versions(index: str, names: list[str]) -> dict[str, str]:
+    """The version of each named package in the text of an APKINDEX."""
+    versions = dict(re.findall(r"^P:(\S+)\nV:(\S+)$", index, re.M))
+    missing = [name for name in names if name not in versions]
+    if missing:
+        raise SystemExit(f"Alpine no longer has {', '.join(missing)}: correct ALPINE_PACKAGES by hand")
+    return {name: versions[name] for name in names}
+
+
+def package_pins(tag: str, names: list[str]) -> str:
+    release = re.search(r"-alpine(\d+\.\d+)$", tag)
+    if not release:
+        raise SystemExit(f"Expected a tag that names its Alpine release like python:3.13-alpine3.25, got {tag!r}")
+    pins = []
+    for arch in ("x86_64", "aarch64"):
+        url = f"https://dl-cdn.alpinelinux.org/alpine/v{release[1]}/main/{arch}/APKINDEX.tar.gz"
+        with _get(url, {}) as response, tarfile.open(fileobj=io.BytesIO(response.read())) as archive:
+            pins.append(package_versions(archive.extractfile("APKINDEX").read().decode("utf-8"), names))
+    if pins[0] != pins[1]:
+        raise SystemExit("Alpine has different package versions for amd64 and arm64 right now; try again later")
+    return " ".join(f"{name}={version}" for name, version in pins[0].items())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tag", help="image tag to pin (default: the tag already in the Dockerfile)")
-    parser.add_argument(
-        "--snapshot",
-        help="DEBIAN_SNAPSHOT value such as 20261015T000000Z (default: start of today, UTC)",
-    )
     parser.add_argument("--dockerfile", type=Path, default=DOCKERFILE)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     text = args.dockerfile.read_text(encoding="utf-8")
     base = BASE_RE.search(text)
-    snapshot = SNAPSHOT_RE.search(text)
-    if not base or not snapshot:
-        raise SystemExit("Dockerfile lacks the expected ARG BASE_IMAGE / ARG DEBIAN_SNAPSHOT lines")
+    pins = PACKAGES_RE.search(text)
+    if not base or not pins or not DATE_RE.search(text):
+        raise SystemExit("Dockerfile lacks the expected ARG BASE_IMAGE / ARG ALPINE_PACKAGES / Pins updated lines")
 
     tag = args.tag or base.group("tag")
     digest = resolve_digest(tag)
-    stamp = args.snapshot or dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT000000Z")
-    if not re.fullmatch(r"\d{8}T\d{6}Z", stamp):
-        raise SystemExit("--snapshot must look like 20261015T000000Z")
+    packages = package_pins(tag, [pin.partition("=")[0] for pin in pins.group("pins").split()])
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
 
     text = BASE_RE.sub(lambda _m: f"ARG BASE_IMAGE={tag}@{digest}", text, count=1)
-    text = SNAPSHOT_RE.sub(lambda _m: f"ARG DEBIAN_SNAPSHOT={stamp}", text, count=1)
-    print(f"BASE_IMAGE={tag}@{digest}\nDEBIAN_SNAPSHOT={stamp}")
+    text = PACKAGES_RE.sub(lambda _m: f'ARG ALPINE_PACKAGES="{packages}"', text, count=1)
+    text = DATE_RE.sub(f"# Pins updated: {today}", text, count=1)
+    print(f"BASE_IMAGE={tag}@{digest}\nALPINE_PACKAGES={packages}")
     if not args.dry_run:
         args.dockerfile.write_bytes(text.encode("utf-8"))
     return 0

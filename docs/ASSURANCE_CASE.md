@@ -87,7 +87,7 @@ Each row argues the principle is applied, with inspectable evidence.
 | **SSRF and open redirection by scanner** (CWE-918, CWE-601) | Redirects are followed at most three times and never leave the target origin (HTTP-to-HTTPS upgrade on the same host excepted); probes beyond the permitted origin or method raise. `scoped_get`, `ProbeClient.send` in `autopwn_suite/web/http.py`; `tests/unit/test_web_http.py` |
 | **Resource exhaustion** (CWE-400) | Request budgets, crawl limits, response-size caps, request deadlines covering connect, TLS and body, cancellation, bounded login hashing, and patterns over response text with bounded gaps that read at most a capped part of the body (a regular expression holds the interpreter lock, so one that backtracks over a hostile body would stall the scan, its Stop button and the dashboard), and HTML analysis that visits each element once, reads only the start of the first few headings and looks at no more than 100 forms per page, 2,000 form controls per page and a bounded part of each form (an ancestor walk, a heading text or a search of a whole subtree per element would make a deeply nested page quadratic; a page that exceeds a bound is reported as partly analysed), and body comparisons that read only a shorter prefix when `difflib` would otherwise spend tens of seconds on a body of many different characters (varied text is compared on roughly its first 20,000 characters, a page of mostly repeated markup in full) and stop searching for common blocks after half a second, counting the blocks found so far, so a periodic body cannot keep a comparison running either. `autopwn_suite/web/options.py` (`LIMITS`), `autopwn_suite/web/transport.py` (`_RequestDeadline`), `autopwn_suite/web/sqli.py`, `content.py`, `xss.py`, `crawler.py`, `similarity.py` and `poc_runtime.py`; `tests/unit/test_web_transport_security.py`, `tests/unit/test_web_hostile_bodies.py` |
 | **Unsafe deserialization / code execution** (CWE-502, CWE-94) | No `eval`, `exec`, `pickle` or `shell=True` in application code; downloaded exploit content is saved, never executed; PoC replay never accepts client-supplied code. Checked by Bandit in the required `.github/workflows/security.yml` job (via `scripts/security_policy.py`) and by GitHub CodeQL code scanning |
-| **Vulnerable components / supply chain** (CWE-1104, CWE-494) | Locked and hash-pinned dependencies, pinned container base and package snapshot, SBOMs, OSV/Dependabot monitoring, signed releases verified against the expected workflow identity. `poetry.lock`, `requirements-locked.txt`, [DEPENDENCIES.md](DEPENDENCIES.md), [RELEASING.md](RELEASING.md) |
+| **Vulnerable components / supply chain** (CWE-1104, CWE-494) | Locked and hash-pinned dependencies, pinned container base and package versions, SBOMs, OSV/Dependabot monitoring, signed releases verified against the expected workflow identity. `poetry.lock`, `requirements-locked.txt`, [DEPENDENCIES.md](DEPENDENCIES.md), [RELEASING.md](RELEASING.md) |
 | **Insecure defaults at deployment** (CWE-1188) | Loopback binding by default; compose uses loopback; remote access demands HTTPS; startup prints a warning when listening beyond localhost. `autopwn_suite/web_ui.py` (`start_server`), `docker-compose.yml` |
 
 ## 5. How the argument is kept true
@@ -130,9 +130,10 @@ case that hides them would not be an assurance case.
   parser such as `defusedxml` would reduce residual risk and is a candidate improvement.
 - **DNS resolution** is performed by the operating system and is outside the
   project's network deadlines.
-- **Container and OS packages.** Operating-system packages come from the Debian base
-  image and are not managed as project dependencies; they appear in the signed SBOM and
-  scan reports, and a signature establishes origin, not safety. The service runs as root
+- **Container and OS packages.** Operating-system packages come from the pinned Alpine base
+  image and package list. A known vulnerability in one stops a release, but one that becomes
+  known later stays in the published image until the next release; the signed SBOM lists every
+  package, and a signature establishes origin, not safety. The service runs as root
   and the image defines no unprivileged user. The Linux daemon installer likewise runs
   its service as root, so it refuses to install from an interpreter, package or
   configuration directory that another user could modify (`_root_controlled` in

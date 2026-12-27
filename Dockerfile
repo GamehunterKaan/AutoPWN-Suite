@@ -1,21 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
 # Repeatable build policy (see docs/BUILDING.md):
-#  * The base image is pinned by tag AND multi-arch index digest. Refresh both
-#    together with: python scripts/update_base_image.py
-#  * Debian packages come from a dated snapshot.debian.org archive, so the same
-#    DEBIAN_SNAPSHOT yields the same nmap and dependency versions.
+#  * The base image is pinned by tag AND multi-arch index digest, and every
+#    Alpine package in the image by exact version. Refresh them together with:
+#    python scripts/update_base_image.py
 #  * Python dependencies are installed from requirements-locked.txt, which is
 #    generated from poetry.lock and carries artifact hashes (--require-hashes).
 #  * Pass --build-arg SOURCE_DATE_EPOCH=<unix time> together with BuildKit's
 #    rewrite-timestamp output option to make layer timestamps deterministic.
-ARG BASE_IMAGE=python:3.13-slim-trixie@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f
+# Pins updated: 2026-12-27
+ARG BASE_IMAGE=python:3.13-alpine3.25@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
 FROM ${BASE_IMAGE}
 
-# Must be on or after the creation date of the pinned base image.
-ARG DEBIAN_SNAPSHOT=20261015T000000Z
-ARG DEBIAN_CODENAME=trixie
-ARG DEBIAN_FRONTEND=noninteractive
+# Every package of the image: the base image's own ones, which it can have in older versions with known vulnerabilities,
+# Nmap and what Nmap needs. Alpine keeps only the newest version, so the build fails once one is replaced, until a refresh.
+ARG ALPINE_PACKAGES="alpine-baselayout=3.8.0-r0 alpine-baselayout-data=3.8.0-r0 alpine-keys=2.6-r0 alpine-release=3.25.1-r0 apk-tools=3.0.15-r0 busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ca-certificates=20261020-r0 ca-certificates-bundle=20261020-r0 gdbm=1.26-r0 libapk=3.0.15-r0 libbz2=1.0.8-r6 libcrypto3=3.5.10-r0 libffi=3.8.3-r0 libgcc=15.2.0-r9 libncursesw=6.6_p20261114-r0 libpanelw=6.6_p20261114-r0 libpcap=1.11.1-r0 libssh2=1.11.1-r4 libssl3=3.5.10-r0 libstdc++=15.2.0-r9 libuuid=2.42.4-r3 lua5.4-libs=5.4.9-r0 musl=1.2.6-r7 musl-utils=1.2.6-r7 ncurses-terminfo-base=6.6_p20261114-r0 nmap=7.992-r0 nmap-nselibs=7.992-r0 nmap-scripts=7.992-r0 readline=8.3.3-r1 scanelf=1.3.11-r0 sqlite-libs=3.54.1-r1 ssl_client=1.38.0-r13 tzdata=2026f-r0 xz-libs=5.8.5-r0 zlib=1.4-r0"
 # Intentionally has no default: BuildKit uses it for rewrite-timestamp, and an
 # unset value is simply absent from the build environment.
 ARG SOURCE_DATE_EPOCH
@@ -27,32 +26,27 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN set -eux; \
-    keyring=/usr/share/keyrings/debian-archive-keyring.gpg; \
-    test -s "$keyring"; \
-    { \
-      printf 'Types: deb\n'; \
-      printf 'URIs: http://snapshot.debian.org/archive/debian/%s\n' "${DEBIAN_SNAPSHOT}"; \
-      printf 'Suites: %s %s-updates\n' "${DEBIAN_CODENAME}" "${DEBIAN_CODENAME}"; \
-      printf 'Components: main\n'; \
-      printf 'Signed-By: %s\n\n' "$keyring"; \
-      printf 'Types: deb\n'; \
-      printf 'URIs: http://snapshot.debian.org/archive/debian-security/%s\n' "${DEBIAN_SNAPSHOT}"; \
-      printf 'Suites: %s-security\n' "${DEBIAN_CODENAME}"; \
-      printf 'Components: main\n'; \
-      printf 'Signed-By: %s\n' "$keyring"; \
-    } > /etc/apt/sources.list.d/debian.sources; \
-    rm -f /etc/apt/sources.list; \
-    printf 'Acquire::Check-Valid-Until "false";\nAcquire::Retries "5";\n' > /etc/apt/apt.conf.d/99snapshot; \
-    apt-get -y update; \
-    apt-get -y install --no-install-recommends nmap; \
-    apt-get -y clean; \
-    rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log \
-           /var/cache/ldconfig/aux-cache
+    apk add --no-cache ${ALPINE_PACKAGES}; \
+    rm -f /var/log/apk.log; \
+    echo "${ALPINE_PACKAGES}" | tr ' =' '\n-' | sort > /tmp/pinned; \
+    apk info -v | grep -v '^\.python-rundeps' | sort | diff /tmp/pinned -; \
+    rm /tmp/pinned
+
+# Nmap 7.992 fails to run most scripts of its version detection (https://github.com/nmap/nmap/issues/3557, fixed in
+# 7.993), because they look for a global that it no longer sets. This sets it; other versions are left alone. The
+# comment it writes is the notice of the change that Nmap's license asks for.
+RUN set -eux; \
+    if apk info -v | grep -q '^nmap-7\.992-'; then \
+      sed -i 's/^local nmap = require "nmap";$/&\n-- Changed on 2026-12-27 for the AutoPWN Suite image: the next line works around nmap issue 3557.\n_G.nmap = nmap;/' /usr/share/nmap/nse_main.lua; \
+      grep -q '^_G\.nmap = nmap;$' /usr/share/nmap/nse_main.lua; \
+    fi
 
 # Hash-checked, wheel-only, no bytecode compilation (pyc files embed install
-# time and would make the layer differ between builds).
+# time and would make the layer differ between builds). Nothing in the image needs
+# pip afterwards, and scanners report the packages it bundles.
 COPY requirements-locked.txt .
-RUN pip install --no-compile --require-hashes --only-binary=:all: -r requirements-locked.txt
+RUN pip install --no-compile --require-hashes --only-binary=:all: -r requirements-locked.txt \
+    && pip uninstall --yes pip
 
 COPY . .
 
