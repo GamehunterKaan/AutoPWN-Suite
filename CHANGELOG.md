@@ -5,6 +5,51 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
+## [2.13.1] - 2026-12-27
+
+### Functional changes
+
+- A `--nmap-flags` value that redirects the XML output or has an unmatched quote is now refused before host discovery,
+  not after it (#169).
+- After a port scan, web checks of a target given as a hostname now request that hostname, in the CLI and the
+  dashboard, with and without host discovery. They requested its IP address, so a server with name-based virtual hosts
+  answered with another site, and the certificate of an HTTPS site did not match (#173).
+- When several requested hostnames have the same address, the web checks run for each of them (#173).
+- On macOS, `-y` without a target now scans the local range, read from `ifconfig`. It was read with the `ip` command,
+  which macOS does not have, so the run always exited with status 1 (#183).
+- A scan started while the dashboard was already refreshing now shows up as soon as that refresh ends, not after up to
+  10 seconds (#188).
+- CI: the fuzzing builds use the current `v1` base image of OSS-Fuzz (#246).
+- CI: the pinned GitHub Actions are updated: CodeQL 4.39.7, the PyPI publish action 1.14.3, Scorecard 2.6.0 and the Cosign
+  installer 4.1.4. Releases are still signed with Cosign 3.0.6. Scorecard versions before 2.5.0 stop working, because the
+  registry of their image was retired (#247).
+- Host discovery waits at least half a second for an answer. On networks with a fast router, Nmap waited only 100 ms and
+  missed most devices that answer slowly, such as phones and other Wi-Fi devices in power saving. A home network takes a
+  few seconds longer (#254).
+- The Docker image is built on Alpine Linux instead of Debian and comes with Nmap 7.992 instead of 7.95. An image that
+  is built on it and installs packages has to use `apk` instead of `apt-get`. The image no longer contains pip.
+  It also corrects a bug of Nmap 7.992 that kept most version detection scripts from running (nmap/nmap#3557).
+- `scripts/update_base_image.py` pins the base image and the exact version of every Alpine package in it, and
+  `scripts/collect_changelog.py` now runs it for each release. A pull request that changes the image or the version
+  builds the image twice, compares the bytes and scans it.
+
+### Security changes
+
+- A misconfigured daemon no longer runs host discovery against the network each time systemd restarts it (#169).
+- Only a hostname that the user typed is used. A reverse DNS name, which whoever runs the address can set, still never
+  decides where requests are sent (#173).
+- No security impact. Only the prefix of this machine's own address is read, and a mask of zero is refused (#183).
+- No security impact: the page sends the same read requests, one more in that case (#188).
+- No security impact: the image only builds the fuzz targets in CI and is not part of a release (#246).
+- The CodeQL action fixes GHSA-r4rr-x8p7-qv2x, which could expose tokens that are passed to its `init` step; no workflow
+  here passes one. The PyPI publish action fixes GHSA-5xjx-3w67-w9x9 and checks the hashes of its own dependencies (#247).
+- No security impact: discovery sends the same requests and waits longer for the answers (#254).
+- The image of 2.13.0 contained packages with known vulnerabilities, three of them rated critical. The review found none
+  that AutoPWN Suite exposes. The new image has the fixed versions, among them Nmap 7.992, whose fixes stop a hostile
+  target from hanging or crashing some scans.
+- A release now stops when a package in its image, not only a Python package, has a known vulnerability. Alpine deletes
+  replaced package versions, so an older release's image cannot be rebuilt from its source once one of them is gone.
+
 ## [2.13.0] - 2026-12-27
 
 ### Functional changes

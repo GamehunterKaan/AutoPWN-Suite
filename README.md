@@ -199,12 +199,12 @@ Everyone who contributed to AutoPWN Suite.
     <td align="center" valign="top" width="16%"><a href="https://github.com/mgkvibez"><img src="https://avatars.githubusercontent.com/u/198796435?s=128" width="64" height="64" alt=""><br><sub><b>Michael Oogwu</b></sub></a></td>
   </tr>
   <tr>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/xenogamer0"><img src="https://avatars.githubusercontent.com/u/131159111?s=128" width="64" height="64" alt=""><br><sub><b>xenogamer0</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/GuerinecheMI"><img src="https://avatars.githubusercontent.com/u/68944391?s=128" width="64" height="64" alt=""><br><sub><b>Mohamed Islem Guerineche</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/orshih6"><img src="https://avatars.githubusercontent.com/u/34618353?s=128" width="64" height="64" alt=""><br><sub><b>Бат-Орших</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/tlq5l"><img src="https://avatars.githubusercontent.com/u/186405119?s=128" width="64" height="64" alt=""><br><sub><b>tlq5l</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/lidabin52-lgtm"><img src="https://avatars.githubusercontent.com/u/289894851?s=128" width="64" height="64" alt=""><br><sub><b>lidabin52-lgtm</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/omerdeb"><img src="https://avatars.githubusercontent.com/u/347475106?s=128" width="64" height="64" alt=""><br><sub><b>omerdeb</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/xenogamer0"><img src="https://avatars.githubusercontent.com/u/131159111?s=128" width="64" height="64" alt=""><br><sub><b>xenogamer0</b></sub></a></td>
   </tr>
   <tr>
     <td align="center" valign="top" width="16%"><a href="https://github.com/codeyevsky"><img src="https://avatars.githubusercontent.com/u/175152758?s=128" width="64" height="64" alt=""><br><sub><b>codeyevsky</b></sub></a></td>
@@ -215,14 +215,15 @@ Everyone who contributed to AutoPWN Suite.
     <td align="center" valign="top" width="16%"><a href="https://github.com/eric-glb"><img src="https://avatars.githubusercontent.com/u/89578893?s=128" width="64" height="64" alt=""><br><sub><b>Éric</b></sub></a></td>
   </tr>
   <tr>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/hexadi-dev"><img src="https://avatars.githubusercontent.com/u/241552646?s=128" width="64" height="64" alt=""><br><sub><b>Hex</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/qarademir"><img src="https://avatars.githubusercontent.com/u/261046371?s=128" width="64" height="64" alt=""><br><sub><b>Emirhan Demir</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/Supposeduck30"><img src="https://avatars.githubusercontent.com/u/173493181?s=128" width="64" height="64" alt=""><br><sub><b>Supposeduck30</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/mvanhorn"><img src="https://avatars.githubusercontent.com/u/455140?s=128" width="64" height="64" alt=""><br><sub><b>Matt Van Horn</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/TheVoidJulius"><img src="https://avatars.githubusercontent.com/u/216037370?s=128" width="64" height="64" alt=""><br><sub><b>Pushkar Panwar</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/Voyagerroc"><img src="https://avatars.githubusercontent.com/u/270737143?s=128" width="64" height="64" alt=""><br><sub><b>Erol Tasci</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/dantebo3010"><img src="https://avatars.githubusercontent.com/u/307646199?s=128" width="64" height="64" alt=""><br><sub><b>dantebo3010</b></sub></a></td>
   </tr>
   <tr>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/dantebo3010"><img src="https://avatars.githubusercontent.com/u/307646199?s=128" width="64" height="64" alt=""><br><sub><b>dantebo3010</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/llbbl"><img src="https://avatars.githubusercontent.com/u/19964?s=128" width="64" height="64" alt=""><br><sub><b>Logan Lindquist Land</b></sub></a></td>
   </tr>
 </table>
