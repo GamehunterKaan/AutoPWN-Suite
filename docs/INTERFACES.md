@@ -258,11 +258,11 @@ corresponding stored values at use time and are never written to the settings
 file. Email keys are `enabled,smtp_host,smtp_port,username,password,from_addr,
 to_addr,on_complete,on_error,on_vuln_found`. Webhook keys are
 `enabled,url,on_complete,on_error,on_vuln_found`. `on_vuln_found` sends when the scan
-found a CVE or, since the release after 2.12.0, a web finding of medium severity or
+found a CVE or, since v2.13.0, a web finding of medium severity or
 higher; lower ones, such as a missing response header, do not trigger it. The webhook's
 JSON object has `event,scan_id,target,host_count,vuln_count,web_finding_count,
 started_at,finished_at,error,timestamp`: `vuln_count` counts CVEs and `web_finding_count`
-(since the release after 2.12.0) web findings of every severity. Since the same release
+(since v2.13.0) web findings of every severity. Since the same release
 the email lists the web findings of each host with severity, title, URL, parameter and
 evidence, every query value shown as `REDACTED`; a query part without `=` that was
 probed appears as the parameter name. Treat all notification
