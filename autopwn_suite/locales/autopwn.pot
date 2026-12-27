@@ -1397,6 +1397,11 @@ msgstr ""
 msgid "ipconfig shows no usable subnet mask for {ip}"
 msgstr ""
 
+#: autopwn_suite/utils.py:494
+#, python-brace-format
+msgid "ifconfig shows no usable subnet mask for {ip}"
+msgstr ""
+
 #: autopwn_suite/utils.py:552
 msgid ""
 "No API key specified and no api.txt file found. Vulnerability detection is "
