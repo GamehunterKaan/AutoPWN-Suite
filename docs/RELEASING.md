@@ -25,7 +25,7 @@
    [threat model](THREAT_MODEL.md) and advisories for relevant changes.
 4. Check that the macOS jobs of `install-smoke.yml` passed on the `main` commit to release,
    because pull requests do not run them. `retry-missing-runners.yml` reruns the ones that got no runner
-   every hour for a day; after that, re-run them by hand.
+   when the run ends, up to 40 attempts within a day; after that, re-run them by hand.
    Create the version tag at reviewed history on `main` and publish the GitHub
    release with its descriptive changelog. The publishing workflow archives the
    exact tagged source, builds the multi-platform image and the standalone
@@ -156,6 +156,11 @@ The build/publish workflow validates tag syntax, source package version and
 ancestry in `origin/main`. It refuses existing uploaded assets and never silently
 overwrites them. Resolve partial uploads manually after inspecting the failed
 run. Only GitHub's latest stable release updates the image's `latest` alias.
+
+The macOS binary needs a macOS runner, which GitHub often lacks; nothing is pushed to Docker Hub or uploaded to the
+release until it is built. `retry-missing-runners.yml` reruns the newest release's run each time it ends with jobs that
+never got a runner, up to 40 attempts within a day; nobody has to press anything. It leaves a run with a real failure,
+and an older release, alone.
 
 Re-running the failed jobs of a `publish-docker.yml` release run (`gh run rerun RUN_ID --failed`)
 is safe too: the image digest comes from the `push` job of the first attempt, so nothing is

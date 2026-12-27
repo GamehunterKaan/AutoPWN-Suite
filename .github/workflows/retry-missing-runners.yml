@@ -1,11 +1,18 @@
 name: Retry jobs without a runner
 
 # GitHub is often short of macOS arm64 runners. It then ends a job without starting it, and the install smoke run
-# of `main` or `dev` fails although nothing was tested. Every hour this reruns those jobs, for a day after the push.
+# of `main` or `dev` fails although nothing was tested, or a release stops before its image and binaries are
+# published. This reruns those jobs as soon as the run has ended, up to 40 attempts within a day (GitHub allows 50
+# reruns, which leaves some to do by hand). The schedule is only a backup: GitHub starts it every 4 to 8 hours here
+# instead of every hour.
 # A run in which any job really failed or was stopped while running is left alone, so a real failure stays visible.
+# Of the releases only the newest is rerun: rerunning an older one would move Docker's `latest` tag back to it.
 # It checks out no code and reads only the state of runs and jobs from the GitHub API.
 
 on:
+  workflow_run:
+    workflows: [Install smoke tests, Publish Docker Image]
+    types: [completed]
   schedule:
     - cron: "17 * * * *"
 
@@ -15,6 +22,7 @@ permissions:
 jobs:
   retry:
     name: Rerun jobs that never started
+    if: github.event_name == 'schedule' || (github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -24,9 +32,14 @@ jobs:
         with:
           script: |
             const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-            const {data: {workflow_runs: runs}} = await github.rest.actions.listWorkflowRuns({...context.repo,
-              workflow_id: 'install-smoke.yml', event: 'push', status: 'failure', created: `>=${since}`, per_page: 100});
+            const list = async query => (await github.rest.actions.listWorkflowRuns({...context.repo, ...query})).data.workflow_runs;
+            const [release] = await list({workflow_id: 'publish-docker.yml', event: 'release', per_page: 1});
+            const ended = context.payload.workflow_run;
+            const runs = ended ? [ended] : [release, ...await list({workflow_id: 'install-smoke.yml', event: 'push',
+              status: 'failure', created: `>=${since}`, per_page: 100})];
             for (const run of runs) {
+              if (run?.conclusion !== 'failure' || !(run.event === 'push' || run.id === release?.id)) continue;
+              if (run.run_attempt >= 40 || new Date(run.created_at) < new Date(since)) continue;
               const {data: {jobs}} = await github.rest.actions.listJobsForWorkflowRun({...context.repo,
                 run_id: run.id, per_page: 100});
               const unsuccessful = jobs.filter(job => !['success', 'skipped'].includes(job.conclusion));
