@@ -45,6 +45,11 @@ class TargetInfo:
         )
 
 
+# A router that answers within a millisecond makes Nmap wait only 100 ms for every other address, and a Wi-Fi device in
+# power saving often takes longer. The minimum rate keeps the longer wait from slowing down a mostly empty network.
+DISCOVERY_WAIT = " --min-rtt-timeout 500ms --min-rate 100"
+
+
 # do a ping scan using nmap
 def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None) -> list:
     nm = PortScanner()
@@ -53,7 +58,7 @@ def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, shou
     if mode == ScanMode.Evade and is_root():
         arguments = "-sn -T 2 -f -g 53 --data-length 10"
     else:
-        arguments = "-sn"
+        arguments = "-sn" + DISCOVERY_WAIT
     arguments += " -n" if offline else ""
     if progress is not None:
         scan_with_progress(nm, target, arguments, progress, should_stop)
@@ -71,7 +76,7 @@ def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, shoul
     if mode == ScanMode.Evade:
         arguments = "-sn -PR -T 2 -f -g 53 --data-length 10"
     else:
-        arguments = "-sn -PR"
+        arguments = "-sn -PR" + DISCOVERY_WAIT
     arguments += " -n" if offline else ""
     if progress is not None:
         scan_with_progress(nm, target, arguments, progress, should_stop)
