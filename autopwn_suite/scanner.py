@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
 from dataclasses import dataclass
+from ipaddress import ip_address
 from multiprocessing import Event, Process
 from socket import AF_INET, AF_INET6, SOCK_DGRAM, socket
 from time import monotonic, sleep
@@ -328,12 +329,16 @@ def HostTimedOut(host) -> bool:
 def _is_own_address(address: str) -> bool:
     """Whether this machine has the address: a socket can be bound to it. Linux also binds a broadcast address, but
     refuses to connect to it. Nothing is sent. Nmap's reason does not tell: with -Pn it is "user-set" for every host
-    that was not probed, such as one outside the local network."""
+    that was not probed, such as one outside the local network. An empty or unspecified address would bind the socket
+    to every interface, so it is refused."""
     try:
-        with socket(AF_INET6 if ":" in address else AF_INET, SOCK_DGRAM) as probe:
-            probe.bind((address, 0))
+        own = ip_address(address)
+        if own.is_unspecified:
+            return False
+        with socket(AF_INET6 if own.version == 6 else AF_INET, SOCK_DGRAM) as probe:
+            probe.bind((str(own), 0))
             probe.connect(probe.getsockname())
-    except OSError:
+    except (OSError, ValueError):
         return False
     return True
 
