@@ -5,6 +5,7 @@
 import ast
 import re
 import sys
+import tomllib
 from importlib.metadata import packages_distributions
 from pathlib import Path
 
@@ -23,10 +24,10 @@ def required_packages():
 
 
 def test_runtime_manifests_agree_and_exclude_nmap_wrapper():
-    block = (ROOT / "pyproject.toml").read_text().split("[tool.poetry.dependencies]", 1)[1].split("\n[", 1)[0]
-    poetry = {normalized(name) for name in re.findall(r'^([\w-]+)\s*=', block, re.MULTILINE)} - {"python"}
-    assert required_packages() == poetry
-    assert "python-nmap" not in poetry
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    declared = {normalized(Requirement(line).name) for line in [*project["dependencies"], *project["optional-dependencies"]["update"]]}
+    assert required_packages() == declared
+    assert "python-nmap" not in declared
     assert not re.search(r'^name\s*=\s*"python-nmap"', (ROOT / "poetry.lock").read_text(), re.MULTILINE)
 
 

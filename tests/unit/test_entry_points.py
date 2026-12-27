@@ -27,7 +27,7 @@ def test_package_version_matches_pyproject():
 
 
 def test_pyproject_declares_the_console_script():
-    scripts = (ROOT / "pyproject.toml").read_text(encoding="utf-8").split("[tool.poetry.scripts]", 1)[1].split("\n[", 1)[0]
+    scripts = (ROOT / "pyproject.toml").read_text(encoding="utf-8").split("[project.scripts]", 1)[1].split("\n[", 1)[0]
     assert re.search(r'^autopwn-suite\s*=\s*"autopwn_suite\.cli:run"', scripts, re.MULTILINE)
     assert re.findall(r"^([\w-]+)\s*=", scripts, re.MULTILINE) == ["autopwn-suite"], "other scripts would land on every user's PATH"
     assert callable(cli.run)

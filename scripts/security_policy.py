@@ -184,7 +184,9 @@ def main():
     args = parser.parse_args()
     repo = args.repo.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
-    version = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["poetry"]["version"]
+    metadata = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+    # Releases up to 2.12.0 keep their version in [tool.poetry].
+    version = metadata.get("project", metadata["tool"]["poetry"])["version"]
     report_path = args.output / "sca.json"
     command = [args.osv, "scan", "image" if args.image_archive else "source",
                "--all-packages", "--all-vulns", "--format=json", f"--output-file={report_path.resolve()}",
