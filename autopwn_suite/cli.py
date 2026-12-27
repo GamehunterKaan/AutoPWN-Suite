@@ -16,7 +16,7 @@ from autopwn_suite.logger import Logger, console_safe
 from autopwn_suite.nist_search import VulnerabilityLookup
 from autopwn_suite.nmap_progress import check_flags, check_targets
 from autopwn_suite.report import InitializeReport
-from autopwn_suite.scanner import AnalyseScanResults, DiscoverHosts, NoiseScan, PortScan, PortScanFailed, ResolveScanHosts
+from autopwn_suite.scanner import AnalyseScanResults, DiscoverHosts, NoiseScan, PortScan, PortScanFailed, RequestedNames, ResolveScanHosts
 from autopwn_suite.searchvuln import SearchSploits
 from autopwn_suite.text import printable
 from autopwn_suite.update_checker import (
@@ -111,9 +111,9 @@ def StartScanning(
         else:
             NoiseScan(targetarg, log, console, scantype, args.noise_timeout)
 
+    names = {}
     if not args.skip_discovery:
-        hosts = (DiscoverHosts(targetarg, console, scantype, scanmode, offline=True) if offline
-                 else DiscoverHosts(targetarg, console, scantype, scanmode))
+        hosts = DiscoverHosts(targetarg, console, scantype, scanmode, offline=offline, names=names)
         Targets = GetHostsToScan(hosts, console)
     else:
         Targets = targetarg if isinstance(targetarg, list) else [targetarg]
@@ -169,7 +169,10 @@ def StartScanning(
 
         if ScanWeb:
             for resolved_host in web_targets:
-                for endpoint in web_endpoints(resolved_host, web_ports, web_scan_result):
+                requested = names.get(resolved_host)
+                if not requested and web_scan_result is not None:
+                    requested = RequestedNames(web_scan_result[resolved_host])
+                for endpoint in web_endpoints(resolved_host, web_ports, web_scan_result, requested or ()):
                     record = job.web_callbacks(resolved_host, endpoint) if job is not None else {}
                     if getattr(args, "insecure_tls", False) is True:
                         webvuln(endpoint, log, console, controls={"verify_tls": False}, **record)

@@ -116,6 +116,27 @@ def test_live_discovery_cli_api_and_dashboard(tmp_path, monkeypatch):
         assert job.hosts_list()[0]["ports"][0]["product"] == service["product"]
 
 
+@pytest.mark.parametrize("skip_discovery", [True, False])
+def test_live_dashboard_scan_of_a_hostname_requests_that_virtual_host(tmp_path, monkeypatch, skip_discovery):
+    """The web checks requested the address, so another virtual host could answer (#173)."""
+    from autopwn_suite.web.options import CHECKS
+    monkeypatch.setattr("autopwn_suite.scanner.is_root", lambda: False)
+    monkeypatch.setattr("autopwn_suite.utils.is_root", lambda: False)
+    monkeypatch.setenv("AUTOPWN_DATA_DIR", str(tmp_path))
+    spec = importlib.util.spec_from_file_location("live_vhost_dashboard", Path(__file__).parents[2] / "autopwn_suite/web_ui.py")
+    dashboard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dashboard)
+    monkeypatch.setattr(dashboard, "_notify", MagicMock())
+    with local_server() as port:
+        job = dashboard.ScanJob("live-vhost", "localhost", {
+            "target": "localhost", "skip_discovery": skip_discovery, "scan_type": "ping", "scan_vulns": False, "scan_web": True,
+            "vulnerability_source": "online", "host_timeout": 30, "nmap_flags": f"-sT -p {port} --version-light",
+            "web_options": {"checks": {name: name == "headers" for name in CHECKS}, "max_pages": 1}})
+        dashboard._run_scan(job)
+    assert [row["ip"] for row in job.hosts_list()] == ["127.0.0.1"]
+    assert [row["endpoint"] for row in job._web_coverage] == [f"http://localhost:{port}/"], job.to_full_dict()
+
+
 def test_live_ipv6_scan_retains_ipv6_host_key():
     with local_server(ipv6=True) as port:
         nm = PortScanner()

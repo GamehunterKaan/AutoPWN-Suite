@@ -919,6 +919,7 @@ class ScanJob:
         self._network_results = {}
         self._lookup_results = {}
         self._targets = None
+        self._target_names = {}
         self._completed_hosts = set()
         # Nmap's own record of each port scan this job ran, for the e-mail report; kept across resumes.
         self._nmap_commands: list[str] = []
@@ -995,6 +996,7 @@ class ScanJob:
                 self._lookup_results.clear()
                 self._web_checkpoints.clear()
                 self._targets = None
+                self._target_names = {}
             self._progress["revision"] += 1
         self._publish_progress()
 
@@ -1659,7 +1661,7 @@ def _run_scan(job: ScanJob) -> None:
             job.mark_error("nmap not found")
             return
 
-        from autopwn_suite.scanner import DiscoverHosts, PortScan, ResolveScanHosts
+        from autopwn_suite.scanner import DiscoverHosts, PortScan, RequestedNames, ResolveScanHosts
         from autopwn_suite.utils import ScanMode, ScanType, is_root
 
         # Scan mode
@@ -1694,7 +1696,7 @@ def _run_scan(job: ScanJob) -> None:
             try:
                 hosts_found = DiscoverHosts(target, silent, scantype, scanmode, offline=source == "offline",
                                             progress=lambda task, percent: job.set_progress("discovery", task, percent=percent),
-                                            should_stop=job.should_stop)
+                                            should_stop=job.should_stop, names=job._target_names)
             except ScanCancelled:
                 raise
             except Exception as e:
@@ -1790,8 +1792,9 @@ def _run_scan(job: ScanJob) -> None:
                     from autopwn_suite.web.webvuln import web_endpoints
                     host_data = job.get_or_create_host(observed_ip)
                     web_rows = [[observed_ip, port["port"], port["service"], port["product"], port["version"], port["protocol"]] for port in host_data["ports"]]
+                    names = job._target_names.get(observed_ip) or RequestedNames(nm[observed_ip])
                     scan_data = {"scan": {observed_ip: {"tcp": nm[observed_ip].get("tcp", {})}}}
-                    host_failed = _run_host_web(job, observed_ip, web_endpoints(observed_ip, web_rows, scan_data), log, silent,
+                    host_failed = _run_host_web(job, observed_ip, web_endpoints(observed_ip, web_rows, scan_data, names), log, silent,
                                                 offline=source == "offline") or host_failed
                 if host_failed:
                     had_failures = True
