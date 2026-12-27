@@ -730,6 +730,47 @@ class TestDetectIPRange:
         with pytest.raises(RuntimeError, match="no usable subnet mask for 192.168.1$"):
             self._detect_on_windows("192.168.1", output)
 
+    # 192.0.2.1 is also the start of 192.0.2.10 and the peer of the tunnel.
+    IFCONFIG = (
+        b"lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384\n"
+        b"\tinet 127.0.0.1 netmask 0xff000000\n"
+        b"\tinet6 ::1 prefixlen 128\n"
+        b"en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+        b"\tinet6 fe80::1%en0 prefixlen 64 secured scopeid 0x4\n"
+        b"\tinet 192.0.2.10 netmask 0xffffff00 broadcast 192.0.2.255\n"
+        b"utun4: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1380\n"
+        b"\tinet 198.51.100.2 --> 192.0.2.1 netmask 0xffffffff\n"
+        b"en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+        b"\tinet 192.0.2.1 netmask 0xfffff000 broadcast 192.0.15.255\n"
+    )
+
+    def _detect_on_macos(self, ip, output):
+        process = MagicMock()
+        process.communicate.return_value = (output, None)
+        with patch("autopwn_suite.utils.system", return_value="Darwin"), \
+                patch("autopwn_suite.utils.GetIpAdress", return_value=ip), \
+                patch("autopwn_suite.utils.Popen", return_value=process) as spawn:
+            ip_range = DetectIPRange()
+        assert spawn.call_args.args[0] == ["ifconfig"]
+        return ip_range
+
+    @pytest.mark.parametrize("ip, expected", [
+        ("192.0.2.10", "192.0.2.10/24"),
+        ("192.0.2.1", "192.0.2.1/20"),
+        ("198.51.100.2", "198.51.100.2/32"),
+    ])
+    def test_macos_reads_the_mask_of_the_exact_address(self, ip, expected):
+        """macOS has no `ip` command, so running it raised FileNotFoundError (#183)."""
+        assert self._detect_on_macos(ip, self.IFCONFIG) == expected
+
+    @pytest.mark.parametrize("output", [
+        b"", IFCONFIG, b"\tinet 192.0.2\n", b"\tinet 192.0.2 netmask\n", b"\tinet 192.0.2 netmask none\n",
+        b"\tinet 192.0.2 netmask 0x1ffffffff\n", b"\tinet 192.0.2 netmask 0xff00ff00\n", b"\tinet 192.0.2 netmask 0x00000000\n",
+    ])
+    def test_macos_reports_an_address_without_a_usable_mask(self, output):
+        with pytest.raises(RuntimeError, match="no usable subnet mask for 192.0.2$"):
+            self._detect_on_macos("192.0.2", output)
+
     @patch("autopwn_suite.utils.Popen")
     @patch("autopwn_suite.utils.GetIpAdress", return_value="10.0.2.15")
     @patch("autopwn_suite.utils.system", return_value="linux")
