@@ -198,7 +198,7 @@ command link only: no `sudo`, no ownership changes, no systemd calls, and no
 virtualenv (a venv embeds absolute paths and cannot be relocated, and creating it
 needs network access that packaging build roots often lack). The link refers to the
 final path (for example `/usr/lib/autopwn-suite/.venv/bin/autopwn-suite`), never the
-`DESTDIR` path. The script prints the three commands to run on the target system
+`DESTDIR` path. The script prints the five commands to run on the target system
 (typically from a package post-install step) to create `$APPDIR/.venv`, install the
 dependencies and install the staged source. A `DESTDIR` inside the checkout (the
 `$PWD/pkgroot` example above, or `debian/tmp`) is left out of the staged copy of the source.
@@ -292,7 +292,8 @@ python scripts/export_locked_requirements.py     # after any poetry.lock change
 ```
 
 Review and commit the resulting diff. `update_base_image.py` refuses a digest
-whose index lacks linux/amd64 or linux/arm64.
+whose index lacks linux/amd64 or linux/arm64. `pinned-inputs.yml` fails once the snapshot, or the interpreter in
+`packaging/build-python.json`, is older than 90 days.
 
 ### Verifying a build yourself
 

@@ -445,6 +445,70 @@ def test_the_pypi_workflow_checks_file_names_with_the_normalising_helper(tmp_pat
     assert shown.stdout.split() == release.pypi_files("v2.8.0-rc.1")
 
 
+@pytest.mark.parametrize(("tag", "release_json", "problem"), [
+    ("v2.13.0", {"draft": False, "prerelease": False}, None),
+    ("v2.13.0-rc.1", {"draft": False, "prerelease": True}, None),
+    ("v2.13.0-rc.1", {"draft": False, "prerelease": False}, "Tick 'Set as a pre-release'"),
+    ("v2.13.0", {"draft": False, "prerelease": True}, "Untick 'Set as a pre-release'"),
+    ("v2.13.0", {"draft": True, "prerelease": False}, "not published"),
+    ("v2.13.0", {}, "not published"),
+])
+def test_a_release_is_marked_as_a_prerelease_exactly_when_its_version_is_one(tag, release_json, problem):
+    """GitHub's latest release was the release candidate, and the updater offered it to everyone (#191)."""
+    script = Path(__file__).resolve().parents[2] / "scripts/release_assets.py"
+    result = subprocess.run([sys.executable, str(script), "check-release", "--tag", tag], input=json.dumps(release_json),
+                            capture_output=True, text=True, check=False)
+    assert (result.returncode == 0) is (problem is None), result.stderr
+    assert problem is None or problem in result.stderr
+
+
+@pytest.mark.parametrize("workflow", ["publish-docker.yml", "publish-pypi.yml"])
+def test_both_release_workflows_check_the_prerelease_mark_before_anything_else_runs(workflow):
+    validate = jobs_of(workflow_text(workflow))["validate"]
+    assert 'python scripts/release_assets.py check-release --tag "$RELEASE_TAG" <<< "$release"' in validate
+
+
+def run_step(tmp_path, script, commands, **variables):
+    """Run a workflow step's script with bash, with `commands` (shell functions) in place of the programs it calls."""
+    path = tmp_path / "step.sh"
+    path.write_text(commands + textwrap.dedent(script), encoding="utf-8", newline="\n")
+    return subprocess.run(["bash", str(path)], capture_output=True, text=True, check=False,
+                          env={"PATH": "/usr/bin:/bin", "LOG_DIR": str(tmp_path), "RUNNER_TEMP": str(tmp_path), **variables})
+
+
+@pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="needs a POSIX bash")
+@pytest.mark.parametrize(("version", "latest", "moves"), [
+    ("2.13.0", "v2.13.0", True), ("2.12.0", "v2.13.0", False), ("2.13.0-rc.1", "v2.13.0-rc.1", False)])
+def test_the_docker_latest_tag_follows_the_release_that_is_the_latest_when_it_is_pushed(tmp_path, version, latest, moves):
+    """A rerun of an older release's failed jobs moved `latest` back, because the validate job had answered before (#192)."""
+    jobs = jobs_of(workflow_text("publish-docker.yml"))
+    assert "releases/latest" not in jobs["validate"]
+    script = jobs["push"].split("      - name: Push checked images", 1)[1].split("        run: |\n", 1)[1]
+    commands = ('docker() { echo "$*" >> "$LOG_DIR/docker"; if [ "${3:-}" = inspect ]; then echo "\\"sha256:$(printf "%064d" 0)\\""; fi; }\n'
+                'jq() { tr -d "\\""; }\n'
+                'gh() { echo "$LATEST"; }\n')
+    result = run_step(tmp_path, script, commands, IMAGE="example/image", VERSION=version, RELEASE_TAG=f"v{version}", LATEST=latest,
+                      GITHUB_REPOSITORY="o/r", GITHUB_OUTPUT=str(tmp_path / "output"))
+    assert result.returncode == 0, result.stderr
+    create = next(line for line in (tmp_path / "docker").read_text().splitlines() if "imagetools create" in line)
+    assert f"--tag example/image:{version} " in create
+    assert ("--tag example/image:latest --tag example/image:2.13 " in create) is moves
+    assert ("latest" in create) is moves
+
+
+@pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="needs a POSIX bash")
+@pytest.mark.parametrize(("published", "version", "accepted"), [
+    ("2.12.0", "2.13.0", True), ("2.13.0", "2.13.0", True), ("2.9.0", "2.10.0", True), ("2.10.0", "2.9.0", False)])
+def test_the_aur_package_never_goes_back_to_an_older_version(tmp_path, published, version, accepted):
+    push = jobs_of(workflow_text("publish-aur.yml"))["push"]
+    script = push[push.index("          published="):push.index('          cp "$RUNNER_TEMP')]
+    assert push.index("git clone") < push.index("published=") < push.index("git push")
+    (tmp_path / "PKGBUILD").write_text(f"pkgname=x\npkgver={published}\npkgrel=1\n", newline="\n")
+    result = run_step(tmp_path, "          set -euo pipefail\n" + script, "", VERSION=version, repo=str(tmp_path))
+    assert (result.returncode == 0) is accepted, result.stderr
+    assert accepted or "newer than 2.9.0" in result.stdout
+
+
 def test_pypi_upload_skips_existing_files_only_when_a_release_run_is_retried():
     """A partial upload is completed by re-running the release run, whose tag ref the pypi environment admits (v* tags)."""
     root = Path(__file__).resolve().parents[2]

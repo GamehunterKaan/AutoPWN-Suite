@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import urllib.request
 import zipfile
 from datetime import datetime, timezone
@@ -137,6 +138,16 @@ def release_commit(repo, tag, reviewed_ref="refs/remotes/origin/main"):
     if runtime_versions != [tag[1:]]:
         raise ValueError("Release tag does not match the runtime version")
     return commit
+
+
+def check_release(tag, release):
+    """The GitHub release is published, and marked as a pre-release exactly when its version has a pre-release part."""
+    if release.get("draft") is not False:
+        raise ValueError(f"The GitHub release {tag} is not published")
+    if release.get("prerelease") is not ("-" in tag):
+        # GitHub's latest release is what the updater offers to everyone on the release channel.
+        wanted = "Tick" if "-" in tag else "Untick"
+        raise ValueError(f"{wanted} 'Set as a pre-release' on the GitHub release {tag}, then re-run the failed jobs")
 
 
 def merged_pull_requests(repo, revisions):
@@ -377,10 +388,10 @@ def check_pypi_dist(tag, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("prepare", "manifest", "image-index", "platform-digest", "backfill-record", "pypi-dist"))
+    parser.add_argument("mode", choices=("prepare", "check-release", "manifest", "image-index", "platform-digest", "backfill-record", "pypi-dist"))
     parser.add_argument("--tag", required=True)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
     parser.add_argument("--image")
     parser.add_argument("--digest")
@@ -391,6 +402,11 @@ def main():
     args = parser.parse_args()
     if not TAG.fullmatch(args.tag):
         parser.error("Expected a version tag such as v2.6.0")
+    if args.mode == "check-release":
+        check_release(args.tag, json.load(sys.stdin))
+        return
+    if not args.output:
+        parser.error(f"{args.mode} requires --output")
     if args.mode == "prepare":
         print(prepare(args.repo, args.tag, args.output, args.changelog))
     elif args.mode == "image-index":

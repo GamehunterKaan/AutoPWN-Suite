@@ -9,5 +9,4 @@
 
 - `retry-missing-runners.yml` can now rerun jobs of the newest release that never started. It keeps `actions: write` in its
   one job, checks out no code and holds no secret; the release jobs run the tagged workflow, as in a rerun by hand. A
-  release with a real failure is not rerun, nor an older one, which would move Docker's `latest` tag back. Runs of pull
-  requests are ignored.
+  release with a real failure is not rerun, nor an older one. Runs of pull requests are ignored.

@@ -109,6 +109,12 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $ssh_dir/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ssh_dir/known_hosts"
           repo="$RUNNER_TEMP/aur-repo"
           git clone ssh://aur@aur.archlinux.org/python-autopwn-suite.git "$repo"
+          # A manual run, or a rerun after a newer release, must not take the package back to an older version.
+          published="$(sed -n 's/^pkgver=//p' "$repo/PKGBUILD")"
+          if [ "$(printf '%s\n' "$published" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "::error::The AUR already has $published, which is newer than $VERSION."
+            exit 1
+          fi
           cp "$RUNNER_TEMP/aur-package/PKGBUILD" "$RUNNER_TEMP/aur-package/.SRCINFO" "$repo/"
           cd "$repo"
           git add PKGBUILD .SRCINFO

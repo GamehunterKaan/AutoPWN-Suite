@@ -44,7 +44,7 @@ jobs:
           # Same checks as the container release: tag format, reviewed commit on main, version and changelog.
           commit="$(python scripts/release_assets.py prepare --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/assets")"
           release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
-          test "$(jq -r .draft <<< "$release")" = false
+          python scripts/release_assets.py check-release --tag "$RELEASE_TAG" <<< "$release"
           # Commit time of the reviewed release commit; fixes the timestamps inside the distributions.
           epoch="$(git show --no-patch --format=%ct "$commit")"
           [[ "$epoch" =~ ^[0-9]+$ ]]
