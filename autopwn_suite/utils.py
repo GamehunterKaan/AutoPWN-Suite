@@ -13,7 +13,7 @@ from configparser import ConfigParser
 from configparser import Error as ConfigError
 from datetime import datetime
 from enum import Enum
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
 from itertools import pairwise
 from os import get_terminal_size
 from platform import platform, system
@@ -478,11 +478,30 @@ def _windows_ip_range(ip: str, ipconfig_output: bytes) -> str:
     raise RuntimeError(_("ipconfig shows no usable subnet mask for {ip}").format(ip=ip))
 
 
+def _macos_ip_range(ip: str, ifconfig_output: bytes) -> str:
+    """Return ip with the prefix length ifconfig shows for it."""
+    for line in ifconfig_output.splitlines():
+        # "inet 192.0.2.7 netmask 0xffffff00 broadcast 192.0.2.255"; a tunnel has "--> peer" after its address.
+        fields = line.split()
+        if fields[:2] != [b"inet", ip.encode()] or b"netmask" not in fields[:-1]:
+            continue
+        try:
+            prefix = IPv4Network((0, str(IPv4Address(int(fields[fields.index(b"netmask") + 1], 16))))).prefixlen
+        except ValueError:
+            continue
+        if prefix:  # 0x00000000 would make the whole Internet the local range.
+            return f"{ip}/{prefix}"
+    raise RuntimeError(_("ifconfig shows no usable subnet mask for {ip}").format(ip=ip))
+
+
 def DetectIPRange() -> str:
     ip = GetIpAdress()
     if system().lower() == "windows":
         proc = Popen("ipconfig", stdout=PIPE)
         net_range = _windows_ip_range(ip, proc.communicate()[0])
+    elif system().lower() == "darwin":  # macOS has no "ip" command.
+        proc = Popen(["ifconfig"], stdout=PIPE, env=child_environment())
+        net_range = _macos_ip_range(ip, proc.communicate()[0])
     else:
         proc = Popen(["ip", "-o", "-f", "inet", "addr", "show"], stdout=PIPE, env=child_environment())
         regex = rf"\b{ip}/\b([0-9]|[12][0-9]|3[0-2])\b"
