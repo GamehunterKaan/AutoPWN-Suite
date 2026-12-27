@@ -488,3 +488,13 @@ class TestStartScanning:
             StartScanning(args, "target", "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock())
 
         mock_discover.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("flags", ["-oX scan.xml", "--script-args 'unclosed"])
+def test_unusable_nmap_flags_are_refused_before_any_traffic(flags):
+    args = MagicMock(nmap_flags=flags, offline=False, vulnerability_source="online", skip_discovery=False)
+    with patch("autopwn_suite.cli.check_nmap"), patch("autopwn_suite.cli.DiscoverHosts") as discover:
+        with pytest.raises(SystemExit):
+            StartScanning(args, "192.0.2.0/24", "arp", "normal", None, MagicMock(), MagicMock(), MagicMock())
+    discover.assert_not_called()
