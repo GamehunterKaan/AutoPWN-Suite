@@ -1,0 +1,25 @@
+name: Pinned build inputs
+
+# Dependabot does not cover the Debian snapshot in the Dockerfile and the interpreter of the standalone binaries. This run
+# fails once one of them is older than 90 days, which is the reminder to update it. It gates nothing.
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  age:
+    name: Age of the pinned build inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_pinned_inputs.py

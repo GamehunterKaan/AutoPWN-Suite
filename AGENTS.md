@@ -21,11 +21,11 @@ Update these in the same change:
 
 | You change | Update |
 | --- | --- |
-| CLI flag, environment variable, config key, HTTP route, file location, port | `README.md`, `docs/INTERFACES.md`, and the matching rows of `docs/THREAT_MODEL.md` and `docs/ARCHITECTURE.md` |
+| CLI flag, environment variable, config key, HTTP route, file location, port | `docs/INTERFACES.md`, the user guide it belongs to (see Where to read next; `README.md` stays a short overview), and the matching rows of `docs/THREAT_MODEL.md` and `docs/ARCHITECTURE.md` |
 | Trust boundary, untrusted input, auth, crypto, stored data | `docs/THREAT_MODEL.md`, and `docs/ASSURANCE_CASE.md` when a design claim moves |
 | Security fix | `docs/SECURITY_ADVISORIES.md`, `SECURITY.md` (never call an unresolved issue fixed, never invent a CVE ID) |
 | Dependency or build tool | `docs/DEPENDENCIES.md`; grep `docs/` and `README.md` for the old version or locked-package count |
-| Install, build, packaging | `docs/BUILDING.md` and the `README.md` Installation section |
+| Install, build, packaging | `docs/BUILDING.md`, `docs/INSTALLATION.md` and the `README.md` Installation section |
 | Release, signing, publishing | `docs/RELEASING.md`, `docs/CONTINUITY.md` |
 | New or changed workflow | `docs/SECURITY_TESTING.md`; also `GOVERNANCE.md` (Automation identities) and `docs/SECRETS.md` when it gains a write permission, secret or OIDC identity |
 | Dashboard UI or user-facing text | the accessibility and internationalization rules in `.github/CONTRIBUTING.md`, `docs/ACCESSIBILITY.md`, `docs/INTERNATIONALIZATION.md` |
@@ -70,6 +70,7 @@ Update these in the same change:
 - `tests/conftest.py` points `AUTOPWN_DATA_DIR` (dashboard account, settings, CVE database) at a temporary directory; otherwise it is a per-user directory. Outputs, exploits and `api.txt` use the working directory.
 - `SyntaxWarning` anywhere and `DeprecationWarning` or `FutureWarning` from `autopwn_suite` fail pytest.
 - Python, JavaScript, HTML, CSS, shell, Dockerfile and `.spec` files start with the SPDX and copyright header (copy a neighbour's, after any shebang); nothing enforces it.
+- The README's Thanks section is generated at each release (`scripts/update_contributors.py`); do not edit it.
 - `README.md` is the PyPI project description, and a published description cannot be edited: link documents and images with absolute URLs (`https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/...`, images from `raw.githubusercontent.com`); `tests/unit/test_readme_links.py` fails on a relative target.
 - A Windows working tree can hold CRLF files while the index is LF; keep each file's line endings when editing.
 - `tests/unit/test_install_scripts.py` runs its install-script cases only with bash and tar (9 of 13 skip on Windows); `tests/integration/test_nmap_live.py` needs Nmap; four test modules skip without Node.
@@ -90,5 +91,6 @@ Every agent or session that changes this repository works this way:
 - Security policy (SCA, SAST, VEX, fuzzing): `docs/SECURITY_TESTING.md`
 - Dependencies, builds, releases: `docs/DEPENDENCIES.md`, `docs/BUILDING.md`, `docs/RELEASING.md`
 - CLI, environment and library surface: `docs/INTERFACES.md`
+- User guides: `docs/INSTALLATION.md`, `docs/DASHBOARD.md`, `docs/WEB_CHECKS.md`, `docs/VULNERABILITY_DATA.md`, `docs/UPDATING.md`
 - Secrets: `docs/SECRETS.md`; vulnerability reports: `SECURITY.md`
 - New or large features: check the non-goals in `docs/ROADMAP.md` first; governance: `GOVERNANCE.md`

@@ -976,23 +976,68 @@ assert.equal(nodes.get('pf-vint').value,'0');
 """)
 
 
-def test_slow_speeds_show_the_timeout_hint_in_both_forms():
+def test_the_timeout_follows_a_slow_speed_and_the_hint_names_it_in_both_forms():
     run_js("""
 for (const [form, update] of [['f', updateNmapPreview], ['pf', updateProfilePreview]]) {
-  for (const [speed, hidden] of [['0', false], ['1', false], ['2', true], ['3', true], ['5', true]]) {
-    document.getElementById(form + '-speed').value = speed;
-    update();
-    assert.equal(nodes.get(form + '-timeout-slow-hint-text').hidden, hidden, form + ' speed ' + speed);
+  const field=document.getElementById(form + '-timeout'), hint=document.getElementById(form + '-timeout-hint-text');
+  const choose=(id, value)=>{ document.getElementById(form + id).value=value; adjustTimeout(form); update(); };
+  // Two probes for each of Nmap's 1000 default ports: 300 s, 15 s and 0.4 s apart at speeds 0, 1 and 2.
+  for (const [speed, timeout, text] of [['0', '600000', /300 s .* 600000 s \\(6 d 22 h 40 min\\) .* select fewer ports/], ['1', '30000', /15 s .* 30000 s \\(8 h 20 min\\)/],
+      ['2', '800', /0\\.4 s .* 800 s \\(14 min\\)/], ['3', '240'], ['5', '240'], ['1', '30000', /now 30000 s/]]) {
+    choose('-speed', speed);
+    assert.equal(field.value, timeout, form + ' speed ' + speed);
+    assert.equal(hint.hidden, !text);
+    if (text) assert.match(hint.textContent, text);
   }
+  // Fewer ports need less time, and none more than the default; a value being typed counts as no selection.
+  choose('-ports', '22,80,8000-8097');
+  assert.equal(field.value, '3000');
+  choose('-ports', '22');
+  assert.deepEqual([field.value, hint.hidden], ['240', true]);
+  choose('-ports', '22-');
+  assert.equal(field.value, '30000');
+  choose('-ports', '');
+  // A value the user typed stays; the hint says so when it is too short.
+  field.value='500'; update();
+  assert.match(hint.textContent, /timeout of 500 s can end .* allow 30000 s/);
+  choose('-speed', '0');
+  assert.equal(field.value, '500');
+  assert.match(hint.textContent, /allow 600000 s/);
+  field.value='700000'; update();
+  assert.equal(hint.hidden, true);
+  // Few ports need less than the default: only a value below their own time is too short.
+  choose('-speed', '1'); choose('-ports', '22,80,443');
+  field.value='30'; update();
+  assert.match(hint.textContent, /timeout of 30 s can end .* allow 90 s \\(2 min\\)/);
+  field.value='90'; update();
+  assert.equal(hint.hidden, true);
+  // Every port at speed 0 would take longer than the largest timeout that Nmap takes on Windows.
+  field.value='240'; choose('-speed', '3'); choose('-speed', '0'); choose('-ports', '1-65535');
+  assert.equal(field.value, '2147483');
+  choose('-ports', '');
+  field.value=''; update();   // cleared to type another one: not filled in again under the cursor
+  assert.equal(field.value, '');
 }
-profiles={slow:{id:'slow',config:{speed:1}}};
-document.getElementById('f-profile').value='slow';
-loadProfile();
-assert.equal(nodes.get('f-timeout-slow-hint-text').hidden, false);
-editProfile('slow');
-assert.equal(nodes.get('pf-timeout-slow-hint-text').hidden, false);
+""")
+
+
+def test_a_saved_timeout_is_never_replaced_when_a_profile_is_loaded_or_edited():
+    run_js("""
+profiles={short:{id:'short',config:{speed:1,host_timeout:240}},long:{id:'long',config:{speed:1,host_timeout:30000}}};
+for (const [form, open] of [['f', id=>{ document.getElementById('f-profile').value=id; loadProfile(); }], ['pf', editProfile]]) {
+  const field=document.getElementById(form + '-timeout'), hint=document.getElementById(form + '-timeout-hint-text');
+  open('short');
+  assert.equal(field.value, '240');
+  assert.match(hint.textContent, /timeout of 240 s can end/);
+  open('long');
+  assert.match(hint.textContent, /now 30000 s/);
+  document.getElementById(form + '-speed').value='3'; adjustTimeout(form);
+  assert.equal(field.value, '240');
+}
+editProfile('long');
 showProfileForm();
-assert.equal(nodes.get('pf-timeout-slow-hint-text').hidden, true);
+assert.equal(nodes.get('pf-timeout').value, '240');
+assert.equal(nodes.get('pf-timeout-hint-text').hidden, true);
 """)
 
 

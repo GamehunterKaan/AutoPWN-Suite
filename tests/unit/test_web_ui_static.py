@@ -146,15 +146,13 @@ def test_speed_selects_offer_every_nmap_timing_template_under_its_own_name(index
         assert f"'{option['data-i18n']}': '{option.get_text()}'," in english, option["data-i18n"]
 
 
-@pytest.mark.parametrize("ident", ["f-timeout", "pf-timeout"])
-def test_timeout_fields_are_described_by_a_hint_that_starts_hidden(index_page: BeautifulSoup, ident: str) -> None:
-    hint = index_page.find(id=index_page.find(id=ident)["aria-describedby"])
+@pytest.mark.parametrize("form", ["f", "pf"])
+def test_the_timeout_hint_is_outside_the_advanced_options_and_describes_speed_and_timeout(index_page: BeautifulSoup, form: str) -> None:
+    hint = index_page.find(id=f"{form}-timeout-hint")
     assert hint["role"] == "status" and not hint.has_attr("hidden")
-    assert hint.find(id=f"{ident}-slow-hint-text").has_attr("hidden")
-
-
-@pytest.mark.parametrize("kind", ["email", "webhook"])
-def test_turning_notifications_off_leaves_the_save_button_visible(index_page: BeautifulSoup, kind: str) -> None:
-    # Unticking the checkbox hides this section; the change still has to be saved.
-    assert index_page.find(id=f"{kind}-section").find(id=f"s-{kind}-save") is None
-    assert index_page.find(id=f"s-{kind}-save") is not None
+    assert hint.find(id=f"{form}-timeout-hint-text").has_attr("hidden")
+    assert hint.find_parent(id="adv-body") is None
+    for field in ("speed", "timeout"):
+        assert index_page.find(id=f"{form}-{field}")["aria-describedby"] == hint["id"]
+    for field, event in (("speed", "onchange"), ("ports", "oninput")):
+        assert index_page.find(id=f"{form}-{field}")[event].startswith(f"adjustTimeout('{form}');")

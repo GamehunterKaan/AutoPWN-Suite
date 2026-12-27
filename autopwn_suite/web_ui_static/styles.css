@@ -61,7 +61,7 @@ input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
 /* The switch's real input is invisible and selects drop the browser outline, so keyboard focus is drawn here. */
 .toggle input:focus-visible+.toggle-slider,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* The update section's own text is the muted color that passes 4.5:1 (--text3 is about 2.9:1). */
-#updates-section .s-row-label,#updates-section .s-row-hint,.s-row-hint.slow-hint{color:var(--text2)}
+#updates-section .s-row-label,#updates-section .s-row-hint,.s-row-hint.timeout-hint{color:var(--text2)}
 .toggle input:checked+.toggle-slider::before{transform:translateX(18px);background:var(--accent)}
 
 /* ── Buttons ── */
@@ -206,6 +206,8 @@ tbody td{padding:8px 10px;color:var(--text);vertical-align:top}
 .s-row{display:flex;flex-direction:column;gap:4px}
 .s-row-label{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3)}
 .s-row-hint{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:3px}
+/* The live region stays in the page while it is empty, but takes no gap in the form. */
+.timeout-hint{line-height:1.5}.timeout-hint:has([hidden]){position:absolute}
 .s-actions{display:flex;gap:8px;flex-wrap:wrap}
 .s-actions [role=status]{align-self:center}
 

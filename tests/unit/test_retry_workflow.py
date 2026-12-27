@@ -79,7 +79,7 @@ def test_a_run_that_just_ended_is_rerun_within_the_limits(attempt, hours, jobs, 
 @pytest.mark.parametrize(("run_id", "event", "jobs", "rerun"), [
     (RELEASE, "release", [PASSED, NO_RUNNER, SKIPPED], True),
     (RELEASE, "release", [NO_RUNNER, FAILED, SKIPPED], False),
-    (99, "release", [PASSED, NO_RUNNER, SKIPPED], False),  # an older release: Docker's `latest` would move back (#192)
+    (99, "release", [PASSED, NO_RUNNER, SKIPPED], False),  # an older release
     (98, "workflow_dispatch", [PASSED, NO_RUNNER, SKIPPED], False),
 ])
 def test_only_the_newest_release_is_rerun_when_it_got_no_runner(run_id, event, jobs, rerun):
@@ -109,8 +109,8 @@ def test_the_retry_starts_when_an_install_or_release_run_ends():
 
 
 def test_the_retry_runs_no_repository_code_and_can_only_write_to_actions():
-    assert re.findall(r"^\s*-?\s*uses: (\S+)", RETRY, re.MULTILINE) == [
-        "actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3"]
+    assert re.findall(r"^\s*-?\s*uses: (\S+)@[0-9a-f]{40} ", RETRY, re.MULTILINE) == ["actions/github-script"]
+    assert RETRY.count("uses:") == 1
     assert not re.search(r"^\s*-?\s*run:", RETRY, re.MULTILINE) and "${{" not in RETRY
     assert re.findall(r"^\s+([a-z-]+): (read|write)$", RETRY, re.MULTILINE) == [("contents", "read"), ("actions", "write")]
     assert re.findall(r"^  (\w+):$", RETRY.split("\npermissions:")[0], re.MULTILINE) == ["workflow_run", "schedule"]

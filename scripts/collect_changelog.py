@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
-"""Move the change notes in changelog.d/ into CHANGELOG.md for a release.
+"""Move the change notes in changelog.d/ into CHANGELOG.md for a release, and refresh the README's Thanks section.
 
 Usage:
     python scripts/collect_changelog.py 2.12.0 2027-01-15
@@ -55,4 +55,8 @@ def collect(root, version, date):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    import update_contributors
+    # Asked first, so that a failed request changes no file.
+    people = update_contributors.contributors()
     collect(ROOT, *sys.argv[1:])
+    update_contributors.update(ROOT / "README.md", people)

@@ -13,7 +13,7 @@ dependencies. A proposed addition must explain its purpose in its pull request.
 ## Sources and installation
 
 Python packages come from PyPI through pip or Poetry. Runtime requirements are
-declared in `requirements.txt` and `[tool.poetry.dependencies]` in
+declared in `requirements.txt` and `[project]` in
 `pyproject.toml`; developer/test requirements are in the Poetry dev group.
 `poetry.lock` records resolved direct and transitive versions and package hashes.
 Use Poetry **2.5.1**, the version declared in the manifest and CI, for lock updates.
@@ -63,7 +63,7 @@ are the runtime requirements for its platform, so they are covered by the same l
 refuse a tag that points somewhere other than the attested build (see `docs/RELEASING.md` and the trust boundary
 for the self-update path in `docs/THREAT_MODEL.md`). Only a git checkout runs that check: pip, pipx and `install.sh`
 installations update from PyPI, and the container image and the standalone binaries refuse to update themselves. So
-`pyproject.toml` declares it optional, as the `update` extra in `[tool.poetry.extras]`, instead of making every
+`pyproject.toml` declares it optional, as the `update` extra in `[project.optional-dependencies]`, instead of making every
 install carry it, while `requirements.txt` keeps it because `pip install -r requirements.txt` is the documented
 checkout install. Both declarations still list it, so they keep the same package names. Poetry keeps a package that
 only an extra needs in the lock's `main` group and marks it `optional = true`; `scripts/export_locked_requirements.py`
@@ -98,7 +98,11 @@ can update itself, and because the same upward chain is only exercised by the up
    `.in` file in `packaging/`, regenerate its `.txt` with the `uv pip compile` command
    in that file's header and keep the `poetry-core` pin in `pyproject.toml` equal to
    the ones in `packaging/requirements-publish.txt` and `packaging/requirements-install.txt`.
-4. Review GitHub dependency alerts and Dependabot security-update pull requests.
+4. Review GitHub dependency alerts and Dependabot pull requests: security updates for the Python packages, and weekly
+   version updates (`.github/dependabot.yml`) for the GitHub Actions, once a version is a week old, and the fuzzing base
+   image. Dependabot does not touch the root `Dockerfile`, because its base image and `DEBIAN_SNAPSHOT` have to move
+   together (`python scripts/update_base_image.py`), nor `packaging/build-python.json`; `pinned-inputs.yml` fails when
+   either is older than 90 days.
    Check whether an advisory affects our reachable use and prioritize exploitable
    issues. Test upgrades and explain security-relevant changes in the changelog.
 5. Before release, review unresolved dependency alerts, applicable mitigations,

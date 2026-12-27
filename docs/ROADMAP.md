@@ -19,7 +19,7 @@ below before starting large work.
 
 ## Where the project is today
 
-- **v2.12.0** (2026-12-24) is the supported stable release ([support policy](../SUPPORT.md)).
+- **v2.13.0** (2026-12-27) is the supported stable release ([support policy](../SUPPORT.md)).
 - v2.7.0 (2026-10-19) added the PyPI package and the standalone binaries; v2.8.0 (2026-10-21) added Turkish
   localization, `--check-update` and `--apply-update`, and vulnerability categories in the dashboard;
   v2.8.1 (2026-10-24) added the dashboard's update check and self-update (Settings), and made
@@ -31,7 +31,9 @@ below before starting large work.
   bodies, and hardens the NVD client and the local database reads; v2.11.0 (2026-12-01) makes local
   vulnerability lookups faster and keeps the local database up to date, validates dashboard settings, and
   maintains the AUR package; v2.12.0 (2026-12-24) adds JSON and SARIF reports, lets command-line flags win over
-  the configuration file, and fixes AUTOPWN-SA-2026-025 and 026.
+  the configuration file, and fixes AUTOPWN-SA-2026-025 and 026; v2.13.0 (2026-12-27) notifies about web findings,
+  continues a scan after one target's port scan fails, raises the dashboard's timeout with a slow speed, and fixes
+  several daemon-install and dashboard bugs.
 - v2.6.1 (2026-10-16) shipped fixes for AUTOPWN-SA-2026-002 through 005, a
   required dashboard login, signed-release tooling and expanded documentation.
   v2.6.0 and earlier do not have these changes.
@@ -93,7 +95,7 @@ below before starting large work.
 ### Q3 2027 (July-September): scanner quality
 
 - Improve CVE matching accuracy and local vulnerability database workflows
-  (see the [offline database](../README.md#offline-vulnerability-database) section),
+  (see the [offline database](VULNERABILITY_DATA.md#offline-vulnerability-database) section),
   tracking false-positive reports in issues.
 - Extend web-check coverage conservatively. New checks must stay within the existing
   request budgets, same-origin and no-ambient-credential rules, and report candidates

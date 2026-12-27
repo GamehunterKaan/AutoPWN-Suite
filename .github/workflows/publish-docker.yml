@@ -30,7 +30,6 @@ jobs:
       commit: ${{ steps.release.outputs.commit }}
       image: ${{ steps.release.outputs.image }}
       version: ${{ steps.release.outputs.version }}
-      latest: ${{ steps.release.outputs.latest }}
       source_date_epoch: ${{ steps.release.outputs.source_date_epoch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,16 +45,14 @@ jobs:
           assets="$RUNNER_TEMP/assets"
           commit="$(python scripts/release_assets.py prepare --tag "$RELEASE_TAG" --output "$assets")"
           release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
-          test "$(jq -r .draft <<< "$release")" = false
+          python scripts/release_assets.py check-release --tag "$RELEASE_TAG" <<< "$release"
           test "$(jq '.assets | length' <<< "$release")" = 0
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
           # Commit time of the reviewed release commit; fixes image timestamps.
           epoch="$(git show --no-patch --format=%ct "$commit")"
           [[ "$epoch" =~ ^[0-9]+$ ]]
           {
             printf 'commit=%s\nversion=%s\nsource_date_epoch=%s\n' "$commit" "${RELEASE_TAG#v}" "$epoch"
             printf 'image=%s\n' docker.io/gamehunterkaan/autopwn-suite
-            if [ "$latest" = "$RELEASE_TAG" ]; then printf 'latest=true\n'; else printf 'latest=false\n'; fi
           } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -260,7 +257,8 @@ jobs:
   push:
     needs: [validate, build, dynamic-analysis, binaries, authenticode]
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read # only to ask which release is the latest
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
@@ -278,7 +276,7 @@ jobs:
         env:
           IMAGE: ${{ needs.validate.outputs.image }}
           VERSION: ${{ needs.validate.outputs.version }}
-          IS_LATEST: ${{ needs.validate.outputs.latest }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           for arch in amd64 arm64; do
@@ -287,7 +285,10 @@ jobs:
             docker push "$IMAGE:$VERSION-$arch"
           done
           tags=(--tag "$IMAGE:$VERSION")
-          if [[ "$IS_LATEST" = true && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then tags+=(--tag "$IMAGE:latest" --tag "$IMAGE:${VERSION%.*}"); fi
+          # Asked here and not in the validate job: a rerun of the failed jobs would reuse an answer from before a newer
+          # release, and move `latest` back.
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$latest" = "$RELEASE_TAG" && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then tags+=(--tag "$IMAGE:latest" --tag "$IMAGE:${VERSION%.*}"); fi
           docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           digest="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest.Digest}}' | jq -r .)"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]

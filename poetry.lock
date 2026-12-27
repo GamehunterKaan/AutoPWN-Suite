@@ -1429,5 +1429,5 @@ update = ["sigstore"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = "^3.11.5"
-content-hash = "9242efacc2629f5ac4566c2003effb911f66f58ca1198b702edb7dd73f117b78"
+python-versions = ">=3.11.5,<4.0"
+content-hash = "2f6d950dac134fdc13f51728ace66028d4afc907a60550493169bcf27d31359f"

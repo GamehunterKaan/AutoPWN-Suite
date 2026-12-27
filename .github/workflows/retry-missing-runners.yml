@@ -6,7 +6,7 @@ name: Retry jobs without a runner
 # reruns, which leaves some to do by hand). The schedule is only a backup: GitHub starts it every 4 to 8 hours here
 # instead of every hour.
 # A run in which any job really failed or was stopped while running is left alone, so a real failure stays visible.
-# Of the releases only the newest is rerun: rerunning an older one would move Docker's `latest` tag back to it.
+# Of the releases only the newest is rerun; an older one that never finished is for the maintainer to decide.
 # It checks out no code and reads only the state of runs and jobs from the GitHub API.
 
 on:

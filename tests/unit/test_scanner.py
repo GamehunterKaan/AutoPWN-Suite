@@ -23,6 +23,7 @@ from autopwn_suite.scanner import (
     TargetInfo,
     TestArp,
     TestPing,
+    _is_own_address,
 )
 from autopwn_suite.utils import ScanMode, ScanType
 
@@ -311,6 +312,12 @@ class TestResultParsing:
             AnalyseScanResults(nm, mock_log, mock_rich_console, target_ip)
 
         assert (call("info", f"Target {target_ip} seems to be us.") in mock_log.logger.call_args_list) is ours
+
+    @pytest.mark.parametrize("address", ["", "0.0.0.0", "::", "scanner.invalid"])
+    def test_the_own_address_check_never_binds_every_interface(self, address):
+        with patch("autopwn_suite.scanner.socket") as opened:
+            assert _is_own_address(address) is False
+        opened.assert_not_called()
 
     @patch("autopwn_suite.scanner.Table")
     def test_analyse_scan_results_table_content(self, mock_table_class, mock_nmap_result, mock_rich_console):

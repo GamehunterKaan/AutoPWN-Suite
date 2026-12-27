@@ -12,8 +12,10 @@
    container release still goes ahead.
 2. Run `python scripts/collect_changelog.py VERSION YYYY-MM-DD`. It moves the notes in
    `changelog.d/` and any `Unreleased` section into a `## [VERSION] - YYYY-MM-DD` changelog
-   entry with `### Functional changes` and `### Security changes`; review the text. With no
-   notes to move, as after a release candidate without further changes, write the entry by hand.
+   entry with `### Functional changes` and `### Security changes`; review the text. It also regenerates the README's
+   Thanks section from GitHub's contributor list, for which the GitHub CLI (`gh`) has to be signed in. With no
+   notes to move, as after a release candidate without further changes, write the entry by hand and run
+   `python scripts/update_contributors.py`.
    Describe security impact and link applicable advisories; do not publish uncoordinated
    exploit details.
    If no security changes were made, say so explicitly rather than inventing one.
@@ -27,7 +29,9 @@
    because pull requests do not run them. `retry-missing-runners.yml` reruns the ones that got no runner
    when the run ends, up to 40 attempts within a day; after that, re-run them by hand.
    Create the version tag at reviewed history on `main` and publish the GitHub
-   release with its descriptive changelog. The publishing workflow archives the
+   release with its descriptive changelog. Tick **Set as a pre-release** for a version with a `-alpha`, `-beta` or `-rc`
+   suffix, and only for those: GitHub's latest release is what the updater offers to everyone. Both release workflows
+   stop in their first job when the box and the version disagree; correct the box and re-run the failed jobs. The publishing workflow archives the
    exact tagged source, builds the multi-platform image and the standalone
    binaries, and signs/verifies the image digest, the release manifest and the
    binary checksums using GitHub OIDC and Cosign. A second workflow publishes the
@@ -70,7 +74,7 @@ build each architecture without publication secrets. Syft generates a CycloneDX
 SBOM from each actual image archive; OSV checks installed OS/Python dependencies
 and Python licenses before registry publication. A separate push job, which waits for
 the image builds, the dynamic analysis and the standalone binaries, has no
-GitHub token permissions and only the Docker Hub credentials it needs. Signing
+write permission, reads only which release is the latest, and holds only the Docker Hub credentials it needs. Signing
 gets `contents:read`, `id-token:write` and registry signature-push access. Upload
 alone gets `contents:write` and no OIDC or Docker credentials. Workflow defaults
 remain read-only. Third-party actions/tools are pinned. These checks apply to
@@ -155,7 +159,8 @@ that the hashes on the PyPI release page equal those of the run's `pypi-dist` ar
 The build/publish workflow validates tag syntax, source package version and
 ancestry in `origin/main`. It refuses existing uploaded assets and never silently
 overwrites them. Resolve partial uploads manually after inspecting the failed
-run. Only GitHub's latest stable release updates the image's `latest` alias.
+run. Only GitHub's latest stable release updates the image's `latest` and `X.Y` aliases. The `push` job asks GitHub for it
+right before it sets them, so re-running an older release after a newer one is out does not move them back.
 
 The macOS binary needs a macOS runner, which GitHub often lacks; nothing is pushed to Docker Hub or uploaded to the
 release until it is built. `retry-missing-runners.yml` reruns the newest release's run each time it ends with jobs that
@@ -177,7 +182,8 @@ downloaded sdist against that digest), installs it and runs
 `scripts/smoke_install.py`. Only then does the `push` job in the `aur` environment
 commit `PKGBUILD` and `.SRCINFO` to
 [`python-autopwn-suite`](https://aur.archlinux.org/packages/python-autopwn-suite). A
-version that is already there is left alone, so a re-run changes nothing. To catch
+version that is already there is left alone, so a re-run changes nothing, and a version older than the one in the AUR
+is refused. To catch
 the package up to an existing release, or to retry, run the workflow from `main`:
 
 ```sh

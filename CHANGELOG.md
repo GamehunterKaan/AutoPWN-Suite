@@ -5,6 +5,113 @@ Confirmed vulnerabilities and mitigation status are tracked separately in
 [Security advisories](docs/SECURITY_ADVISORIES.md). The entries below backfill
 existing release summaries; they do not retroactively claim artifact signing.
 
+## [2.13.0] - 2026-12-27
+
+### Functional changes
+
+- Verifying a cookie finding, in the dashboard or with its downloaded PoC, chooses the check from the problem that the
+  finding reports. The cookie's name could select another check: a missing `HttpOnly` flag on `__Secure-session` was replayed as a check of the
+  `Secure` flag and shown as not reproduced (#104).
+- `--daemon-install` stores the absolute path of the host file. The service runs in `/opt/autopwn-suite`, so it did not
+  find a relative path and restarted every 5 seconds without scanning (#106).
+- `--daemon-install` asks again when no target is set and the host file does not exist, cannot be read or contains no
+  targets, for example only comments. The service exited and was started again every 5 seconds (#106).
+- `--daemon-install` asks again for a scan interval of 0. The service scanned the network, exited, and was started again
+  5 seconds later (#105). `--create-config` still accepts 0.
+- The dashboard's speed lists name each value as Nmap does: 0 paranoid, 1 sneaky, 2 polite, 3 normal, 4 aggressive,
+  5 insane. They called 1 "Paranoid" and 2 "Sneaky", while the scan ran `-T1` (sneaky) and `-T2` (polite) (#110).
+- Speed 0 can be chosen for a scan and for a profile. A profile created through the API with speed 0 showed an empty
+  speed in the dashboard, and saving it or starting a scan from it returned 400 (#110).
+- Packaging: `pyproject.toml` declares the project's metadata in the standard `[project]` table, so Poetry 2.5.1 no longer
+  warns about deprecated fields. The locked versions, the `autopwn-suite` command and the `update` extra stay the same;
+  the package names its license as `License-Expression: Apache-2.0` instead of a classifier (#117).
+- A web-only scan of a host no longer hides the open ports and CVEs that an earlier port scan found. The Hosts and
+  Vulnerabilities tabs keep them, and the host shows "Latest scan: CVEs not checked" (#175).
+- A host that was only web-scanned or only discovered shows "CVEs not checked" instead of "clean", and `GET /api/hosts`
+  returns its `lookup_status` as `not_run` (#175).
+- "On vulnerabilities found" also sends the dashboard's email and webhook when a scan has a web finding of medium
+  severity or higher, such as an SQL injection. Only CVEs counted before, so a web scan never triggered it. Findings of low
+  or info severity, such as a missing response header, do not trigger it (#176).
+- The webhook payload has a new `web_finding_count`; `vuln_count` still counts CVEs. The email lists the web findings of
+  each host and no longer says "No open ports found" after a scan that did not look for ports (#176).
+- Email notifications can be turned off in the dashboard. Unticking "Enable email notifications" hid the Save button,
+  so the server kept sending; the buttons now stay visible, as they do for webhooks (#177).
+- "New Schedule" opens an empty, enabled form. It kept the name, target, profile, times and "enabled" state of the
+  schedule that was edited last, so a new schedule could be saved for the wrong target or never run (#178).
+- When Nmap's port scan of one target fails, a CLI or daemon scan prints the error and continues with the remaining
+  targets instead of ending. After the last target it sends the email or webhook report, which it did not send before
+  when a port scan failed, saves its output, names the targets that failed and exits with status 1. Offline mode still
+  sends nothing. A `json` report lists such a target with `scan_status` `error` and keeps the status of the others (#180).
+- A host timeout of 10000 seconds or more works. Nmap refuses such a number without a unit, so `--host-timeout`, the
+  config file, the dashboard and `AutoScanner` now pass it as seconds, for example `10000s` (#181).
+- Creating, editing or deleting a profile or schedule in the dashboard takes effect only after it was saved. When the
+  save failed, the request returned an error but the change stayed active until a restart: trying again created a
+  duplicate, and a schedule that was reported as failed still ran. A schedule that could not be turned off or deleted
+  because the save failed therefore stays active (#184).
+- On Windows, saving settings, profiles or schedules tries again for half a second when another program, such as a virus
+  scanner, holds the file (#184).
+- Release: both release workflows stop in their first job when a version such as `2.13.0-rc.1` is not marked as a
+  pre-release on GitHub, or a stable one is. GitHub named such a release candidate the latest release, and
+  `--check-update` offered it to everyone (#191).
+- Release: re-running the failed jobs of an older release no longer moves Docker's `latest` tag back to it. Which release
+  is the latest is asked right before the tags are set. The AUR package is never replaced by an older version (#192).
+- A scan as root no longer says "Target ... seems to be us." for hosts outside the local network. The message now
+  depends on the addresses of this machine, so it also appears for `127.0.0.1` without root (#194).
+- Documentation: the numbers of locked dependencies, of license corrections and of the commands that a staged
+  `install.sh` prints are correct again, and a test checks the first two (#202).
+- CI: Dependabot proposes weekly updates of the pinned GitHub Actions and of the fuzzing base image (#206).
+- The dashboard raises the timeout when speed 0, 1 or 2 is chosen for a scan or a profile, because Nmap waits so long
+  between probes (5 minutes, 15 seconds and 0.4 seconds) that the default 240 seconds ends the scan early. The new value
+  allows two probes for each selected port, or for Nmap's 1000 default ones, and follows the ports field. A timeout that
+  you typed or that a profile holds is kept (#238).
+- A hint below the speed names the new timeout, without opening Advanced Options, and says that fewer ports shorten it.
+  It warns when your own value is too short for the speed. The command line, the API and saved profiles keep their
+  timeout (#238).
+- The README's speed example includes 0, which `-s/--speed` already accepted (#238).
+- The check for "Target ... seems to be us." accepts only an IP address of this machine, as Nmap reports it.
+- Documentation: the README is a short overview. Its reference text moved to new pages in `docs/`:
+  `INSTALLATION.md`, `DASHBOARD.md`, `WEB_CHECKS.md`, `VULNERABILITY_DATA.md` and `UPDATING.md`.
+- The README ends with a Thanks section that shows every contributor with their picture and name, most commits first.
+  `scripts/collect_changelog.py` regenerates it from GitHub's contributor list for each release.
+- CI: install smoke jobs on `main` and `dev` that got no macOS runner are rerun as soon as their run ends, up to 40
+  attempts within a day. GitHub started the hourly schedule only every 4 to 8 hours, so it is now only a backup.
+- Release: a release whose macOS binary got no runner is resumed the same way. The Docker image and the downloads of
+  2.12.0 waited until its run was rerun by hand.
+
+### Security changes
+
+- Words such as `secure` or `hsts`, or a colon, in the name that a site gives its cookie no longer select another check
+  when the finding is replayed, so a missing flag is not shown as not reproduced because of them (#104).
+- The daemon can no longer be installed with an interval of 0, which scanned the network back to back (#105).
+- No security impact: the scan ran the selected number before and after; only its label and the missing 0 change (#110).
+- No security impact: the same dependencies with the same constraints are installed (#117).
+- Known CVEs no longer disappear from the dashboard after a web-only scan, and a host whose CVEs were never looked up is
+  no longer shown as clean (#175).
+- A web scan's email now contains the URLs of its findings. Every query value in them is shown as `REDACTED`, as in the
+  target; parameter names are shown (#176).
+- An operator can now stop the dashboard from emailing scan results. Nothing else changes (#177).
+- No security impact: only the starting values of a form change; the server checks a saved schedule as before (#178).
+- One host whose port scan fails no longer leaves the hosts after it unscanned (#180).
+- No security impact: the same value is passed, now with its unit (#181).
+- A schedule whose creation, edit or deletion was reported as failed no longer differs from the saved one, so the
+  dashboard does not start scans that its owner was told were not scheduled (#184).
+- An installation that follows Docker's `latest` tag or the AUR is not taken back to a release without the newer fixes
+  (#192). The job that pushes the image can now read the repository, and still not write to it.
+- No security impact: only the message about the local machine changes, not what is scanned (#194).
+- No security impact: only the documentation of the checks changes (#202).
+- Pinned actions no longer stay at an old version until somebody looks. An action's update waits until its release is a
+  week old. A weekly read-only workflow, `pinned-inputs.yml`, fails once the Debian snapshot and base image of the
+  container or the interpreter of the standalone binaries were pinned more than 90 days ago, because Dependabot does not
+  cover them (#206).
+- No security impact: the dashboard only fills in a timeout that could already be typed there (#238).
+- The check refuses an empty or unspecified address (`0.0.0.0`, `::`) instead of binding its socket to every interface.
+  No scan passed one: code scanning (alert 52) took the empty ends of formatted strings for such an address.
+- No security impact: only documentation changes. The names in the Thanks section are escaped, a name with markup in it is
+  replaced by the login, and the pictures come from GitHub.
+- `retry-missing-runners.yml` can now rerun jobs of the newest release that never started. It keeps `actions: write` in its
+  one job, checks out no code and holds no secret; the release jobs run the tagged workflow, as in a rerun by hand. A
+  release with a real failure is not rerun, nor an older one. Runs of pull requests are ignored.
+
 ## [2.12.0] - 2026-12-24
 
 ### Functional changes
