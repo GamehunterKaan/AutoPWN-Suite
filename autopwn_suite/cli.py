@@ -14,7 +14,7 @@ from autopwn_suite.getexploits import GetExploitsFromArray
 from autopwn_suite.json_report import CliScanJob
 from autopwn_suite.logger import Logger, console_safe
 from autopwn_suite.nist_search import VulnerabilityLookup
-from autopwn_suite.nmap_progress import check_targets
+from autopwn_suite.nmap_progress import check_flags, check_targets
 from autopwn_suite.report import InitializeReport
 from autopwn_suite.scanner import AnalyseScanResults, DiscoverHosts, NoiseScan, PortScan, PortScanFailed, ResolveScanHosts
 from autopwn_suite.searchvuln import SearchSploits
@@ -91,6 +91,13 @@ def StartScanning(
         args.nmap_flags = (args.nmap_flags + " -n").strip()
     else:
         check_nmap(log)
+
+    # Before any traffic: a daemon restarted by systemd would otherwise rediscover the network every few seconds.
+    if isinstance(args.nmap_flags, str):
+        try:
+            check_flags(args.nmap_flags)
+        except ValueError as exc:
+            raise _target_error(exc) from exc
 
     if scanmode == ScanMode.Noise or not args.skip_discovery:
         try:
