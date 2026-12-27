@@ -152,6 +152,9 @@ def parse_nmap_xml(xml, stderr=""):
     for element in root.findall("host"):
         address, host = _host(element)
         if address:
+            # Two requested names can have one address: Nmap then reports it once for each of them.
+            earlier = result["scan"].get(address, {}).get("hostnames", [])
+            host["hostnames"] = earlier + [name for name in host["hostnames"] if name not in earlier]
             result["scan"][address] = host
     return result
 

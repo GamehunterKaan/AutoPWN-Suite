@@ -5,6 +5,9 @@
 The CLI's existing web vulnerability prompt runs directory discovery and passive header/cookie
 checks even on sites with no query inputs. When port results are available it checks each detected
 TCP HTTP(S) service, including nonstandard ports; otherwise it tries the host's default web ports.
+A target given as a hostname is requested by that name, so a server with name-based virtual hosts
+answers with the intended site; a target given as an address or range is requested by address, whatever
+name reverse DNS returns for it.
 The crawler follows same-origin links and discovers
 GET forms, preserving blank inputs, repeated parameter names and other query values. It skips
 POST forms, password forms and uploads. The default crawl limits are 250 pages, 1,000 discovered

@@ -96,6 +96,16 @@ def test_nmap_tls_tunnel_is_used_and_port_number_does_not_override_plain_http():
 
 
 @pytest.mark.unit
+def test_requested_hostnames_replace_the_address_in_web_endpoints():
+    """The rows and services stay keyed by the address that Nmap scanned (#173)."""
+    rows = [["192.0.2.1", 80, "http", "nginx", "1"], ["192.0.2.1", 9443, "http", "nginx", "1"], ["192.0.2.2", 80, "http", "", ""]]
+    scan = {"scan": {"192.0.2.1": {"tcp": {80: {"name": "http"}, 9443: {"name": "http", "tunnel": "ssl"}}}}}
+    assert web_endpoints("192.0.2.1", rows, scan, ["a.test", "b.test"]) == [
+        "http://a.test:80/", "http://b.test:80/", "https://a.test:9443/", "https://b.test:9443/"]
+    assert web_endpoints("192.0.2.1", [], scan, ["a.test"]) == ["a.test"]
+
+
+@pytest.mark.unit
 def test_injection_endpoint_control_limits_every_classic_scanner(web_response):
     from autopwn_suite.web.options import CHECKS
     controls = {"max_endpoints": 1, "checks": {name: name in ("sqli", "xss", "lfi") for name in CHECKS}}
