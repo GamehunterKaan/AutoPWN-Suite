@@ -720,7 +720,10 @@ async function poll(){
     ]);
     const scansStr = JSON.stringify(scansR);
     const hostsStr = JSON.stringify(hostsR);
-    if(scansStr === lastScansStr && hostsStr === lastHostsStr) return;
+    if(scansStr === lastScansStr && hostsStr === lastHostsStr){
+      renderScans();  // the data is the same, but "Finished 1m ago" is not: only the parts whose text changed are rewritten
+      return;
+    }
     lastScansStr = scansStr; lastHostsStr = hostsStr;
     const previousSelection = selIp && JSON.stringify(hosts[selIp]);
     const previousScans = scans;

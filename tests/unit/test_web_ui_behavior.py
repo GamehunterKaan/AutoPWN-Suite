@@ -1784,3 +1784,23 @@ assert.equal(nodes.get('toast-el').textContent,'Forbidden by policy');
 assert.equal(nodes.get('toast-el').className,'toast err');
 assert.equal(reloads,0);
 """)
+
+
+def test_an_unchanged_poll_still_refreshes_how_long_ago_a_scan_finished():
+    run_js("""
+renderHosts=renderVulnTable=updateBadges=()=>{};
+const finished=Date.parse('2026-10-19T01:00:00Z');
+let now=finished+60000;
+Date.now=()=>now;
+const job={id:'aaaaaaaa-1',target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00:00:00Z',finished_at:'2026-10-19T01:00:00Z',config:{}};
+fetch=async url=>({ok:true,json:async()=>url==='/api/scans'?[job]:[]});
+await poll();
+const part=scanCards.get('aaaaaaaa-1');
+assert.equal(part.time.innerHTML,'Finished 1m ago');
+part.actions.innerHTML='untouched';
+now=finished+2*3600000;
+await poll();
+assert.equal(part.time.innerHTML,'Finished 2h ago');
+// The rest of the card did not change, so its buttons keep the focus.
+assert.equal(part.actions.innerHTML,'untouched');
+""")

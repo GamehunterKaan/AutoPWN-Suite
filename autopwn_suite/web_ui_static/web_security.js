@@ -107,13 +107,19 @@
     $(`${prefix}-web-controls`).querySelectorAll('details input, details select, details button').forEach(node => { node.disabled = blocked || !enabled.checked; });
     if (prefix === 'f') $('f-target').placeholder = webOnly ? window.i18n.t('scan.target_placeholder_web') : window.i18n.t('scan.target_placeholder_network');
   }
+  const validLimit = (raw, bounds) => /^\d+$/.test(raw) && Number(raw) >= bounds[1] && Number(raw) <= bounds[2];
   function readControls(prefix) {
     if (!catalog || !$(`${prefix}-web-enabled`)) return {};
     const webOnly = $(`${prefix}-web-scope`).value === 'web';
+    const scanWeb = $(`${prefix}-web-enabled`).checked && (prefix === 'pf' || !sourceOffline(prefix));
     const options = {checks:{}, verify_tls: !$(`${prefix}-web-insecure-tls`).checked};
     Object.keys(catalog.checks).forEach(key => { options.checks[key] = $(`${prefix}-web-check-${key}`).checked; });
-    Object.keys(catalog.limits).forEach(key => { options[key] = $(`${prefix}-web-limit-${key}`).value; });
-    return {scan_web: $(`${prefix}-web-enabled`).checked && (prefix === 'pf' || !sourceOffline(prefix)),
+    Object.entries(catalog.limits).forEach(([key,bounds]) => {
+      const raw = $(`${prefix}-web-limit-${key}`).value;
+      // The server checks the limits of a network scan too, but its fields are disabled: do not let a wrong one block the scan.
+      options[key] = scanWeb || validLimit(raw, bounds) ? raw : catalog.defaults[key];
+    });
+    return {scan_web: scanWeb,
       scan_ports: !webOnly, web_options:options, ...(webOnly ? {scan_vulns:false,skip_discovery:true} : {})};
   }
   function validateControls(prefix) {
@@ -124,8 +130,7 @@
     if (!controls.scan_web) return '';
     if (!Object.values(controls.web_options.checks).some(Boolean)) return window.i18n.t('toast.select_at_least_one_check');
     for (const [key, bounds] of Object.entries(catalog.limits)) {
-      const raw = controls.web_options[key];
-      if (!/^\d+$/.test(raw) || Number(raw) < bounds[1] || Number(raw) > bounds[2]) return window.i18n.t('toast.limit_out_of_range', {label: limitLabel(key), min: bounds[1], max: bounds[2]});
+      if (!validLimit(controls.web_options[key], bounds)) return window.i18n.t('toast.limit_out_of_range', {label: limitLabel(key), min: bounds[1], max: bounds[2]});
     }
     return '';
   }
@@ -160,7 +165,7 @@
       body.web_options = {};
       for (const [key,bounds] of Object.entries(catalog.limits)) {
         const raw = String($(`rs-web-limit-${key}`).value);
-        if (!/^\d+$/.test(raw) || Number(raw) < bounds[1] || Number(raw) > bounds[2]) {
+        if (!validLimit(raw, bounds)) {
           notify(window.i18n.t('toast.limit_out_of_range', {label: limitLabel(key), min: bounds[1], max: bounds[2]}),false); return;
         }
         body.web_options[key] = Number(raw);
