@@ -205,9 +205,8 @@ def test_non_staged_install_creates_venv_without_sudo(source_tree, tmp_path):
     result = run_script(source_tree, "uninstall.sh", {"APPDIR": str(app), "BINDIR": str(bindir),
                                                       "PATH": env["PATH"]})
     assert not (app / ".venv").exists() and not os.path.lexists(bindir / "autopwn-suite")
-    # The daemon configuration was not created by install.sh, so it is kept and reported.
-    assert (app / "autopwn-daemon.conf").read_text() == "[DAEMON]\n"
-    assert str(app / "autopwn-daemon.conf") in result.stdout
+    # The daemon configuration can hold secrets, so it is removed too (#190).
+    assert not (app / "autopwn-daemon.conf").exists()
 
 
 @posix_only
@@ -458,6 +457,27 @@ def test_uninstall_keeps_and_reports_user_data(source_tree, tmp_path):
     assert report.read_text() == "<html>report</html>\n"
     assert api.read_text() == "secret\n"
     assert str(app / "outputs") in result.stdout and str(api) in result.stdout
+    assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
+
+
+@posix_only
+def test_uninstall_removes_the_daemon_config_and_a_stale_venv(source_tree, tmp_path):
+    # autopwn-daemon.conf can hold the SMTP password, NVD key or webhook URL, and
+    # .venv.old is left by an interrupted install.sh upgrade; both belong to the
+    # installation and must go away with it (#190).
+    stage = tmp_path / "stage"
+    env = {"DESTDIR": str(stage), "PREFIX": "/usr"}
+    run_script(source_tree, "install.sh", env)
+    app = stage / "usr/lib/autopwn-suite"
+    (app / ".venv.old").mkdir()
+    (app / ".venv.old" / "marker").write_text("stale\n")
+    (app / "autopwn-daemon.conf").write_text("[DAEMON]\nsecret = 1\n")
+
+    run_script(source_tree, "uninstall.sh", env)
+
+    assert not (app / ".venv.old").exists()
+    assert not (app / "autopwn-daemon.conf").exists()
+    assert not app.exists()  # every file left belonged to the installation, so the directory goes too
     assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
 
 

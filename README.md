@@ -609,6 +609,10 @@ would run files you can change; `sudo bash install.sh` makes the installation be
 honored. It installs only hash-verified packages: by default the lockfile's exact dependencies
 (`REQUIREMENTS_FILE=requirements-locked.txt`; see [Building](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/BUILDING.md)).
 
+`sudo bash uninstall.sh` removes the virtual environment, the daemon configuration, any `.venv.old` left
+by an interrupted upgrade, and the command link; scan reports, downloaded exploits and `api.txt` stay in
+`/opt/autopwn-suite` and their paths are printed.
+
 ### From source
 ```bash
 git clone https://github.com/GamehunterKaan/AutoPWN-Suite.git

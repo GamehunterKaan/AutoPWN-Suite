@@ -1,10 +1,11 @@
 ### Functional changes
 
-- `uninstall.sh` now removes only the files `install.sh` created (the virtual environment and, for a staged
-  install, the source tree). Scan reports, downloaded exploits, `api.txt` and the daemon configuration stay in
-  the application directory and their paths are printed (#190).
+- `uninstall.sh` now removes the files `install.sh` and the daemon installer created — the virtual
+  environment, a `.venv.old` left by an interrupted upgrade, the staged source tree, and the daemon
+  configuration — and prints the paths of anything else it leaves in the application directory (scan
+  reports, downloaded exploits, `api.txt`) instead of deleting them silently (#190).
 
 ### Security changes
 
-- No security impact: uninstallation is more conservative about which files it deletes, and no new data is
-  written or read (#190).
+- Uninstalling now removes `autopwn-daemon.conf`, which can hold the SMTP password, NVD key or webhook URL,
+  instead of leaving the secret-bearing configuration behind (#190).

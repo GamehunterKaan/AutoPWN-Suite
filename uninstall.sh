@@ -103,21 +103,27 @@ fi
 
 echo "[2/3] Removing installed AutoPWN Suite files from $TARGET_DIR ..."
 if [ -d "$TARGET_DIR" ]; then
-    # install.sh creates the virtual environment and, for a staged install, the
-    # source tree. Remove only those; scan reports, downloaded exploits, api.txt
-    # and the daemon configuration stay and are reported below.
-    for entry in "$TARGET_DIR/.venv" "$TARGET_DIR/src"; do
-        if [ -e "$entry" ] || [ -L "$entry" ]; then
-            run_for "$entry" rm -rf "$entry"
-        fi
+    # install.sh creates the virtual environment, sets it aside as .venv.old
+    # while an upgrade builds the new one, and stages the source tree as src for
+    # a staged install. The daemon keeps its configuration in
+    # autopwn-daemon.conf, which can hold the SMTP password, NVD key or webhook
+    # URL. Remove those; scan reports, downloaded exploits and api.txt stay and
+    # are reported below. Passing $TARGET_DIR (not each entry) to run_for checks
+    # whether its parent is writable, so root-owned entries under it are removed
+    # with sudo instead of stopping the script halfway.
+    for entry in .venv .venv.old src autopwn-daemon.conf; do
+        run_for "$TARGET_DIR" rm -rf "$TARGET_DIR/$entry"
     done
-    leftover="$(find "$TARGET_DIR" -mindepth 1 -maxdepth 1 2>/dev/null || true)"
+    leftover="$(run_for "$TARGET_DIR" find "$TARGET_DIR" -mindepth 1 -maxdepth 1 2>/dev/null || true)"
     if [ -n "$leftover" ]; then
-        echo "Kept files that install.sh did not create (reports, configuration, downloads):"
+        echo "Kept files in $TARGET_DIR (reports, downloads, other data):"
         printf '%s\n' "$leftover"
     else
-        run_for "$TARGET_DIR" rmdir "$TARGET_DIR" 2>/dev/null || true
-        echo "Removed $TARGET_DIR"
+        if run_for "$TARGET_DIR" rmdir "$TARGET_DIR" 2>/dev/null; then
+            echo "Removed $TARGET_DIR"
+        else
+            echo "Could not remove $TARGET_DIR" >&2
+        fi
     fi
 else
     echo "Directory $TARGET_DIR does not exist; skipping."
