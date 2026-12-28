@@ -235,6 +235,10 @@ the backfill; only `publish-pypi.yml`, which does not look at release assets, ca
 to the source security job, where the error names the missing file. Those releases keep
 the layouts they were published with.
 
+The images of v2.7.0 to v2.13.1 have no source-revision and version labels, so the
+backfill refuses them with `Existing image does not match the tagged source and platform digest`
+and signs nothing. `publish-docker.yml` sets both labels on the images of later releases.
+
 This path does **not rebuild or replace application source or Docker images** and
 does not change version/latest image tags. It snapshots the existing official
 image index and both platform digests, checks their source-revision/version
