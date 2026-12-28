@@ -108,6 +108,7 @@ fetch=async(url,opts)=>{
   const data=url==='/api/scans/job'?{...responseJobs[0],resume_web_options:{...catalog.defaults,max_pages:500}}:url==='/api/scans'?responseJobs:url==='/api/web/findings'?responseRows:{ok:true};
   return {ok:true,json:async()=>data};
 };
+let polls=0;pollNow=async()=>{polls++};    // app.js: polls again when a poll is already running, which poll() does not
 const before=calls.length;await window.webSecurity.resume('job');
 assert.equal(nodes.get('scan-resume-dialog').open,true);
 assert.equal(nodes.get('rs-web-limit-max_pages').value,500);
@@ -118,6 +119,7 @@ const [url,opts]=calls.find(([url,opts])=>url==='/api/scans/job/resume'&&opts?.m
 assert.equal(JSON.parse(opts.body).web_options.speed,2);
 assert.equal(JSON.parse(opts.body).web_options.request_budget,40);
 assert.equal(nodes.get('scan-resume-dialog').open,false);
+assert.equal(polls,1);
 """)
 
 
