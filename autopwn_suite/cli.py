@@ -163,8 +163,9 @@ def StartScanning(
                                                                            scan_result=PortScanResults, **record))
                     if job is not None:
                         job.finish_lookup(resolved_host)
-                    if DownloadExploits and VulnsArray and (lookup is None or lookup.source != "offline"
-                                                            or lookup.local_preferred):
+                    # DownloadExploits is already False when the operator chose offline, so the fallback to the
+                    # local database after a failed NVD request does not need to be checked here.
+                    if DownloadExploits and VulnsArray:
                         GetExploitsFromArray(VulnsArray, log, console, console2, resolved_host)
 
         if ScanWeb:
