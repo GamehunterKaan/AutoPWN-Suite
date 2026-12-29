@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.boolean_sqli import BooleanSQLIScanner
 from autopwn_suite.web.content import inspect_content
 from autopwn_suite.web.http import ProbeClient, same_origin
@@ -57,7 +58,7 @@ def additional_checks(target_url, urls, response, log, console, headers=None, *,
                 or (enabled("host_headers") and not task_done("host_headers", host_key(url))))
     ordered = [url for url in ordered if pending(url)]
     if len(ordered) > limit:
-        log.logger("warning", f"Additional web checks limited to {limit} discovered endpoints; coverage is limited.")
+        log.logger("warning", N_("Additional web checks limited to {limit} discovered endpoints; coverage is limited.").format(limit=limit))
     endpoints = ordered[:limit]
     results = _boolean_checks(client, endpoints, console, controls) if include_boolean else []
     if enabled("tls"):
@@ -70,7 +71,7 @@ def additional_checks(target_url, urls, response, log, console, headers=None, *,
         try:
             baseline = client.baseline(url)
         except RequestException:
-            log.logger("warning", f"Additional response checks incomplete on {url}.")
+            log.logger("warning", N_("Additional response checks incomplete on {url}.").format(url=url))
             continue
         if any(enabled(name) for name in ("directories", "exposed_files", "errors")):
             results.extend(run_task("content", url, lambda: inspect_content(url, baseline, console)))

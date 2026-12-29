@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from bs4 import ParserRejectedMarkup
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.crawler import _coverage_note
 from autopwn_suite.web.findings import emit, finding
 from autopwn_suite.web.http import is_html, parse_html
@@ -45,7 +46,7 @@ def check_cors(client, url, console):
             results.append(finding("CORS", url, "Repeatable null-origin access with credentials; authenticated data exposure not verified", severity="medium",
                                    reproduction={"strategy": "cors", "requests": [{"url": url, "headers": {"Origin": "null"}} for _ in nulls]}))
     except RequestException:
-        client.log.logger("warning", f"CORS probes incomplete on {url}.")
+        client.log.logger("warning", N_("CORS probes incomplete on {url}.").format(url=url))
     return _publish(console, results)
 
 
@@ -54,7 +55,7 @@ def check_redirects(client, url, console, *, max_parameters=5):
     names = {"next", "url", "redirect", "redirect_url", "redirect_uri", "return", "returnto", "return_to", "returnurl", "continue", "dest", "destination", "goto"}
     indexes = list(parameter_indexes(params, names=names))
     if len(indexes) > max_parameters:
-        client.log.logger("warning", f"Redirect parameter budget reached on {url}; coverage is limited.")
+        client.log.logger("warning", N_("Redirect parameter budget reached on {url}; coverage is limited.").format(url=url))
     results = []
     for index in indexes[:max_parameters]:
         if parameter_done("redirects", url, index):
@@ -72,7 +73,7 @@ def check_redirects(client, url, console, *, max_parameters=5):
                     if response.status_code in (301, 302, 303, 307, 308) and destination.scheme in ("http", "https") and destination.hostname == host:
                         successful.append(test_url)
             except (RequestException, ValueError):
-                client.log.logger("warning", f"Redirect probes incomplete on {url}.")
+                client.log.logger("warning", N_("Redirect probes incomplete on {url}.").format(url=url))
                 break
             if len(successful) == 2:
                 results.append(finding("OPEN_REDIRECT", successful[0], "Two controlled external destinations accepted in Location; destinations were not visited",
@@ -101,7 +102,7 @@ def check_methods(client, url, console):
                                    severity="low", confidence="observation", reproduction={"strategy": "trace", "marker": marker,
                                    "requests": [{"url": url, "method": "TRACE", "headers": {"X-Autopwn-Trace": marker}} for _ in traces]}))
     except RequestException:
-        client.log.logger("warning", f"HTTP method probes incomplete on {url}.")
+        client.log.logger("warning", N_("HTTP method probes incomplete on {url}.").format(url=url))
     return _publish(console, results)
 
 
@@ -113,7 +114,7 @@ def _controlled_url(response, marker, url, log):
             values.extend(node.get(attribute, "") for node in soup.find_all(["a", "link", "script", "img", "form"])
                           for attribute in ("href", "src", "action"))
         except ParserRejectedMarkup:
-            _coverage_note(log, f"Unable to parse the HTML of {url} in the host-header probes; coverage is incomplete.")
+            _coverage_note(log, N_("Unable to parse the HTML of {url} in the host-header probes; coverage is incomplete.").format(url=url))
     for value in values:
         try:
             parts = urlsplit(value)
@@ -138,7 +139,7 @@ def check_host_headers(client, url, console):
                 if 200 <= response.status_code < 400 and _controlled_url(response, marker, url, client.log):
                     matched.append({"url": test_url, "headers": {header: marker}})
         except RequestException:
-            client.log.logger("warning", f"Host-header probes incomplete on {url}.")
+            client.log.logger("warning", N_("Host-header probes incomplete on {url}.").format(url=url))
             break
         if len(matched) == 2:
             results.append(finding("HOST_HEADER", url, f"Two {header} values influenced redirect or generated URL hosts; exploit impact not verified",

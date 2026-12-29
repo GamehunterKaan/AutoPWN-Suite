@@ -19,7 +19,7 @@ below before starting large work.
 
 ## Where the project is today
 
-- **v2.13.1** (2026-12-27) is the supported stable release ([support policy](../SUPPORT.md)).
+- **v2.14.0** (2026-12-29) is the supported stable release ([support policy](../SUPPORT.md)).
 - v2.7.0 (2026-10-19) added the PyPI package and the standalone binaries; v2.8.0 (2026-10-21) added Turkish
   localization, `--check-update` and `--apply-update`, and vulnerability categories in the dashboard;
   v2.8.1 (2026-10-24) added the dashboard's update check and self-update (Settings), and made
@@ -34,7 +34,9 @@ below before starting large work.
   the configuration file, and fixes AUTOPWN-SA-2026-025 and 026; v2.13.0 (2026-12-27) notifies about web findings,
   continues a scan after one target's port scan fails, raises the dashboard's timeout with a slow speed, and fixes
   several daemon-install and dashboard bugs; v2.13.1 (2026-12-27) builds the Docker image on Alpine without known
-  vulnerabilities and finds devices that answer host discovery slowly.
+  vulnerabilities and finds devices that answer host discovery slowly; v2.14.0 (2026-12-29) redesigns the dashboard,
+  shows a scan's output and sends its notifications in the dashboard's language, and fixes AUTOPWN-SA-2026-027 through
+  029 in the install scripts.
 - v2.6.1 (2026-10-16) shipped fixes for AUTOPWN-SA-2026-002 through 005, a
   required dashboard login, signed-release tooling and expanded documentation.
   v2.6.0 and earlier do not have these changes.
@@ -75,9 +77,8 @@ below before starting large work.
   (an existing data directory keeps its mode; files from earlier releases are restricted when the dashboard starts) and an option to supply
   integration secrets through environment variables or a file outside the data
   directory instead of the JSON settings.
-- Address the high-impact items in the [accessibility plan](ACCESSIBILITY.md): keyboard-operable
-  tabs and toggles, programmatic labels for all form fields, visible focus indicators
-  and text contrast.
+- Address the remaining items in the [accessibility plan](ACCESSIBILITY.md): a test with a screen
+  reader and with keyboard users, and links that say they open a new window.
 
 ### Q2 2027 (April-June): maintainability and internationalization groundwork
 

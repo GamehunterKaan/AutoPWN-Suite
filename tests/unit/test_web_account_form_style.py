@@ -57,7 +57,7 @@ def test_every_text_like_control_matches_the_shared_input_rule() -> None:
     assert len(inputs) > 30
     for control in inputs:
         kind = control.get("type")
-        if kind in ("checkbox", "hidden"):
+        if kind in ("checkbox", "radio", "hidden"):
             continue
         assert kind in styled, f"<input id={control.get('id')!r}> has type {kind!r}, so the shared input rule skips it"
 
@@ -113,7 +113,7 @@ def test_account_new_password_pair_wraps_before_the_placeholder_is_cut() -> None
     # and DejaVu Sans Mono: 0.602 em), the field's own padding and its border.
     shared = next(declarations for selector, declarations in rules.items() if "input[type=text]" in selector)
     font_size = int(re.fullmatch(r"(\d+)px", shared["font-size"]).group(1))
-    padding = int(re.fullmatch(r"\d+px (\d+)px", shared["padding"]).group(1))
+    padding = int(re.fullmatch(r"(?:0|\d+px) (\d+)px", shared["padding"]).group(1))
     assert shared["border"].startswith("1px ")
     form = page("index.html").select_one("form#account-form")
     password, confirm = form.select_one("#account-password"), form.select_one("#account-confirm-password")
@@ -139,7 +139,7 @@ def test_autofilled_dashboard_fields_keep_the_dark_input_colours() -> None:
 
 def test_autofilled_sign_in_fields_keep_the_dark_input_colours() -> None:
     rules = stylesheet("login.css")
-    field = rules["input"]
+    field = rules["input,select"]
     assert LOGIN_AUTOFILL in rules, "no autofill rule on the sign-in page"
     autofill = rules[LOGIN_AUTOFILL]
     assert autofill["background-color"] == field["background"]

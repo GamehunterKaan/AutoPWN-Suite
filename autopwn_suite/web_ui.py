@@ -18,6 +18,7 @@ API:
 
   Scans:
   GET  /api/scans               -> list all scan jobs
+  GET  /api/scans/<id>/hosts    -> the hosts as that scan saw them
   POST /api/scan/start          -> start a new scan
   POST /api/scan/stop           -> stop a scan {"scan_id": "..."}
 
@@ -67,7 +68,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from functools import wraps
+from functools import partial, wraps
 from pathlib import Path
 from typing import Optional
 
@@ -80,6 +81,7 @@ from autopwn_suite.credential_files import (
     credential_from_environment,
     delivery_error_summary,
 )
+from autopwn_suite.i18n import N_
 from autopwn_suite.nist_search import VulnerabilityLookup
 from autopwn_suite.nmap_progress import ScanCancelled
 from autopwn_suite.paths import data_dir
@@ -194,7 +196,7 @@ _mode_lock = threading.RLock()
 _notification_operations = 0
 _VULNERABILITY_DB = None
 _database_update_lock = threading.Lock()
-_database_update = {"running": False, "message": "", "current": 0, "total": 0, "error": None}
+_database_update = {"running": False, "message": "", "current": 0, "total": 0, "error": None, "error_code": None}
 
 
 def _database_progress(message, current, total):
@@ -210,9 +212,9 @@ def _start_database_update():
         with _database_update_lock:
             if _database_update["running"]:
                 return "db_update_already_running"
-            _database_update.update(running=True, message="Starting download", current=0, total=0, error=None)
+            _database_update.update(running=True, message="Starting download", current=0, total=0, error=None, error_code=None)
         try:
-            threading.Thread(target=_update_vulnerability_database, daemon=True).start()
+            threading.Thread(target=_update_vulnerability_database, args=(i18n.current(),), daemon=True).start()
         except Exception as exc:
             with _database_update_lock:
                 _database_update["running"] = False
@@ -244,17 +246,22 @@ def _refresh_database_if_due():
         logging.info("Refreshing the local vulnerability database automatically")
 
 
-def _update_vulnerability_database():
+_DATABASE_UPDATE_ERRORS = {
+    "db_in_use": "A running scan is using the database, or the file is read-only. Stop running scans, make it writable and update again; "
+                 "the previous database is preserved.",
+    "db_download_failed": "Download failed. Check your connection and available disk space; the previous database is preserved.",
+}
+
+
+def _update_vulnerability_database(language=None):
+    i18n.use(language)
     try:
         update_database(_VULNERABILITY_DB, _database_progress)
     except Exception as error:
         logging.error("Vulnerability database update failed (%s); retaining the previous database", type(error).__name__)
-        text = ("A running scan is using the database, or the file is read-only. Stop running scans, make it writable and update again; "
-                "the previous database is preserved." if isinstance(error, DatabaseInUse) else
-                "Download failed. Check your connection and available disk space; "
-                "the previous database is preserved.")
+        code = "db_in_use" if isinstance(error, DatabaseInUse) else "db_download_failed"
         with _database_update_lock:
-            _database_update.update(error=text, message="Update failed")
+            _database_update.update(error=_DATABASE_UPDATE_ERRORS[code], error_code=code, message="Update failed")
     finally:
         with _database_update_lock:
             _database_update["running"] = False
@@ -338,10 +345,10 @@ def _update_hold():
     with _app_update_lock:
         applying = _app_update["running"] == "apply"
     if applying:
-        return "update_in_progress", "Wait for the update to finish before starting scans or verifications."
+        return "update_in_progress", N_("Wait for the update to finish before starting scans or verifications.")
     if _restart_required():
         # A run would mix the loaded code with the files the update changed on disk.
-        return "update_restart_required", "Restart the dashboard to finish the update first."
+        return "update_restart_required", N_("Restart the dashboard to finish the update first.")
     return None
 
 
@@ -910,6 +917,7 @@ class ScanJob:
         self.started_at  = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.finished_at = ""
         self.error       = ""
+        self.language    = i18n.current()  # of the dashboard or the schedule that started it
         self._lock       = threading.RLock()
         self._stop_flag  = threading.Event()
         self._hosts: dict[str, dict] = {}
@@ -1031,6 +1039,15 @@ class ScanJob:
     def hosts_list(self) -> list:
         with self._lock:
             return deepcopy(list(self._hosts.values()))
+
+    def waiting_targets(self) -> list:
+        """The targets a running scan has not reached yet, in scan order and redacted like `public_target`."""
+        with self._lock:
+            if self.status != "running" or self._targets is None:
+                return []
+            first = self._progress["target_index"]
+            queue = self._targets[first:first + _MAX_WAITING_LISTED]
+            return [redact_target(target) for target in queue if target not in self._hosts]
 
     def record_nmap_command(self, command: str) -> None:
         with self._lock:
@@ -1176,6 +1193,7 @@ _MAX_LOG_HISTORY = 5000
 # target of 8,192 and a port list of 2,048 characters); sign-in and the account route keep their own 4,096 bytes.
 _MAX_REQUEST_BYTES = 1024 * 1024
 _MAX_COMPLETED_SCANS = 100
+_MAX_WAITING_LISTED = 250  # /api/scans is polled every 1.5 seconds; a /16 has 65,536 targets
 _web_verifications_running = 0
 
 
@@ -1210,9 +1228,15 @@ def _resume_point(*candidates):
     return None
 
 
-def _sse_frame(entry: dict) -> str:
+def _log_entry(entry: dict, language) -> dict:
+    """An entry as a page in `language` shows it. The history keeps the message itself, so every page that reads it,
+    now or later, gets the line in its own language."""
+    return {**entry, "msg": i18n.in_language(entry.get("msg", ""), language)}
+
+
+def _sse_frame(entry: dict, language=None) -> str:
     # Progress events are not retained, so they have no id and cannot be resumed.
-    return (f"id: {entry['id']}\n" if "id" in entry else "") + f"data: {json.dumps(entry)}\n\n"
+    return (f"id: {entry['id']}\n" if "id" in entry else "") + f"data: {json.dumps(_log_entry(entry, language))}\n\n"
 
 
 def _register_scan(job: ScanJob) -> None:
@@ -1239,6 +1263,10 @@ def _all_scans() -> list[ScanJob]:
 
 # ── WebLogger ─────────────────────────────────────────────────────────────────
 
+def _log_text(message):
+    return i18n.cleaned(message if isinstance(message, i18n.Message) else str(message), partial(printable, multiline=True))
+
+
 class WebLogger:
     _LEVEL_MAP = {"info": "info", "error": "error", "warning": "warning", "success": "success"}
 
@@ -1251,7 +1279,7 @@ class WebLogger:
             "scan_id": self.scan_id,
             "ts":      datetime.now(timezone.utc).strftime("%H:%M:%S"),
             "level":   level,
-            "msg":     printable(str(message), multiline=True),
+            "msg":     _log_text(message),
         })
 
 
@@ -1272,27 +1300,22 @@ class NullConsole:
 
 # ── Notifications ─────────────────────────────────────────────────────────────
 
-def _notification_gettext():
+def _notification_gettext(scan_language=None):
     """Translator for notification bodies, independent of any request's language.
 
     These are built minutes later on a background thread, so they use the
-    operator's configured notification language (falling back to the server's
-    resolved language) instead of a per-request choice. A fresh translation
+    operator's configured notification language, falling back to the language
+    of the scan and then to the server's resolved language. A fresh translation
     object is used rather than autopwn_suite.i18n.install() so this never mutates
     the process-wide builtins._ that concurrent requests rely on.
     """
     lang = _get_setting("language")
     if not isinstance(lang, str) or lang not in i18n.SUPPORTED_LANGUAGES:
-        lang = i18n.resolve_language()
+        lang = scan_language or i18n.resolve_language()
     translation = gettext.translation(
         i18n.DOMAIN, localedir=str(i18n.LOCALE_DIR), languages=[lang], fallback=True
     )
     return translation.gettext
-
-
-def N_(message):
-    """Mark a message for extraction and return it unchanged; the notification code translates it later with tr()."""
-    return message
 
 
 # xgettext cannot read calls inside f-strings, so the notification texts that tr() translates there are listed here.
@@ -1327,8 +1350,6 @@ _NOTIFICATION_MESSAGES = (
     N_('Version'),
     N_('Vulnerabilities'),
     N_('Web findings'),
-    N_('[*] Email notification failed: {error}'),
-    N_('[*] Webhook delivery failed: {error}'),
 )
 
 
@@ -1393,12 +1414,7 @@ def _deliver_webhook(job: ScanJob) -> None:
     try:
         _post_webhook(cfg["url"], payload)
     except Exception as e:
-        tr = _notification_gettext()
-        _broadcast({
-            "scan_id": job.id, "level": "warning",
-            "ts": datetime.now(timezone.utc).strftime("%H:%M:%S"),
-            "msg": tr("[*] Webhook delivery failed: {error}").format(error=delivery_error_summary(e)),
-        })
+        _log(job, N_("[*] Webhook delivery failed: {error}").format(error=delivery_error_summary(e)), "warning")
 
 
 @contextmanager
@@ -1445,7 +1461,7 @@ def _deliver_email(job: ScanJob) -> None:
         return
 
     _e = _html.escape
-    tr = _notification_gettext()
+    tr = _notification_gettext(job.language)
     target = job.public_target
     subject = f"[AutoPWN] Scan {job.status.upper()} — {target}"
 
@@ -1562,11 +1578,7 @@ def _deliver_email(job: ScanJob) -> None:
         with _smtp_connection(cfg) as srv:
             srv.sendmail(msg["From"], [cfg["to_addr"]], msg.as_string())
     except Exception as e:
-        _broadcast({
-            "scan_id": job.id, "level": "warning",
-            "ts": datetime.now(timezone.utc).strftime("%H:%M:%S"),
-            "msg": tr("[*] Email notification failed: {error}").format(error=delivery_error_summary(e)),
-        })
+        _log(job, N_("[*] Email notification failed: {error}").format(error=delivery_error_summary(e)), "warning")
 
 
 def _notify(job: ScanJob) -> None:
@@ -1578,13 +1590,20 @@ def _notify(job: ScanJob) -> None:
 
 # ── Scan engine ───────────────────────────────────────────────────────────────
 
-def _log(job: ScanJob, msg: str, level: str = "info") -> None:
+def _log(job: ScanJob, msg: str, level: str = "info", **fields) -> None:
     _broadcast({
         "scan_id": job.id,
         "ts":      datetime.now(timezone.utc).strftime("%H:%M:%S"),
         "level":   level,
-        "msg":     printable(msg, multiline=True),
+        "msg":     _log_text(msg),
+        **fields,
     })
+
+
+def _log_end(job: ScanJob, outcome: str) -> None:
+    ended = {"completed": _("[+] Scan {scan_id} completed."), "partial": _("[+] Scan {scan_id} partial."),
+             "stopped": _("[+] Scan {scan_id} stopped.")}[outcome]
+    _log(job, ended.format(scan_id=job.id[:8]), "success" if outcome == "completed" else "warning")
 
 
 def _build_nmap_flags(config: dict) -> str:
@@ -1605,6 +1624,7 @@ def _build_nmap_flags(config: dict) -> str:
 
 
 def _run_scan(job: ScanJob) -> None:
+    i18n.use(job.language)
     log  = WebLogger(job.id)
     had_failures = False
     lookup = None
@@ -1638,26 +1658,29 @@ def _run_scan(job: ScanJob) -> None:
             job.get_or_create_host(ip)
             failed = _run_host_web(job, ip, [target], log, Console(file=io.StringIO()))
             job.complete_target()
-            job.mark_done("stopped" if job.should_stop() else "partial" if failed else "completed")
+            outcome = "stopped" if job.should_stop() else "partial" if failed else "completed"
+            _log_end(job, outcome)
+            job.mark_done(outcome)
             return
         if scan_vulns:
             lookup = VulnerabilityLookup(source, _VULNERABILITY_DB)
             if lookup.local:
                 with job._lock:
                     config["vulnerability_database_updated_at"] = lookup.local.metadata["updated_at"]
-                _log(job, f"[*] Using local NVD database updated {lookup.local.metadata['updated_at']}; findings are possible vulnerabilities.")
+                _log(job, _("[*] Using local NVD database updated {updated_at}; findings are possible vulnerabilities.").format(
+                    updated_at=lookup.local.metadata["updated_at"]))
             elif source == "auto" and not database_status(_VULNERABILITY_DB)["ready"]:
                 # Only a recommendation: the first download is the operator's choice (Settings).
-                _log(job, "[*] Tip: there is no local NVD database. Download it in Settings (Offline vulnerability "
-                          "database): auto scans then search it instead of NVD, faster and without NVD's rate limit, "
-                          "and it stays up to date automatically.")
+                _log(job, _("[*] Tip: there is no local NVD database. Download it in Settings (Offline vulnerability "
+                            "database): auto scans then search it instead of NVD, faster and without NVD's rate limit, "
+                            "and it stays up to date automatically."))
         from rich.console import Console
         silent = Console(file=io.StringIO(), color_system=None)
 
-        _log(job, f"[*] Starting scan on {target}")
+        _log(job, _("[*] Starting scan on {target}").format(target=target))
 
         if not shutil.which("nmap"):
-            _log(job, "[-] nmap not found. Please install nmap.", "error")
+            _log(job, _("[-] nmap not found. Please install nmap."), "error")
             job.mark_error("nmap not found")
             return
 
@@ -1669,13 +1692,13 @@ def _run_scan(job: ScanJob) -> None:
         if mode == "evade":
             if is_root():
                 scanmode = ScanMode.Evade
-                _log(job, "[*] Evasion mode enabled", "warning")
+                _log(job, _("[*] Evasion mode enabled"), "warning")
             else:
-                _log(job, "[*] Root required for evasion mode, using normal", "warning")
+                _log(job, _("[*] Root required for evasion mode, using normal"), "warning")
         elif mode == "noise":
             # NoiseScan requires a dedicated long-running process and is not
             # supported from the web UI.  Fall back to normal mode.
-            _log(job, "[*] Noise mode is not supported in web UI, using normal mode", "warning")
+            _log(job, _("[*] Noise mode is not supported in web UI, using normal mode"), "warning")
 
         # Scan type
         scantype = ScanType.ARP if is_root() else ScanType.Ping
@@ -1689,8 +1712,9 @@ def _run_scan(job: ScanJob) -> None:
             targets = list(job._targets)
         elif not skip_discovery:
             job.set_progress("discovery", "Discovering hosts", host=target)
-            _log(job, f"[*] Discovering hosts on {target}")
+            _log(job, _("[*] Discovering hosts on {target}").format(target=target))
             if job.should_stop():
+                _log_end(job, "stopped")
                 job.mark_done("stopped")
                 return
             try:
@@ -1700,16 +1724,16 @@ def _run_scan(job: ScanJob) -> None:
             except ScanCancelled:
                 raise
             except Exception as e:
-                _log(job, f"[-] Host discovery failed ({type(e).__name__}).", "error")
+                _log(job, _("[-] Host discovery failed ({error_type}).").format(error_type=type(e).__name__), "error")
                 had_failures = True
                 hosts_found = [target] if isinstance(target, str) else list(target)
 
             if not hosts_found:
-                _log(job, "[-] No hosts found.", "warning")
+                _log(job, _("[-] No hosts found."), "warning")
                 job.mark_done()
                 return
 
-            _log(job, f"[+] {len(hosts_found)} host(s) discovered", "success")
+            _log(job, _("[+] {count} host(s) discovered").format(count=len(hosts_found)), "success")
             targets = hosts_found
             if not had_failures:
                 job._targets = list(targets)
@@ -1720,10 +1744,11 @@ def _run_scan(job: ScanJob) -> None:
         # Per-host
         for target_index, host_ip in enumerate(targets):
             if job.should_stop():
-                _log(job, "[*] Scan stopped by user.", "warning")
+                _log(job, _("[*] Scan stopped by user."), "warning")
                 break
 
-            _log(job, f"[*] Scanning {host_ip}")
+            # The page ties the lines that follow to this host.
+            _log(job, _("[*] Scanning {host}").format(host=host_ip), host=printable(host_ip))
             job.set_progress("port_scan", "Port and service scan", host=host_ip,
                              target_index=target_index + 1, targets_total=len(targets))
             if not scan_ports:
@@ -1743,14 +1768,14 @@ def _run_scan(job: ScanJob) -> None:
             except ScanCancelled:
                 raise
             except SystemExit as e:
-                _log(job, f"[-] Port scan failed for {host_ip} ({type(e).__name__}).", "error")
+                _log(job, _("[-] Port scan failed for {host} ({error_type}).").format(host=host_ip, error_type=type(e).__name__), "error")
                 had_failures = True
                 job.get_or_create_host(host_ip)
                 job.mark_host_done(host_ip, "error")
                 job.complete_target()
                 continue
             except Exception as e:
-                _log(job, f"[-] Port scan failed for {host_ip} ({type(e).__name__}).", "error")
+                _log(job, _("[-] Port scan failed for {host} ({error_type}).").format(host=host_ip, error_type=type(e).__name__), "error")
                 had_failures = True
                 job.get_or_create_host(host_ip)
                 job.mark_host_done(host_ip, "error")
@@ -1762,7 +1787,7 @@ def _run_scan(job: ScanJob) -> None:
                 had_failures = True
                 job.get_or_create_host(host_ip)
                 job.mark_host_done(host_ip, "not_observed")
-                _log(job, f"[-] No scan observation returned for {host_ip}", "warning")
+                _log(job, _("[-] No scan observation returned for {host}").format(host=host_ip), "warning")
                 job.complete_target()
                 continue
             timed_out = {ip for ip in resolved if ip not in job._completed_hosts
@@ -1782,7 +1807,8 @@ def _run_scan(job: ScanJob) -> None:
                 if observed_ip in timed_out:
                     had_failures = True
                     job.mark_host_done(observed_ip, "partial")
-                    _log(job, f"[-] Nmap timed out on {observed_ip}; port coverage is incomplete. Resume to retry.", "warning")
+                    _log(job, _("[-] Nmap timed out on {host}; port coverage is incomplete. Resume to retry.").format(
+                        host=observed_ip), "warning")
                     continue
                 if previous.get("lookup_status") in ("completed", "skipped"):
                     host_failed = False
@@ -1806,22 +1832,23 @@ def _run_scan(job: ScanJob) -> None:
                 job.complete_target()
 
         outcome = "stopped" if job.should_stop() else "partial" if had_failures else "completed"
-        _log(job, f"[+] Scan {job.id[:8]} {outcome}.", "success" if outcome == "completed" else "warning")
+        _log_end(job, outcome)
         job.mark_done(outcome)
 
     except ScanCancelled:
+        _log_end(job, "stopped")
         job.mark_done("stopped")
     except SystemExit as exc:
         # The text of an exception can quote a URL or a command line with the query secrets of the target: the job
         # log, the record and its notifications carry fixed text and the class of the exception.
-        _log(job, f"[-] Scan aborted ({type(exc).__name__}).", "error")
+        _log(job, _("[-] Scan aborted ({error_type}).").format(error_type=type(exc).__name__), "error")
         job.mark_error(f"Scan aborted ({type(exc).__name__})")
     except DatabaseUnavailable as exc:
         # The database's own errors are fixed text describing what to do.
-        _log(job, f"[-] {exc}", "error")
+        _log(job, _("[-] {error}").format(error=exc.args[0]), "error")
         job.mark_error(str(exc))
     except Exception as exc:
-        _log(job, f"[-] Unexpected error ({type(exc).__name__}).", "error")
+        _log(job, _("[-] Unexpected error ({error_type}).").format(error_type=type(exc).__name__), "error")
         job.mark_error(f"Unexpected error ({type(exc).__name__})")
 
     finally:
@@ -1841,7 +1868,7 @@ def _run_host_web(job, ip, endpoints, log, console, *, offline=False):
     if offline or _offline_enabled() or job.config.get("vulnerability_source") == "offline":
         with job._lock:
             host["web_status"] = "skipped_offline"
-        _log(job, "Web application checks are disabled in offline mode.", "warning")
+        _log(job, _("Web application checks are disabled in offline mode."), "warning")
         return False
     failed = False
     for endpoint in dict.fromkeys(endpoints):
@@ -1925,6 +1952,8 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
     for port in ports:
         cpes = port_cpes(nm, ip, port["protocol"], port["port"])
         keyword = GenerateKeyword(str(port["product"]), str(port["version"]), cpes)
+        with job._lock:
+            port["searched"] = bool(keyword)  # the dashboard tells "no CVEs" from "nothing to search for" by it
         if keyword:
             tasks.append((port, keyword, cpes))
     job.set_progress("vulnerabilities", "Searching service vulnerabilities" if tasks else "No searchable service versions",
@@ -1944,8 +1973,9 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
     for lookup_index, ((port, keyword, _cpes), found) in enumerate(zip(tasks, searches, strict=True)):
         if job.should_stop():
             break
-        provider = "local NVD database" if lookup is not None and lookup.source == "offline" else "NIST"
-        _log(job, f"[*] Querying {provider} for {port['port']}/{port['protocol']}: {keyword}")
+        querying = (_("[*] Querying local NVD database for {port}: {keyword}") if lookup is not None and lookup.source == "offline"
+                    else _("[*] Querying NIST for {port}: {keyword}"))
+        _log(job, querying.format(port=f"{port['port']}/{port['protocol']}", keyword=keyword))
         job.set_progress("vulnerabilities", f"Querying {keyword}", percent=100 * lookup_index / len(tasks),
                          completed=lookup_index, total=len(tasks))
         try:
@@ -1954,8 +1984,8 @@ def _collect_host_results(job, nm, ip, log, silent, scan_vulns, api_key, *, look
         except Exception as exc:
             failed = True
             # The database's own errors are fixed text that says what to do; another exception's text can quote a URL.
-            detail = str(exc) if isinstance(exc, DatabaseUnavailable) else f"lookup failed ({type(exc).__name__})."
-            _log(job, f"[-] CVE search error ({keyword}): {detail}", "error")
+            detail = exc.args[0] if isinstance(exc, DatabaseUnavailable) else _("lookup failed ({error_type}).").format(error_type=type(exc).__name__)
+            _log(job, _("[-] CVE search error ({keyword}): {detail}").format(keyword=keyword, detail=detail), "error")
             job.set_progress("vulnerabilities", f"Lookup failed: {keyword}", percent=100 * (lookup_index + 1) / len(tasks),
                              completed=lookup_index + 1, total=len(tasks))
             continue
@@ -2028,10 +2058,9 @@ def _refusal(error: ValueError, generic: str) -> str:
 
 
 def _refusal_body(error: ValueError, generic: str, code: str) -> dict:
-    """JSON body for a refused configuration. The stable `code` goes with the generic text only: the dashboard shows
-    its own localized text for a code, which would hide the specific Nmap-options refusal."""
-    message = _refusal(error, generic)
-    return {"error": message, "code": code} if message == generic else {"error": message}
+    """JSON body for a refused configuration. The Nmap-options refusal has a code of its own: the dashboard shows its
+    own localized text for a code, and the generic one would hide what to change."""
+    return {"error": _refusal(error, generic), "code": "nmap_options_refused" if isinstance(error, _OptionsRefused) else code}
 
 
 def _profile_config(body, existing=None):
@@ -2158,13 +2187,18 @@ def _parse_utc(value):
         return None
 
 
+def _counted_from(schedule: dict, last):
+    """The latest of the last run and of when the schedule was created, enabled again or retimed; None without any."""
+    marks = (last, _parse_utc(schedule.get("created_at")), _parse_utc(schedule.get("armed_at")))
+    return max((mark for mark in marks if mark is not None), default=None)
+
+
 def _slot_due(schedule: dict, last, slot, now) -> bool:
     """Whether the daily or weekly slot at or before now still has to run: once, within the catch-up
     window, and never for a slot that passed before the schedule was created, enabled again or retimed."""
     if now - slot > _SCHEDULE_CATCH_UP:
         return False
-    marks = (last, _parse_utc(schedule.get("created_at")), _parse_utc(schedule.get("armed_at")))
-    since = max((mark for mark in marks if mark is not None), default=None)
+    since = _counted_from(schedule, last)
     return since is None or since < slot
 
 
@@ -2192,9 +2226,8 @@ def _should_fire(schedule: dict) -> bool:
         minutes = _parse_interval_minutes(schedule)
         if minutes is None:
             return False
-        if last is None:
-            return True
-        return (now - last).total_seconds() >= minutes * 60
+        since = _counted_from(schedule, last)
+        return since is None or (now - since).total_seconds() >= minutes * 60
 
     elif stype == "daily":
         # Fire once per day at the specified UTC time
@@ -2228,8 +2261,8 @@ def _should_fire(schedule: dict) -> bool:
     return False
 
 
-def _scheduler_note(level: str, message: str) -> None:
-    _broadcast({"scan_id": "", "level": level, "ts": datetime.now(timezone.utc).strftime("%H:%M:%S"), "msg": message})
+def _scheduler_note(level: str, message: str, **fields) -> None:
+    _broadcast({"scan_id": "", "level": level, "ts": datetime.now(timezone.utc).strftime("%H:%M:%S"), "msg": _log_text(message), **fields})
 
 
 def _previous_run_active(schedule: dict) -> bool:
@@ -2241,9 +2274,9 @@ def _previous_run_active(schedule: dict) -> bool:
         return False
     if sid not in _schedule_overlap_logged:
         _schedule_overlap_logged.add(sid)
-        _scheduler_note("warning", f"[*] Scheduled scan skipped ({schedule.get('name') or sid[:8]}): "
+        _scheduler_note("warning", N_("[*] Scheduled scan skipped ({name}): "
                         "its previous scan is still running; it starts when that one ends (a daily or weekly "
-                        "schedule only within an hour of its time, otherwise at its next time).")
+                        "schedule only within an hour of its time, otherwise at its next time).").format(name=schedule.get("name") or sid[:8]))
     return True
 
 
@@ -2251,7 +2284,8 @@ def _skip_scheduled_run(schedule: dict, reason: str) -> None:
     """Skip a due run and wait for the next interval or slot, so the skip is logged once rather than every minute."""
     with _schedule_last_run_lock:
         _schedule_last_run[schedule["id"]] = datetime.now(timezone.utc)
-    _scheduler_note("warning", f"[*] Scheduled scan skipped ({schedule.get('name') or schedule['id'][:8]}): {reason}")
+    _scheduler_note("warning", N_("[*] Scheduled scan skipped ({name}): {reason}").format(
+        name=schedule.get("name") or schedule["id"][:8], reason=reason))
 
 
 def _log_schedule_disabled(schedule: dict, cause: str) -> None:
@@ -2269,9 +2303,10 @@ def _disable_invalid_schedule(schedule: dict, error: ValueError) -> None:
     _save_schedules()
     refused = isinstance(error, _OptionsRefused)
     _log_schedule_disabled(schedule, "stored Nmap options" if refused else "a validation failure")
-    reason = "the schedule or its profile holds Nmap options, which the dashboard no longer accepts" if refused else error
-    _scheduler_note("error", f"[!] Scheduled scan disabled ({schedule.get('name') or schedule['id'][:8]}): {reason}. "
-                    "Edit the schedule or its profile and enable it again.")
+    reason = N_("the schedule or its profile holds Nmap options, which the dashboard no longer accepts") if refused else error
+    _scheduler_note("error", N_("[!] Scheduled scan disabled ({name}): {reason}. "
+                    "Edit the schedule or its profile and enable it again.").format(
+                        name=schedule.get("name") or schedule["id"][:8], reason=reason), event="schedule_disabled")
 
 
 def _scheduler_update_hold() -> bool:
@@ -2279,8 +2314,8 @@ def _scheduler_update_hold() -> bool:
     global _update_hold_logged
     hold = _update_hold()
     if hold and hold[0] != _update_hold_logged:
-        _scheduler_note("warning", "[*] Scheduled scans are postponed: " + hold[1] + " An interval schedule runs "
-                        "afterwards; a daily or weekly one only within an hour of its time, otherwise at its next time.")
+        _scheduler_note("warning", N_("[*] Scheduled scans are postponed: {reason} An interval schedule runs "
+                        "afterwards; a daily or weekly one only within an hour of its time, otherwise at its next time.").format(reason=hold[1]))
     _update_hold_logged = hold[0] if hold else None
     return bool(hold)
 
@@ -2332,18 +2367,19 @@ def _scheduler_loop() -> None:
                     if config["scan_web"] and (_offline_enabled() or config["vulnerability_source"] == "offline"):
                         # A manual start is refused with 409 here; a scheduled one must not become a
                         # "completed" scan that skipped all of its work.
-                        _skip_scheduled_run(schedule, "web checks are disabled in offline mode.")
+                        _skip_scheduled_run(schedule, N_("web checks are disabled in offline mode."))
                         continue
                     if (
                         config["scan_vulns"]
                         and (_offline_enabled() or config["vulnerability_source"] == "offline")
                         and not database_status(_VULNERABILITY_DB)["ready"]
                     ):
-                        _skip_scheduled_run(schedule, "the offline vulnerability database is not ready.")
+                        _skip_scheduled_run(schedule, N_("the offline vulnerability database is not ready."))
                         continue
                     with _schedules_lock:
                         if _schedules.get(schedule["id"]) != schedule:
                             continue
+                        i18n.use(schedule.get("language"))
                         try:
                             job = _launch_scan(config)
                         except _UpdateHeld:
@@ -2355,11 +2391,8 @@ def _scheduler_loop() -> None:
                             _schedule_last_run[schedule["id"]] = now
                         _schedules[schedule["id"]]["last_run"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-                _broadcast({
-                    "scan_id": job.id, "level": "info",
-                    "ts": datetime.now(timezone.utc).strftime("%H:%M:%S"),
-                    "msg": f"[*] Scheduled scan fired: {schedule.get('name', schedule['id'][:8])} → {redact_target(config['target'])}",
-                })
+                _log(job, N_("[*] Scheduled scan fired: {name} → {target}").format(
+                    name=schedule.get("name", schedule["id"][:8]), target=redact_target(config["target"])), event="schedule_fired")
                 _save_schedules()
             except Exception as exc:
                 # Fixed text and the class: the text of an exception can quote a path, a host or a URL.
@@ -2367,15 +2400,11 @@ def _scheduler_loop() -> None:
                 label = schedule.get("name") or schedule.get("id", "unknown") if isinstance(schedule, dict) else "unknown"
                 if launched:
                     logging.error("Scheduled scan started, but saving the schedule failed (%s)", error)
-                    message = f"[!] Scheduled scan started ({label}), but saving the schedule failed ({error})."
+                    message = N_("[!] Scheduled scan started ({name}), but saving the schedule failed ({error_type}).")
                 else:
                     logging.error("Scheduled scan failed (%s)", error)
-                    message = f"[!] Scheduled scan skipped ({label}): unexpected error ({error})."
-                _broadcast({
-                    "scan_id": "", "level": "error",
-                    "ts": datetime.now(timezone.utc).strftime("%H:%M:%S"),
-                    "msg": message,
-                })
+                    message = N_("[!] Scheduled scan skipped ({name}): unexpected error ({error_type}).")
+                _scheduler_note("error", message.format(name=label, error_type=error))
 
 
 # ── Flask application ─────────────────────────────────────────────────────────
@@ -2384,6 +2413,10 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = _MAX_REQUEST_BYTES  # a larger body is answered 413 before it is parsed
     auth = install_auth(app, static_dir, account_path or _DATA_DIR / ACCOUNT_FILE)
+
+    @app.before_request
+    def use_dashboard_language():
+        i18n.use(request.headers.get("X-App-Language"))
 
     @app.before_request
     def require_json_object():
@@ -2410,7 +2443,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
 
     @app.route("/api/scans")
     def api_scans():
-        return jsonify([j.to_dict() for j in _all_scans()])
+        return jsonify([{**j.to_dict(), "waiting": j.waiting_targets()} for j in _all_scans()])
 
     @app.route("/api/scans/<scan_id>")
     def api_scan_detail(scan_id):
@@ -2418,6 +2451,14 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         if not job:
             return jsonify({"error": "Scan not found", "code": "scan_not_found"}), 404
         return jsonify(job.to_dict())
+
+    @app.route("/api/scans/<scan_id>/hosts")
+    def api_scan_hosts(scan_id):
+        """The hosts as this scan saw them; /api/hosts keeps only the latest observation of each host."""
+        job = _get_scan(scan_id)
+        if not job:
+            return jsonify({"error": "Scan not found", "code": "scan_not_found"}), 404
+        return jsonify([{"lookup_status": "not_run", **host} for host in job.hosts_list()])
 
     @app.route("/api/scans/<scan_id>/download")
     def api_scan_download(scan_id):
@@ -2457,6 +2498,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             if controls["checks"] != original_checks:
                 return jsonify({"error": "Keep the original check selection when resuming; start a new scan to change it.", "code": "resume_checks_changed"}), 400
             job.config["web_options"] = controls
+            job.language = i18n.current()
             job.resume_count += 1
             job._stop_flag.clear()
             job.status = "running"
@@ -2743,7 +2785,8 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
     @app.route("/api/log")
     def api_log():
         with _log_history_lock:
-            return jsonify(list(_log_history))
+            entries = list(_log_history)
+        return jsonify([_log_entry(entry, i18n.current()) for entry in entries])
 
     @app.route("/api/events")
     def api_events():
@@ -2753,6 +2796,8 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             # added below would stay registered, and queue every event, for the life of the process.
             return Response(mimetype="text/event-stream", headers=stream_headers)
         session_token = request.cookies.get(COOKIE)
+        # EventSource cannot send the X-App-Language header.
+        language = request.args.get("lang") or i18n.current()
         # Without a resume point only later entries are sent: the page reads the history from /api/log, and
         # replaying it here would show every line twice. A page that reconnects (the browser sends
         # Last-Event-ID) or connects after /api/log (?after=<id of its last entry>) gets what it missed.
@@ -2774,7 +2819,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
                 for entry in missed:
                     if not auth.stream_valid(session_token):
                         return
-                    yield _sse_frame(entry)
+                    yield _sse_frame(entry, language)
                 while True:
                     if not auth.stream_valid(session_token):
                         return
@@ -2782,7 +2827,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
                         entry = client_q.get(timeout=1)
                         if not auth.stream_valid(session_token):
                             return
-                        yield _sse_frame(entry)
+                        yield _sse_frame(entry, language)
                     except queue.Empty:
                         if not auth.stream_valid(session_token):
                             return
@@ -2975,9 +3020,10 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             for schedule in disabled.values():
                 _log_schedule_disabled(schedule, cause)
             names = ", ".join(str(schedule.get("name") or str(schedule.get("id", ""))[:8]) for schedule in disabled.values())
-            _scheduler_note("warning", f"[*] Disabled after {cause}: {names}. "
-                            + ("Check the profile's settings, then enable the schedule again." if dropped
-                               else "Edit the schedule and enable it again."))
+            note = (N_("[*] Disabled after a profile edit that removed its stored Nmap options: {names}. "
+                       "Check the profile's settings, then enable the schedule again.") if dropped
+                    else N_("[*] Disabled after a profile edit: {names}. Edit the schedule and enable it again."))
+            _scheduler_note("warning", note.format(names=names))
         return jsonify(p)
 
     @app.route("/api/profiles/<pid>", methods=["DELETE"])
@@ -3014,6 +3060,7 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             "id": sid, "name": body.get("name", f"Schedule {sid[:8]}"),
             "created_at":     datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "last_run":       "",
+            "language":       i18n.current(),
         })
         with _profiles_lock:
             if schedule["profile_id"] not in _profiles:
@@ -3039,10 +3086,12 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
                         return jsonify(_refusal_body(error, "Invalid schedule configuration", "invalid_schedule_config")), 400
                     if s["profile_id"] not in _profiles:
                         return jsonify({"error": "Profile not found", "code": "profile_not_found"}), 400
+                    s["language"] = i18n.current()
                 old = _schedules[sid]
                 if s["enabled"] is True and (old.get("enabled", True) is not True or any(
-                        old.get(key) != s.get(key) for key in ("type", "time_utc", "weekday"))):
-                    # A slot that passed before this change is not owed a catch-up run (see _slot_due).
+                        old.get(key) != s.get(key) for key in ("type", "time_utc", "weekday", "interval_value", "interval_unit"))):
+                    # A slot that passed before this change is not owed a catch-up run (see _slot_due), and an
+                    # interval starts anew.
                     s["armed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 _store_schedules({**_schedules, sid: s})
         return jsonify(s)

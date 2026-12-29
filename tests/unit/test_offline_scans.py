@@ -614,6 +614,7 @@ def test_update_blocked_by_a_running_scan_asks_to_stop_scans_not_to_check_the_co
     error = status["update"]["error"]
     assert "running scan" in error and "read-only" in error and "preserved" in error
     assert "connection" not in error and "private path" not in error
+    assert status["update"]["error_code"] == "db_in_use"  # the dashboard translates the code
 
 
 @pytest.mark.parametrize("source", ["bogus", {}, [], None, True])

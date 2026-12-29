@@ -12,7 +12,7 @@ const browser = Object.fromEntries([
 ].map(name => [name, "readonly"]));
 
 // web_security.js runs after app.js and shares its script-scope helpers.
-const shared = {toast: "readonly", pollNow: "readonly"};
+const shared = {toast: "readonly", pollNow: "readonly", renderSide: "readonly", switchTab: "readonly", timeAgo: "readonly"};
 
 export default [{
   files: ["autopwn_suite/web_ui_static/**/*.js"],

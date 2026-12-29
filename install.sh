@@ -24,7 +24,7 @@ Variables (standard GNU/packaging conventions):
   DESTDIR            Staging root for packagers. Every file is written under
                      "$DESTDIR"; the command link still refers to the final
                      (non-DESTDIR) path. No sudo, ownership change, or virtualenv
-                     is created when DESTDIR is set: the source is staged in
+                     is created when DESTDIR is set: the files the build needs are staged in
                      "$DESTDIR$APPDIR/src" and the commands that create the
                      virtualenv on the target system are printed instead.
   PYTHON             Python interpreter (3.11.5 or newer) used to create the
@@ -34,6 +34,7 @@ Variables (standard GNU/packaging conventions):
                      Default: requirements-locked.txt (the lockfile's exact
                      versions, without the update extra)
   SYSTEMDDIR         Directory holding the daemon unit, checked for a service
+                     that runs from APPDIR (then the script needs sudo) or
                      that an earlier release installed. Default:
                      /etc/systemd/system
 USAGE
@@ -105,6 +106,16 @@ STAGE_TARGET_DIR="$DESTDIR$TARGET_DIR"
 STAGE_BINDIR="$DESTDIR$BINDIR"
 STAGE_WRAPPER="$DESTDIR$WRAPPER"
 
+# The daemon runs as root, so the installation and the configuration it starts from must stay root's: run as a
+# normal user, the steps below would hand them to that user. A unit that cannot be read counts as one that does.
+SERVICE_UNIT="$SYSTEMDDIR/autopwn-daemon.service"
+if [ -z "$DESTDIR" ] && [ "$(id -u)" -ne 0 ] && [ -f "$SERVICE_UNIT" ] &&
+    { [ ! -r "$SERVICE_UNIT" ] || grep -qF -- "$APPDIR/" "$SERVICE_UNIT"; }; then
+    echo "Error: the daemon in $SERVICE_UNIT runs as root from $APPDIR," >&2
+    echo "which would then belong to $(id -un). Nothing was changed. Use 'sudo bash install.sh' (with the same variables)." >&2
+    exit 1
+fi
+
 # Use sudo only when needed: never for a staged install, never as root, and
 # not when the nearest existing parent directory is already writable.
 needs_sudo() {
@@ -146,12 +157,16 @@ if [ -n "$DESTDIR" ]; then
     echo "[1/3] Staging source in $STAGE_TARGET_DIR/src ..."
     run_for "$STAGE_TARGET_DIR/src" rm -rf "$STAGE_TARGET_DIR/src"
     run_for "$STAGE_TARGET_DIR/src" mkdir -p "$STAGE_TARGET_DIR/src"
-    stage_excludes=(--exclude='.venv' --exclude='./.git')
-    case "$DESTDIR" in
-        # A DESTDIR inside the checkout (pkgroot, debian/tmp) is not staged into itself.
-        "$REPO_DIR"/*) stage_excludes+=(--exclude=".${DESTDIR#"$REPO_DIR"}") ;;
-    esac
-    (cd "$REPO_DIR" && tar -cf - "${stage_excludes[@]}" .)         | (cd "$STAGE_TARGET_DIR/src" && tar -xpf - --no-same-owner)
+    # Only what the build needs: a checkout that was used for scanning also holds the API key, reports and
+    # configurations, and earlier releases kept the dashboard's data inside the package.
+    stage_files=(./pyproject.toml ./README.md ./LICENSE ./NOTICE ./autopwn.py ./api.py ./autopwn_suite
+                 "./$REQUIREMENTS_FILE" ./packaging/requirements-install.txt)
+    stage_excludes=()
+    for name in __pycache__ api.txt lapi.txt hosts.txt autopwn.log autopwn.html autopwn.svg '*.conf' outputs exploits \
+                'web_ui_*.json*' '.web_ui_*' 'vulnerabilities.sqlite3*' '.nvd-*'; do
+        stage_excludes+=(--exclude="$name")
+    done
+    (cd "$REPO_DIR" && tar -cf - "${stage_excludes[@]}" "${stage_files[@]}") | (cd "$STAGE_TARGET_DIR/src" && tar -xpf - --no-same-owner)
     echo "[2/3] Skipping virtualenv and package installation (DESTDIR is set)."
 else
     echo "[1/3] Creating virtual environment at $VENV_DIR ..."
@@ -245,7 +260,6 @@ fi
 
 # A daemon that release 2.6 or earlier installed runs its own copy of the source (autopwn.py) that this
 # script never touches, so it keeps running that older version until its unit is regenerated.
-SERVICE_UNIT="$SYSTEMDDIR/autopwn-daemon.service"
 if [ -f "$SERVICE_UNIT" ] && grep -q 'autopwn\.py' "$SERVICE_UNIT"; then
     echo
     echo "WARNING: $SERVICE_UNIT still starts the copy of AutoPWN Suite that an"

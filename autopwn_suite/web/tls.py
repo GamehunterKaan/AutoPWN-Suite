@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.text import printable
 from autopwn_suite.web.findings import emit, finding
 from autopwn_suite.web.runtime import ACTIVE
@@ -102,31 +103,31 @@ def check_tls(url, log, console):
     except ssl.SSLCertVerificationError as exc:
         results.append(finding("TLS_TRUST", url, f"Certificate validation failed against the local trust store (code {exc.verify_code}); private CA trust may be required", confidence="advisory"))
     except OSError:
-        log.logger("warning", f"Verified TLS handshake incomplete on {url}.")
+        log.logger("warning", N_("Verified TLS handshake incomplete on {url}.").format(url=url))
     if der is None:
         try:
             der, _negotiated = _handshake(_context(verify=False), hostname, port)
         except OSError:
-            log.logger("warning", f"Certificate inspection incomplete on {url}.")
+            log.logger("warning", N_("Certificate inspection incomplete on {url}.").format(url=url))
     if der:
         try:
             results.extend(inspect_certificate(url, der))
         except (ValueError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType):
-            log.logger("warning", f"Unable to parse certificate details on {url}.")
+            log.logger("warning", N_("Unable to parse certificate details on {url}.").format(url=url))
     for version, label, supported in ((ssl.TLSVersion.TLSv1, "TLSv1", ssl.HAS_TLSv1),
                                       (ssl.TLSVersion.TLSv1_1, "TLSv1.1", ssl.HAS_TLSv1_1)):
         if not supported:
-            log.logger("warning", f"{label} probe unavailable in this TLS runtime; support was not checked.")
+            log.logger("warning", N_("{version} probe unavailable in this TLS runtime; support was not checked.").format(version=label))
             continue
         try:
             legacy_der, negotiated = _handshake(_context(version, verify=False), hostname, port)
         except ssl.SSLError as exc:
             if getattr(exc, "reason", None) in ("NO_CIPHERS_AVAILABLE", "NO_PROTOCOLS_AVAILABLE", "LEGACY_SIGALG_DISALLOWED_OR_UNSUPPORTED"):
-                log.logger("warning", f"{label} probe limited by the local TLS runtime; support was not verified.")
+                log.logger("warning", N_("{version} probe limited by the local TLS runtime; support was not verified.").format(version=label))
             # A rejected handshake is not a positive finding or a complete cipher audit.
             continue
         except (OSError, ValueError):
-            log.logger("warning", f"{label} probe incomplete on {url}.")
+            log.logger("warning", N_("{version} probe incomplete on {url}.").format(version=label, url=url))
             continue
         if negotiated == label:
             results.append(finding("TLS_PROTOCOL", url, f"Server negotiated obsolete {label} in an exact-version handshake", severity="medium", confidence="observation"))
@@ -135,7 +136,7 @@ def check_tls(url, log, console):
                 try:
                     results.extend(inspect_certificate(url, der))
                 except (ValueError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType):
-                    log.logger("warning", f"Unable to parse legacy endpoint certificate on {url}.")
+                    log.logger("warning", N_("Unable to parse legacy endpoint certificate on {url}.").format(url=url))
     for result in results:
         emit(console, result)
     return results

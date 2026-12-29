@@ -88,7 +88,7 @@ flowchart LR
    `Origin` and HTTPS checks ahead of every route (`install_auth`, called from
    `_build_app`), and `autopwn_suite/credential_files.py` reads `*_FILE` secrets.
    The sign-in page is `login.html`/`login.js`/`login.css` (`login.js` holds its own small English/Turkish table);
-   `auth.js` attaches the CSRF token and the `X-App-Language` header to dashboard requests. A polling scheduler launches saved profiles and records schedule runs.
+   `auth.js` attaches the CSRF token and the `X-App-Language` header, which sets the language of the texts and of the scan output that they return, to dashboard requests. A polling scheduler launches saved profiles and records schedule runs.
    Resume retains process-memory checkpoints (a completed job releases them, since it cannot resume); restarting loses jobs/checkpoints.
 6. `autopwn_suite/api.py` exposes synchronous Python scanning without starting the web server.
    `autopwn_suite/daemon/daemon_installer.py` generates configuration and a systemd

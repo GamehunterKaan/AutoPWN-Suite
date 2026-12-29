@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, quote, urlsplit
 
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.findings import emit, finding
 from autopwn_suite.web.query import parameter_indexes, probe_url, query_parts
 from autopwn_suite.web.runtime import begin_parameter, finish_parameter, parameter_done
@@ -45,18 +46,18 @@ class BooleanSQLIScanner:
         if not indexes:
             return []
         if len(indexes) > self.max_parameters:
-            self.client.log.logger("warning", f"Boolean SQLi parameter budget reached on {url}; coverage is limited.")
+            self.client.log.logger("warning", N_("Boolean SQLi parameter budget reached on {url}; coverage is limited.").format(url=url))
         try:
             baseline = self.client.baseline(url)
             repeated = self.client.send(url)
         except RequestException:
-            self.client.log.logger("warning", f"Boolean SQLi baseline incomplete on {url}.")
+            self.client.log.logger("warning", N_("Boolean SQLi baseline incomplete on {url}.").format(url=url))
             return []
         status = baseline.status_code
         if not 200 <= status < 300 or _kind(repeated) != _kind(baseline):
             return []
         if getattr(baseline, "autopwn_truncated", False) or getattr(repeated, "autopwn_truncated", False):
-            self.client.log.logger("warning", f"Boolean SQLi baseline incomplete on {url}: response size limit reached.")
+            self.client.log.logger("warning", N_("Boolean SQLi baseline incomplete on {url}: response size limit reached.").format(url=url))
             return []
         baseline_text = _shape(baseline, url)
         if _similar(baseline_text, _shape(repeated, url)) < .98 or self.errors._errors(baseline.text):
@@ -94,7 +95,7 @@ class BooleanSQLIScanner:
                         false_texts.append(false_text)
                         true_urls.append(true_url)
                 except RequestException:
-                    self.client.log.logger("warning", f"Boolean SQLi probes incomplete on {url}.")
+                    self.client.log.logger("warning", N_("Boolean SQLi probes incomplete on {url}.").format(url=url))
                     break
                 if len(false_texts) == 2 and _similar(*false_texts) >= .98:
                     result = finding("SQLI_BOOLEAN", true_urls[0], "Two distinct true/false pairs changed results consistently against a stable baseline; no data was extracted",

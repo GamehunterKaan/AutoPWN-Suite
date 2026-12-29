@@ -1003,6 +1003,51 @@ class TestScanRegistry:
         assert len(completed) <= wu._MAX_COMPLETED_SCANS
 
 
+class TestScanHostsAndWaitingTargets:
+    """What the Active scans tab reads: the hosts of one scan, and the targets it has not reached."""
+
+    @staticmethod
+    def running(wu, targets, index, ident="id1"):
+        job = wu.ScanJob(ident, "192.0.2.0/24", {"target": "192.0.2.0/24"})
+        job._targets = targets
+        job._progress["target_index"] = index
+        wu._register_scan(job)
+        return job
+
+    def test_a_running_scan_lists_the_targets_it_has_not_reached(self, client, wu):
+        job = self.running(wu, ["192.0.2.1", "192.0.2.2", "192.0.2.3"], 1)
+        job.get_or_create_host("192.0.2.1")
+        job.get_or_create_host("192.0.2.2")
+        assert client.get("/api/scans").get_json()[0]["waiting"] == ["192.0.2.3"]
+        job.mark_done("stopped")
+        assert client.get("/api/scans").get_json()[0]["waiting"] == []
+
+    def test_a_scan_that_has_not_discovered_its_targets_lists_none(self, client, wu):
+        wu._register_scan(wu.ScanJob("id1", "192.0.2.0/24", {}))
+        assert client.get("/api/scans").get_json()[0]["waiting"] == []
+
+    def test_the_waiting_list_is_capped_and_redacted(self, client, wu):
+        self.running(wu, ["https://user:secret@192.0.2.1/"] + [f"192.0.2.{i}" for i in range(2, 255)] * 2, 0)
+        response = client.get("/api/scans")
+        waiting = response.get_json()[0]["waiting"]
+        assert len(waiting) == wu._MAX_WAITING_LISTED == 250
+        assert "secret" not in response.get_data(as_text=True)
+
+    def test_scan_hosts_are_the_ones_that_scan_saw(self, client, wu):
+        """/api/hosts keeps the latest observation of an address; an older scan still shows its own."""
+        for ident, ports in (("old", [22]), ("new", [22, 80])):
+            job = self.running(wu, None, 0, ident)
+            job.get_or_create_host("192.0.2.1").update(
+                ports=[{"port": port, "protocol": "tcp", "service": "", "product": "", "version": ""} for port in ports])
+        ports = {ident: [port["port"] for port in client.get(f"/api/scans/{ident}/hosts").get_json()[0]["ports"]] for ident in ("old", "new")}
+        assert ports == {"old": [22], "new": [22, 80]}
+        assert client.get("/api/scans/old/hosts").get_json()[0]["lookup_status"] == "not_run"
+
+    def test_hosts_of_an_unknown_scan_are_not_found(self, client):
+        response = client.get("/api/scans/missing/hosts")
+        assert (response.status_code, response.get_json()["code"]) == (404, "scan_not_found")
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # Broadcast / SSE
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1175,6 +1220,18 @@ class TestShouldFire:
         with wu._schedule_last_run_lock:
             wu._schedule_last_run["s1"] = datetime.now(timezone.utc)
         assert not wu._should_fire(sched)
+
+    def test_a_new_interval_waits_for_its_first_interval_to_pass(self, fire_at):
+        every_day = {"id": "s1", "enabled": True, "type": "interval", "interval_unit": "hours", "interval_value": 24,
+                     "created_at": "2026-10-19T08:00:00Z", "last_run": ""}
+        assert fire_at(every_day, self.utc(19, 8, 0, 30)) is False
+        assert fire_at(every_day, self.utc(20, 7, 59)) is False
+        assert fire_at(every_day, self.utc(20, 8, 0)) is True
+        # Enabled again after a long break: the interval starts anew instead of ending at once.
+        armed = {**every_day, "armed_at": "2026-10-25T09:00:00Z"}
+        assert fire_at(armed, self.utc(25, 9, 0, 30), self.utc(20, 8, 0)) is False
+        assert fire_at(armed, self.utc(26, 9, 0), self.utc(20, 8, 0)) is True
+        assert fire_at(armed, self.utc(27, 8, 0), self.utc(26, 9, 0)) is False
 
     def test_interval_elapsed(self, wu):
         sched = {"id": "s1", "enabled": True, "type": "interval",
@@ -1468,7 +1525,8 @@ class TestAPIScans:
                            data=json.dumps({"target": "192.168.1.1", "nmap_flags": flags}),
                            content_type="application/json")
         assert resp.status_code == 400
-        assert resp.get_json() == {"error": "Nmap options are not accepted; use the scan technique, ports and detection settings"}
+        assert resp.get_json() == {"error": "Nmap options are not accepted; use the scan technique, ports and detection settings",
+                                   "code": "nmap_options_refused"}
         mock_launch.assert_not_called()
 
     @patch("autopwn_suite.web_ui._launch_scan")
@@ -1918,6 +1976,21 @@ class TestAPISchedules:
             change.update(type="weekly", weekday=passed.weekday())
         assert client.put(f"/api/schedules/{sid}", json=change).status_code == 200
         assert not wu._should_fire(wu._schedules[sid])
+
+    @pytest.mark.parametrize("change", [{"interval_value": 1}, {"interval_unit": "minutes"}])
+    def test_changing_an_interval_starts_it_anew(self, client, wu, change):
+        sid = self._daily_schedule(client, wu, 30, type="interval", interval_value=5, interval_unit="hours")
+        assert wu._should_fire(wu._schedules[sid])
+        assert client.put(f"/api/schedules/{sid}", json=change).status_code == 200
+        assert not wu._should_fire(wu._schedules[sid])
+
+    def test_renaming_a_schedule_in_its_form_does_not_restart_its_interval(self, client, wu):
+        sid = self._daily_schedule(client, wu, 30, type="interval", interval_value=5, interval_unit="hours")
+        form = ("target", "profile_id", "enabled", "type", "interval_value", "interval_unit", "time_utc", "weekday")
+        body = {"name": "Renamed", **{key: wu._schedules[sid][key] for key in form}}  # the form sends every field
+        assert client.put(f"/api/schedules/{sid}", json=body).status_code == 200
+        assert "armed_at" not in wu._schedules[sid]
+        assert wu._should_fire(wu._schedules[sid])
 
     def test_update_schedule_not_found(self, client):
         resp = client.put("/api/schedules/nonexistent",
@@ -2377,6 +2450,20 @@ class TestRunScan:
         with patch("shutil.which", return_value="/usr/bin/nmap"):
             wu._run_scan(job)
         assert job.status == "stopped"
+        assert [e["msg"] for e in wu._log_history if "id1 stopped" in e.get("msg", "")] == ["[+] Scan id1 stopped."]
+
+    def test_run_scan_stopped_while_nmap_runs_says_so_once(self, wu):
+        job = wu.ScanJob("id1", "target", {"target": "192.0.2.1", "mode": "normal", "speed": 3, "host_timeout": 240, "skip_discovery": True})
+        wu._register_scan(job)
+
+        def stop(*_args, **_kwargs):
+            job.request_stop()
+            raise wu.ScanCancelled()
+
+        with patch("shutil.which", return_value="/usr/bin/nmap"), patch("autopwn_suite.scanner.PortScan", side_effect=stop):
+            wu._run_scan(job)
+        assert job.status == "stopped"
+        assert [e["msg"] for e in wu._log_history if "id1 stopped" in e.get("msg", "")] == ["[+] Scan id1 stopped."]
 
     def test_run_scan_noise_mode_fallback(self, wu):
         job = wu.ScanJob("id1", "target", {"target": "192.168.1.1", "mode": "noise", "speed": 3, "host_timeout": 240, "skip_discovery": True, "scan_ports": False})
@@ -3079,15 +3166,26 @@ def test_every_notification_message_is_listed_for_extraction_and_has_a_turkish_e
     assert used <= set(catalog), sorted(used - set(catalog))
 
 
-def test_web_coverage_messages_that_resume_matches_by_text_stay_untranslated():
-    import gettext
+def test_web_coverage_messages_that_resume_matches_by_text_stay_english_in_the_scan_record(wu):
+    from autopwn_suite.web.content import inspect_content
+    from autopwn_suite.web.query import parameter_indexes
+    from autopwn_suite.web.runtime import ScanContext
 
-    from autopwn_suite import i18n
-
-    catalog = gettext.translation(i18n.DOMAIN, localedir=str(i18n.LOCALE_DIR), languages=["tr"])._catalog
-    for message in ("Query parameter limit reached; coverage is limited.",
-                    "Response size limit reached; content coverage is limited."):
-        assert message not in catalog
+    context = ScanContext("https://example.test/", wu.WebLogger("scan"))
+    wu.i18n.use("tr")
+    try:
+        with context.activate():
+            context.task_name = "sqli"
+            parameter_indexes([f"p{number}=1" for number in range(500)])
+            inspect_content("https://example.test/", Mock(autopwn_truncated=True, text="", headers={}, status_code=200), Mock())
+    finally:
+        wu.i18n.use(None)
+    assert context.issues == ["Query parameter limit reached; coverage is limited.",
+                              "Response size limit reached; content coverage is limited."]
+    job = wu.ScanJob("scan", "https://example.test/", {"scan_web": True})
+    job._web_coverage = [{"issues": context.issues}]
+    before, after = wu.normalize_options(None), wu._resume_web_options(job)
+    assert after["max_parameters"] > before["max_parameters"] and after["max_response_kb"] > before["max_response_kb"]
 
 
 @pytest.mark.parametrize("value", ["", "en", "tr"])

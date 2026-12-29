@@ -96,6 +96,12 @@ if [ -f "$SERVICE_FILE" ]; then
         run_for "$SERVICE_FILE" systemctl daemon-reload ||
             echo "Warning: systemctl daemon-reload failed; run it yourself once systemd is available." >&2
     fi
+    # --daemon-install keeps the service's configuration here whatever APPDIR is, and it can hold credentials.
+    DAEMON_CONFIG="$DESTDIR/opt/autopwn-suite/autopwn-daemon.conf"
+    if [ -e "$DAEMON_CONFIG" ]; then
+        run_for "$DAEMON_CONFIG" rm -f "$DAEMON_CONFIG"
+        echo "Removed $DAEMON_CONFIG"
+    fi
     echo "Service $SERVICE_NAME removed."
 else
     echo "No systemd service file found at $SERVICE_FILE; skipping."

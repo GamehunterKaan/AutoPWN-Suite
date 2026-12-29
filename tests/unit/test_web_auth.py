@@ -24,6 +24,7 @@ from autopwn_suite.web_auth import (
     AccountStore,
     AccountUnavailable,
     DashboardAuth,
+    InvalidAccount,
     password_matches,
 )
 
@@ -367,7 +368,7 @@ def test_login_throttling_cannot_be_bypassed_by_new_challenges(dashboard_login):
     assert sign_in(d.app.test_client(), d.password, environ_overrides={"REMOTE_ADDR": "127.0.0.2"}).status_code == 200
 
 
-SIGN_IN_EXPIRED = {"error": "Sign-in expired. Refresh the page and retry."}
+SIGN_IN_EXPIRED = {"error": "Sign-in expired. Refresh the page and retry.", "code": "login_expired"}
 
 
 def present(client, cookie, csrf, password, **where):
@@ -567,7 +568,7 @@ def test_sign_in_body_nested_too_deeply_is_malformed_json_not_a_server_error(das
     client = d.app.test_client()
     challenge = client.get("/api/auth/login").json["csrf_token"]
     response = client.post("/api/auth/login", data="[" * 4090, content_type="application/json", headers={"X-CSRF-Token": challenge})
-    assert response.status_code == 400 and response.json == {"error": "Enter your username and password."}
+    assert response.status_code == 400 and response.json == {"error": "Enter your username and password.", "code": "login_fields_required"}
     assert sign_in(client, d.password).status_code == 200  # the valid sign-in still works
 
 
@@ -729,8 +730,11 @@ def test_account_update_never_echoes_unexpected_error_text_but_keeps_validation_
     rule = client.put("/api/auth/account", json=body, headers={"X-CSRF-Token": csrf})
     assert rule.status_code == 400 and "15" in rule.json["error"]  # the failed rule is shown to the user
 
-    with patch("autopwn_suite.web_auth.AccountStore.change", side_effect=ValueError("INTERNAL-DETAIL /srv/path")):
-        leaked = client.put("/api/auth/account", json={**body, "new_password": "a-long-enough-new-password"},
-                            headers={"X-CSRF-Token": csrf})
-    assert leaked.status_code == 400
-    assert "INTERNAL-DETAIL" not in leaked.get_data(as_text=True) and "/srv/path" not in leaked.get_data(as_text=True)
+    broken_rule = InvalidAccount("invalid_username")
+    broken_rule.args = ("INTERNAL-DETAIL /srv/path",)
+    for error, code in ((ValueError("INTERNAL-DETAIL /srv/path"), "account_details_invalid"), (broken_rule, "invalid_username")):
+        with patch("autopwn_suite.web_auth.AccountStore.change", side_effect=error):
+            leaked = client.put("/api/auth/account", json={**body, "new_password": "a-long-enough-new-password"},
+                                headers={"X-CSRF-Token": csrf})
+        assert (leaked.status_code, leaked.json["code"]) == (400, code)
+        assert "INTERNAL-DETAIL" not in leaked.get_data(as_text=True) and "/srv/path" not in leaked.get_data(as_text=True)

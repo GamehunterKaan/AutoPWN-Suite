@@ -1,24 +1,30 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright 2022-2026 Kaan Gültekin */
-:root{color-scheme:dark;font-family:'Segoe UI',Arial,sans-serif;background:#080c0f;color:#c8dde8}
-*{box-sizing:border-box}
-body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px}
-.login-card{width:min(100%,420px);padding:36px;border:1px solid #243a4e;border-radius:12px;background:#0d1318;box-shadow:0 24px 80px #0005}
-.brand{font:15px Consolas,monospace;letter-spacing:2px;color:#00c8ff;margin-bottom:32px}
-.brand span{font-size:11px;color:#7a9db5}
-h1{font-size:26px;margin:0 0 10px;font-weight:600}
-p{font-size:14px;color:#7a9db5;line-height:1.6;margin:0 0 24px}
-label{display:block;font-size:13px;margin:18px 0 8px}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-.login-lang-switch{margin:0 0 24px}
-select{border:1px solid #243a4e;background:#111a22;color:#c8dde8;border-radius:6px;padding:8px 10px;font:inherit}
-select:focus{outline:2px solid #00c8ff;outline-offset:2px}
-input{width:100%;border:1px solid #243a4e;background:#111a22;color:#c8dde8;border-radius:6px;padding:12px;font:inherit}
-input:focus{outline:2px solid #00c8ff;outline-offset:2px}
+/* The sign-in page is public and styles.css is not, so the few shared values are repeated here. */
+:root{color-scheme:dark;background:#080c0f;color:#c8dde8;font:13px/1.55 'JetBrains Mono',Consolas,'Liberation Mono',monospace;font-variant-ligatures:none}
+*{box-sizing:border-box;margin:0}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:#3d6070;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#0085aa}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#3d6070 transparent}}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px 20px}
+.login-card{position:relative;width:min(100%,400px);padding:36px 26px 26px;border:1px solid #00c8ff;border-radius:6px;background:#0d1318;box-shadow:0 0 22px rgba(0,200,255,.09)}
+h1{position:absolute;top:-11px;left:9px;padding:0 7px;border-radius:3px;background:#00c8ff;color:#080c0f;font-size:13px;font-weight:700}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;font-size:17px;font-weight:700}
+label{display:block;margin:16px 0 5px;color:#7a9db5}
+input,select{border:1px solid #4f7186;border-radius:4px;background:#111a22;color:#c8dde8;font:inherit}
+input{width:100%;min-height:40px;padding:0 12px}
+select{min-height:32px;padding:0 8px}
+:focus-visible{outline:2px solid #00c8ff;outline-offset:2px}
 /* Keep the field's colours when the browser autofills it: Chromium and Safari repaint it with their own
    light background (:-webkit-autofill), Firefox uses :autofill, and :is() ignores the one it does not know. */
 input:is(:-webkit-autofill,:autofill){-webkit-text-fill-color:#c8dde8;caret-color:#c8dde8;background-color:#111a22;filter:none;box-shadow:inset 0 0 0 100vmax #111a22}
-button{width:100%;border:0;border-radius:6px;padding:12px;background:#00c8ff;color:#080c0f;font:600 14px 'Segoe UI',sans-serif;cursor:pointer}
+button{width:100%;min-height:42px;margin-top:18px;border:0;border-radius:4px;background:#00c8ff;color:#080c0f;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:#33d4ff}
 button:disabled{opacity:.5;cursor:wait}
-#login-message{min-height:24px;margin:12px 0;color:#ff8c86;font-size:13px}
-.hint{font-size:12px;margin:24px 0 0}
+#login-message{color:#ff3f4f;overflow-wrap:anywhere}
+#login-message:not(:empty){margin-top:12px}
+.hint{margin-top:18px;padding-top:14px;border-top:1px solid #243a4e;color:#7a9db5}
+.hint span[aria-hidden]{color:#00c8ff}
+.login-lang-switch{display:flex;align-items:center;gap:10px;margin:0}

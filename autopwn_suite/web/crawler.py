@@ -14,6 +14,7 @@ from bs4.element import CData, NavigableString, Tag
 from requests import get
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.random_user_agent import random_user_agent
 from autopwn_suite.web.http import is_html, parse_html, resolve_url, same_origin, scoped_get
 from autopwn_suite.web.options import LIMITS
@@ -143,7 +144,7 @@ def crawl(target_url, log, *, max_pages=LIMITS["max_pages"][0], max_urls=LIMITS[
         if on_discovered and discovered:
             on_discovered(discovered)
     if limited:
-        log.logger("warning", "Web crawl budget reached; coverage is limited.")
+        log.logger("warning", N_("Web crawl budget reached; coverage is limited."))
     return urls
 
 
@@ -175,7 +176,7 @@ def link_finder(target_url, log) -> set[str]:
     try:
         response = scoped_get(get, target_url, headers={"User-Agent": next(random_user_agent(log))})
     except RequestException:
-        log.logger("error", f"Unable to crawl {target_url}; coverage is incomplete.")
+        log.logger("error", N_("Unable to crawl {url}; coverage is incomplete.").format(url=target_url))
         return set()
     page_url = response.url if isinstance(response.url, str) else target_url
     if isinstance(response.status_code, int) and response.status_code >= 400:
@@ -194,7 +195,7 @@ def link_finder(target_url, log) -> set[str]:
     try:
         soup = parse_html(_page_text(response))
     except ParserRejectedMarkup:
-        _coverage_note(log, f"Unable to parse the HTML of {page_url} for links and forms; coverage is incomplete.")
+        _coverage_note(log, N_("Unable to parse the HTML of {url} for links and forms; coverage is incomplete.").format(url=page_url))
         return set()
     urls = set()
     base = soup.find("base", href=True)
@@ -202,7 +203,8 @@ def link_finder(target_url, log) -> set[str]:
     if not base_url or not same_origin(target_url, base_url):
         base_url = page_url
     if len(base_url) > MAX_URL_LENGTH:  # every link and form action of the page would be longer than a server accepts
-        _coverage_note(log, f"Links on {page_url} were not followed because its base URL is longer than {MAX_URL_LENGTH} characters; coverage is incomplete.")
+        _coverage_note(log, N_("Links on {url} were not followed because its base URL is longer than {limit} characters; coverage is incomplete.").format(
+            url=page_url, limit=MAX_URL_LENGTH))
         return set()
     characters, dropped = 0, False
 
@@ -266,7 +268,8 @@ def link_finder(target_url, log) -> set[str]:
             # Browsers replace an action's query when submitting a GET form.
             keep(urlunsplit(urlsplit(action)._replace(query=urlencode(params))))
     if limited or walk.cut:
-        _coverage_note(log, f"Only part of the forms of {page_url} were analysed; coverage is incomplete.")
+        _coverage_note(log, N_("Only part of the forms of {url} were analysed; coverage is incomplete.").format(url=page_url))
     if dropped:
-        _coverage_note(log, f"Links on {page_url} that are longer than {MAX_URL_LENGTH} characters, or beyond {MAX_LINK_CHARACTERS:,} characters in all, were not followed; coverage is incomplete.")
+        _coverage_note(log, N_("Links on {url} that are longer than {limit} characters, or beyond {total:,} characters in all, were not followed; coverage is incomplete.").format(
+            url=page_url, limit=MAX_URL_LENGTH, total=MAX_LINK_CHARACTERS))
     return urls

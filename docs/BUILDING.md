@@ -158,7 +158,7 @@ are unchanged: the application goes to `/opt/autopwn-suite` and the command to
 | `DESTDIR` | empty | Staging root; every file written goes under it. |
 | `PYTHON` | `python3` | Interpreter (Python 3.11.5 or newer) used to create the virtualenv. |
 | `REQUIREMENTS_FILE` | `requirements-locked.txt` | Hash-pinned dependency file inside the checkout, installed with `pip install --require-hashes --only-binary=:all:` before the package, which then goes in with `--no-deps`. The default gives the lockfile's exact versions without the `update` extra; another file must carry a hash for every package. |
-| `SYSTEMDDIR` | `/etc/systemd/system` | Directory holding the daemon unit; `install.sh` checks it for a service that an earlier release installed, and `uninstall.sh` removes the unit from it. |
+| `SYSTEMDDIR` | `/etc/systemd/system` | Directory holding the daemon unit; `install.sh` checks it for a service that starts from `APPDIR` or that an earlier release installed, and `uninstall.sh` removes the unit from it. |
 
 ```sh
 # Live install to a custom prefix (no sudo when the directories are writable)
@@ -179,7 +179,9 @@ Run as root, the script also makes `$APPDIR` belong to root and not group- or wo
 an earlier run as a normal user created it: the daemon installer only accepts an installation that no
 other user can modify. Run as a normal user, the installation belongs to that user and the script says
 so: `sudo autopwn-suite` would run files that user can change, and `--daemon-install` refuses it until
-`sudo bash install.sh` has been run.
+`sudo bash install.sh` has been run. When the daemon's unit in `SYSTEMDDIR` names `$APPDIR`, or cannot be
+read, the script run as a normal user stops before it changes anything and asks for `sudo bash install.sh`:
+the root service would otherwise go on starting from files that user can change.
 Re-running it replaces the venv and leaves other files in `$APPDIR` (such as the
 daemon configuration) alone. Before it changes anything it checks that `$PYTHON` is
 Python 3.11.5 or newer and can create virtual environments with pip. It then sets the old
@@ -193,20 +195,24 @@ running the older version. `install.sh` therefore warns when the unit still star
 `autopwn.py`; run `sudo autopwn-suite --daemon-install` once, which asks for the
 configuration again and restarts the service.
 
-With `DESTDIR` set, the script stages the source in `$APPDIR/src` and writes the
+With `DESTDIR` set, the script stages what the build needs in `$APPDIR/src` and writes the
 command link only: no `sudo`, no ownership changes, no systemd calls, and no
 virtualenv (a venv embeds absolute paths and cannot be relocated, and creating it
 needs network access that packaging build roots often lack). The link refers to the
 final path (for example `/usr/lib/autopwn-suite/.venv/bin/autopwn-suite`), never the
 `DESTDIR` path. The script prints the five commands to run on the target system
 (typically from a package post-install step) to create `$APPDIR/.venv`, install the
-dependencies and install the staged source. A `DESTDIR` inside the checkout (the
-`$PWD/pkgroot` example above, or `debian/tmp`) is left out of the staged copy of the source.
+dependencies and install the staged source. The staged source is `pyproject.toml`, `README.md`, `LICENSE`,
+`NOTICE`, `autopwn.py`, `api.py`, the `autopwn_suite` package, `REQUIREMENTS_FILE` and
+`packaging/requirements-install.txt`. Everything else in the checkout stays out, such as `api.txt`, reports and
+configurations, and so do the files that scans and earlier releases write under fixed names inside
+`autopwn_suite`. A file with another name that you put into `autopwn_suite` yourself is staged.
 `uninstall.sh` must be given the same `PREFIX`/`BINDIR`/`APPDIR` (and optional
 `SYSTEMDDIR`, default `/etc/systemd/system`) that were used to install. It removes the virtual
 environment, a `.venv.old` left by an interrupted upgrade, the daemon configuration and (for a
 staged install) the staged source tree, and deletes the application directory once nothing else
-is left in it. Scan reports, downloaded exploits and `api.txt` stay and their paths are printed.
+is left in it. With the daemon's unit it also removes `/opt/autopwn-suite/autopwn-daemon.conf`, where
+`--daemon-install` keeps the configuration whatever `APPDIR` is. Scan reports, downloaded exploits and `api.txt` stay and their paths are printed.
 A failing `systemctl daemon-reload` (no running systemd, as in a container) only prints a warning,
 so the application directory and the command are still removed.
 
