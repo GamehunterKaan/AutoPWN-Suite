@@ -365,18 +365,21 @@ class TestStartScanning:
     @patch("autopwn_suite.cli.UserConfirmation", return_value=(True, True, True))
     @patch("autopwn_suite.cli.GetHostsToScan", return_value=["192.168.1.1"])
     @patch("autopwn_suite.cli.DiscoverHosts")
-    def test_exploits_download_when_auto_chose_a_fresh_local_database_not_after_nvd_failed(
+    def test_exploits_download_unless_the_operator_chose_offline(
             self, mock_discover, mock_get_hosts, mock_user_confirm, mock_web_scan, mock_port_scan, mock_analyse,
             mock_search_vulns, mock_get_exploits, mock_webvuln, mock_check_nmap):
         from types import SimpleNamespace
 
         from autopwn_suite.cli import InitAutomation
         from autopwn_suite.utils import ScanMode
-        for preferred, downloads in ((True, 1), (False, 0)):  # chosen for freshness, or the fallback from NVD
+        # (requested, preferred, downloads): fresh database chosen by auto; offline chosen by the operator;
+        # fallback after NVD failed under auto or online, which does not make the scan offline (#108).
+        for requested, preferred, downloads in (("auto", True, 1), ("offline", False, 0), ("auto", False, 1),
+                                                ("online", False, 1)):
             args = MagicMock(skip_discovery=False, yes_please=False)
             InitAutomation(args)
             mock_get_exploits.reset_mock()
-            lookup = SimpleNamespace(source="offline", local_preferred=preferred)
+            lookup = SimpleNamespace(source="offline", requested=requested, local_preferred=preferred)
             StartScanning(args, "target", "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock(),
                           lookup=lookup)
             assert mock_get_exploits.call_count == downloads
