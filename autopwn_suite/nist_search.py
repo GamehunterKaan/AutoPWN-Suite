@@ -151,7 +151,6 @@ class VulnerabilityLookup:
         if source not in ("auto", "online", "offline"):
             raise ValueError(_("Vulnerability source must be auto, online, or offline"))
         self.source = source
-        self.requested = source  # What the operator asked for; self.source becomes offline when NVD fails
         self.database = database
         self.local = None
         self.advised = False  # Whether this scan was told that its local database needs an update

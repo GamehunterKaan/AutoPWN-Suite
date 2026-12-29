@@ -372,14 +372,13 @@ class TestStartScanning:
 
         from autopwn_suite.cli import InitAutomation
         from autopwn_suite.utils import ScanMode
-        # (requested, preferred, downloads): fresh database chosen by auto; offline chosen by the operator;
-        # fallback after NVD failed under auto or online, which does not make the scan offline (#108).
-        for requested, preferred, downloads in (("auto", True, 1), ("offline", False, 0), ("auto", False, 1),
-                                                ("online", False, 1)):
-            args = MagicMock(skip_discovery=False, yes_please=False)
+        # (vulnerability_source, downloads): the operator chose offline, so nothing is downloaded; auto fell back to
+        # the local database after NVD failed, which does not make the scan offline (#108).
+        for source, downloads in (("offline", 0), ("auto", 1)):
+            args = MagicMock(skip_discovery=False, yes_please=False, vulnerability_source=source)
             InitAutomation(args)
             mock_get_exploits.reset_mock()
-            lookup = SimpleNamespace(source="offline", requested=requested, local_preferred=preferred)
+            lookup = SimpleNamespace(source="offline", local_preferred=False)
             StartScanning(args, "target", "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock(),
                           lookup=lookup)
             assert mock_get_exploits.call_count == downloads
