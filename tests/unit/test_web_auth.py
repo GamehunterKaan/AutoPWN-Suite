@@ -24,6 +24,7 @@ from autopwn_suite.web_auth import (
     AccountStore,
     AccountUnavailable,
     DashboardAuth,
+    InvalidAccount,
     password_matches,
 )
 
@@ -729,8 +730,11 @@ def test_account_update_never_echoes_unexpected_error_text_but_keeps_validation_
     rule = client.put("/api/auth/account", json=body, headers={"X-CSRF-Token": csrf})
     assert rule.status_code == 400 and "15" in rule.json["error"]  # the failed rule is shown to the user
 
-    with patch("autopwn_suite.web_auth.AccountStore.change", side_effect=ValueError("INTERNAL-DETAIL /srv/path")):
-        leaked = client.put("/api/auth/account", json={**body, "new_password": "a-long-enough-new-password"},
-                            headers={"X-CSRF-Token": csrf})
-    assert leaked.status_code == 400
-    assert "INTERNAL-DETAIL" not in leaked.get_data(as_text=True) and "/srv/path" not in leaked.get_data(as_text=True)
+    broken_rule = InvalidAccount("invalid_username")
+    broken_rule.args = ("INTERNAL-DETAIL /srv/path",)
+    for error, code in ((ValueError("INTERNAL-DETAIL /srv/path"), "account_details_invalid"), (broken_rule, "invalid_username")):
+        with patch("autopwn_suite.web_auth.AccountStore.change", side_effect=error):
+            leaked = client.put("/api/auth/account", json={**body, "new_password": "a-long-enough-new-password"},
+                                headers={"X-CSRF-Token": csrf})
+        assert (leaked.status_code, leaked.json["code"]) == (400, code)
+        assert "INTERNAL-DETAIL" not in leaked.get_data(as_text=True) and "/srv/path" not in leaked.get_data(as_text=True)

@@ -47,27 +47,32 @@ class InvalidCredentials(ValueError):
 
 
 class InvalidAccount(ValueError):
-    """The submitted username or password breaks the account rules; the message is safe to show."""
+    """The submitted username or password breaks the account rule that `code` names in ACCOUNT_RULES."""
 
-    def __init__(self, message, code):
-        super().__init__(message)
+    def __init__(self, code):
+        super().__init__(ACCOUNT_RULES[code])
         self.code = code
 
 
 # Responses use these fixed texts, never the text of a caught exception.
 ACCOUNT_UNAVAILABLE = "Dashboard account is unavailable. Run --web-reset-account on the server."
 CREDENTIALS_REJECTED = "Current password is incorrect or the account changed."
+ACCOUNT_RULES = {
+    "invalid_username": "Username must contain 1–64 letters, numbers, dots, underscores, @ or hyphens.",
+    "invalid_password_length": "Password must contain 15–128 characters.",
+    "invalid_password_unicode": "Password contains invalid Unicode.",
+}
 
 
 def validate_account(username, password):
     if not isinstance(username, str) or not _USERNAME.fullmatch(username):
-        raise InvalidAccount("Username must contain 1–64 letters, numbers, dots, underscores, @ or hyphens.", "invalid_username")
+        raise InvalidAccount("invalid_username")
     if not isinstance(password, str) or not 15 <= len(password) <= 128 or password.isspace():
-        raise InvalidAccount("Password must contain 15–128 characters.", "invalid_password_length")
+        raise InvalidAccount("invalid_password_length")
     try:
         password.encode("utf-8")
     except UnicodeError:
-        raise InvalidAccount("Password contains invalid Unicode.", "invalid_password_unicode") from None
+        raise InvalidAccount("invalid_password_unicode") from None
 
 
 def password_hash(password):
@@ -443,8 +448,7 @@ def install_auth(app, static_dir, account_path):
             auth.failed(address)
             return jsonify({"error": CREDENTIALS_REJECTED, "code": "current_password_incorrect"}), 403
         except InvalidAccount as error:
-            # Intentional: these messages are written in validate_account() so the user learns which rule failed.
-            return jsonify({"error": str(error), "code": error.code}), 400
+            return jsonify({"error": ACCOUNT_RULES[error.code], "code": error.code}), 400
         except ValueError:
             return jsonify({"error": "The account details could not be used.", "code": "account_details_invalid"}), 400
         except (AccountUnavailable, OSError):

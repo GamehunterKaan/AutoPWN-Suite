@@ -69,7 +69,7 @@ def _server_error_codes():
 
     hold, update = returned("_update_hold"), keys("_APP_UPDATE_ERRORS") | returned("_app_update_error")
     known = {"hold[0]": hold, "held.args[0]": hold, "refused": returned("_start_database_update"), "problems[0]": keys("_SETTINGS_ERRORS"),
-             "code": update, "error.code": _codes_in(*(call.args[1] for call in calls("InvalidAccount")))}
+             "code": update, "error.code": keys("ACCOUNT_RULES")}
     codes = update | keys("_DATABASE_UPDATE_ERRORS") | returned("_refusal_body") | _codes_in(*(call.args[2] for call in calls("_refusal_body")))
     for call in calls("jsonify"):
         for body in (argument for argument in call.args if isinstance(argument, ast.Dict)):
