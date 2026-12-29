@@ -137,7 +137,8 @@ case that hides them would not be an assurance case.
   and the image defines no unprivileged user. The Linux daemon installer likewise runs
   its service as root, so it refuses to install from an interpreter, package or
   configuration directory that another user could modify (`_root_controlled` in
-  `autopwn_suite/daemon/daemon_installer.py`).
+  `autopwn_suite/daemon/daemon_installer.py`), and `install.sh` refuses to replace the
+  installation of a daemon as a normal user, who would then own it.
 - **Standalone binaries**: the Windows binary of a stable release has no Authenticode signature until
   SignPath has imported the certificate ([releasing](RELEASING.md)), and the macOS binary is not notarized. Their authenticity rests on
   the Sigstore-signed `SHA256SUMS` and release manifest, each has an SBOM generated from its

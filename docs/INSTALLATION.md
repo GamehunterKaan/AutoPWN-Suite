@@ -58,7 +58,8 @@ sudo bash uninstall.sh
 It creates a virtual environment in `/opt/autopwn-suite`, installs the package into it and
 links `/usr/local/bin/autopwn-suite` to it. Run without `sudo`, the script asks for it only where needed and
 the installation then belongs to your account, so `--daemon-install` refuses it and `sudo autopwn-suite`
-would run files you can change; `sudo bash install.sh` makes the installation belong to root. `PREFIX`, `BINDIR`, `APPDIR` and `DESTDIR` are
+would run files you can change; `sudo bash install.sh` makes the installation belong to root. When the daemon
+already runs from that directory, the script needs `sudo` and changes nothing without it. `PREFIX`, `BINDIR`, `APPDIR` and `DESTDIR` are
 honored. It installs only hash-verified packages: by default the lockfile's exact dependencies
 (`REQUIREMENTS_FILE=requirements-locked.txt`; see [Building](BUILDING.md)).
 

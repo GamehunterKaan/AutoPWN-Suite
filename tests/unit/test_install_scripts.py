@@ -2,6 +2,7 @@
 # Copyright 2022-2026 Kaan Gültekin
 """install.sh / uninstall.sh path variables and repeatable-build policy checks."""
 
+import fnmatch
 import importlib.util
 import os
 import re
@@ -57,6 +58,9 @@ def source_tree(tmp_path):
     (repo / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
     (repo / ".venv" / "marker").write_text("do not copy\n")
     (repo / "autopwn_suite" / "tool.py").write_text("print('tool')\n")
+    (repo / "packaging").mkdir()
+    for name in ("pyproject.toml", "README.md", "LICENSE", "NOTICE", "api.py", "packaging/requirements-install.txt"):
+        (repo / name).write_text(f"{name}\n")
     (repo / "autopwn.py").write_text("print('autopwn')\n")
     (repo / "requirements.txt").write_text("requests\n")
     (repo / "requirements-locked.txt").write_text("requests==1.0 --hash=sha256:00\n")
@@ -143,6 +147,42 @@ def test_destdir_inside_the_checkout_is_not_copied_into_itself(source_tree, dest
     assert (staged / "autopwn.py").is_file() and (staged / "autopwn_suite/tool.py").is_file()
     assert not (staged / destdir).exists()
     assert os.readlink(stage / "usr/bin/autopwn-suite") == "/usr/lib/autopwn-suite/.venv/bin/autopwn-suite"
+
+
+@posix_only
+def test_a_staged_install_leaves_out_what_scanning_left_in_the_checkout(source_tree, tmp_path):
+    # AUTOPWN-SA-2026-029: the API key, reports and configurations went into the package.
+    private = ["api.txt", "hosts.txt", "autopwn.html", "office.conf", "autopwn-daemon.conf", "outputs/scan.html", "exploits/1.py",
+               "autopwn_suite/web_ui_settings.json", "autopwn_suite/web_ui_auth.json.bak", "autopwn_suite/.web_ui_auth.json.x.tmp",
+               "autopwn_suite/vulnerabilities.sqlite3", "autopwn_suite/outputs/scan.html", "autopwn_suite/api.txt",
+               "autopwn_suite/hosts.txt", "autopwn_suite/autopwn.log", "autopwn_suite/office.conf"]
+    for name in private:
+        (source_tree / name).parent.mkdir(exist_ok=True)
+        (source_tree / name).write_text("private\n")
+    (source_tree / "autopwn_suite/data").mkdir()
+    (source_tree / "autopwn_suite/data/user_agents.json").write_text("[]\n")
+    (source_tree / "other-requirements.txt").write_text("requests==1.0 --hash=sha256:00\n")
+    stage = tmp_path / "stage"
+    run_script(source_tree, "install.sh", {"DESTDIR": str(stage), "REQUIREMENTS_FILE": "other-requirements.txt"})
+    staged = stage / "opt/autopwn-suite/src"
+    assert sorted(path.relative_to(staged).as_posix() for path in staged.rglob("*") if path.is_file()) == [
+        "LICENSE", "NOTICE", "README.md", "api.py", "autopwn.py", "autopwn_suite/data/user_agents.json", "autopwn_suite/tool.py",
+        "other-requirements.txt", "packaging/requirements-install.txt", "pyproject.toml"]
+
+
+@pytest.mark.skipif(shutil.which("git") is None or not (ROOT / ".git").exists(), reason="needs a git checkout")
+def test_a_staged_install_leaves_out_no_tracked_package_file():
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    patterns = [name.strip("'") for name in re.search(r"for name in (__pycache__ .*?); do", script, re.S)[1].replace("\\\n", " ").split()]
+    tracked = subprocess.run(["git", "ls-files", "autopwn_suite"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    assert len(patterns) == 14 and len(tracked) > 60
+    left_out = []
+    for path in tracked:
+        parts = path.split("/")
+        tails = ["/".join(parts[start:end]) for start in range(len(parts)) for end in range(start + 1, len(parts) + 1)]
+        if any(fnmatch.fnmatchcase(tail, pattern) for tail in tails for pattern in patterns):  # tar's * matches a / too
+            left_out.append(path)
+    assert left_out == []
 
 
 @posix_only
@@ -362,6 +402,38 @@ def test_install_as_a_normal_user_says_that_the_installation_is_not_owned_by_roo
     assert "'sudo autopwn-suite' runs files that account can" in result.stdout and "sudo bash install.sh" in result.stdout
 
 
+@posix_only
+@as_normal_user
+@pytest.mark.parametrize("command", ["{app}/.venv/bin/python -m autopwn_suite", "/usr/local/bin/autopwn-binary"],
+                         ids=["runs-this-installation", "reads-its-configuration-here"])
+def test_a_normal_user_cannot_take_over_what_the_root_daemon_starts_from(source_tree, tmp_path, command):
+    # AUTOPWN-SA-2026-027: the directory went to that user, and the root service went on running files from it.
+    app, bindir, env = working_install(tmp_path)
+    tools, log = fake_tools(tmp_path)
+    unit = tmp_path / "systemd/autopwn-daemon.service"
+    unit.parent.mkdir()
+    unit.write_text(f"[Service]\nExecStart={command.format(app=app)} -c {app}/autopwn-daemon.conf\n")
+    env = {**env, "SYSTEMDDIR": str(unit.parent), "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "TOOL_LOG": str(log)}
+    for mode in (0o644, 0o000):  # a unit that this user cannot read is refused as well
+        unit.chmod(mode)
+        result = run_script(source_tree, "install.sh", env, expect=1)
+        assert "sudo bash install.sh" in result.stderr and "Nothing was changed" in result.stderr
+        assert not log.exists() and not (tmp_path / "pip.log").exists()
+        assert_working_install_untouched(app, bindir)
+
+
+@posix_only
+def test_root_can_upgrade_the_installation_that_the_daemon_runs(source_tree, tmp_path):
+    app, bindir, env = working_install(tmp_path)
+    tools, log = fake_tools(tmp_path, root=True)
+    unit = tmp_path / "systemd/autopwn-daemon.service"
+    unit.parent.mkdir()
+    unit.write_text(f"[Service]\nExecStart={app}/.venv/bin/python -m autopwn_suite\n")
+    result = run_script(source_tree, "install.sh", {
+        **env, "SYSTEMDDIR": str(unit.parent), "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "TOOL_LOG": str(log)})
+    assert "Installation complete!" in result.stdout and f"chown root:root {app}" in log.read_text()
+
+
 LEGACY_UNIT = """[Service]
 WorkingDirectory=/opt/autopwn-suite
 ExecStart=/opt/autopwn-suite/.venv/bin/python /opt/autopwn-suite/autopwn.py -c /opt/autopwn-suite/autopwn-daemon.conf
@@ -479,6 +551,26 @@ def test_uninstall_removes_the_daemon_config_and_a_stale_venv(source_tree, tmp_p
     assert not (app / "autopwn-daemon.conf").exists()
     assert not app.exists()  # every file left belonged to the installation, so the directory goes too
     assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
+
+
+@posix_only
+def test_uninstall_with_a_prefix_removes_the_daemon_config_from_its_fixed_place(source_tree, tmp_path):
+    # AUTOPWN-SA-2026-028: --daemon-install always writes to /opt/autopwn-suite, which is not APPDIR here.
+    stage = tmp_path / "stage"
+    env = {"DESTDIR": str(stage), "PREFIX": "/usr"}
+    run_script(source_tree, "install.sh", env)
+    unit, home = stage / "etc/systemd/system/autopwn-daemon.service", stage / "opt/autopwn-suite"
+    unit.parent.mkdir(parents=True)
+    unit.write_text("[Unit]\n")
+    (home / "outputs").mkdir(parents=True)
+    (home / "outputs/scan.html").write_text("report\n")
+    (home / "autopwn-daemon.conf").write_text("email_password = secret\n")
+
+    result = run_script(source_tree, "uninstall.sh", env)
+
+    assert not unit.exists() and not (home / "autopwn-daemon.conf").exists()
+    assert f"Removed {home}/autopwn-daemon.conf" in result.stdout
+    assert (home / "outputs/scan.html").read_text() == "report\n"
 
 
 @posix_only
