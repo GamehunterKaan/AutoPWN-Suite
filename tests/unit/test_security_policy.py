@@ -58,12 +58,17 @@ def os_report(vulns=(), ecosystem="Debian:13"):
 
 
 def test_only_python_requirements_block_on_known_vulnerabilities(root):
-    # Operating-system packages from the base image are inventoried but do not block.
+    # The Debian packages of the images up to 2.13.0 are inventoried but do not block.
     assert policy.evaluate_sca(os_report(["DEBIAN-CVE-TEST-1"]), "2.6.0", root) == ([], 1)
     # The same finding in a Python requirement (including one installed in an image) blocks.
     combined = {"results": os_report(["DEBIAN-CVE-TEST-1"])["results"] + report(["CVE-TEST-1"])["results"]}
     violations, count = policy.evaluate_sca(combined, "2.6.0", root)
     assert count == 2 and violations == ["pkg:pypi/example@1.0: CVE-TEST-1"]
+
+
+def test_alpine_packages_of_the_image_block_on_known_vulnerabilities(root):
+    violations, _ = policy.evaluate_sca(os_report(["ALPINE-CVE-TEST-1"], ecosystem="Alpine:v3.25"), "2.6.0", root)
+    assert len(violations) == 1 and violations[0].endswith(": ALPINE-CVE-TEST-1")
 
 
 def test_known_malware_blocks_in_any_ecosystem(root):
@@ -166,6 +171,27 @@ def test_poetry_core_pin_matches_the_release_toolchain():
     # install.sh builds the wheel with this backend; it repeats a pin the release scan already covers.
     install = (root / "packaging/requirements-install.txt").read_text(encoding="utf-8")
     assert re.search(rf"^poetry-core=={re.escape(backend[1])} ", install, re.MULTILINE)
+
+
+@pytest.mark.parametrize("pyproject", ['[project]\nversion = "2.7.0"\n[tool.poetry]\n', '[tool.poetry]\nversion = "2.7.0"\n'])
+def test_the_version_is_read_from_the_current_and_the_older_metadata_layout(tmp_path, monkeypatch, pyproject):
+    """A release run by hand checks an older tag, whose version is in [tool.poetry], with the script from main."""
+    (tmp_path / "pyproject.toml").write_text(pyproject)
+    (tmp_path / "poetry.lock").write_text('[[package]]\nname = "example"\nversion = "1.0"\n')
+    monkeypatch.setattr(policy, "run_scanner", lambda command, output: report())
+    monkeypatch.setattr(policy.sys, "argv", ["security_policy.py", "--repo", str(tmp_path), "--output", str(tmp_path / "reports")])
+    # It gets past the version, to the first file this source does not have.
+    with pytest.raises(ValueError, match="has no packaging/requirements-build"):
+        policy.main()
+
+
+def test_the_documented_counts_match_the_files():
+    root = Path(__file__).resolve().parents[2]
+    document = " ".join((root / "docs/SECURITY_TESTING.md").read_text(encoding="utf-8").split())
+    packages = (root / "poetry.lock").read_text(encoding="utf-8").count("[[package]]")
+    overrides = json.loads((root / ".security/license-overrides.json").read_text(encoding="utf-8"))
+    assert f"all {packages} current locked runtime and development Python dependencies" in document
+    assert f"The {len(overrides)} exact-version corrections in `.security/license-overrides.json`" in document
 
 
 def test_a_tag_without_the_build_requirement_files_is_refused_with_a_clear_message(tmp_path, monkeypatch):

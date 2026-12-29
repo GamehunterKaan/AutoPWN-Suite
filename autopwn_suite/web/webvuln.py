@@ -43,9 +43,10 @@ def target_urls(target):
     return candidates
 
 
-def web_endpoints(host, port_rows, scan_result=None):
-    """Use observed TCP web services, including TLS and nonstandard ports."""
-    authority = f"[{host}]" if ":" in host and not host.startswith("[") else host
+def web_endpoints(host, port_rows, scan_result=None, names=()):
+    """Use observed TCP web services, including TLS and nonstandard ports. `names` are the requested hostnames of the
+    host: a server can answer them with another site than its address, and a certificate seldom names the address."""
+    authorities = list(names) or [f"[{host}]" if ":" in host and not host.startswith("[") else host]
     if isinstance(scan_result, dict):
         services = scan_result.get("scan", {}).get(host, {}).get("tcp", {})
     elif scan_result is not None:
@@ -65,10 +66,11 @@ def web_endpoints(host, port_rows, scan_result=None):
         port = int(row[1])
         tls = services.get(port, {}).get("tunnel") == "ssl" or "https" in service or "ssl" in service
         scheme = "https" if tls else "http"
-        target = f"{scheme}://{authority}:{port}/"
-        if target not in targets:
-            targets.append(target)
-    return targets or [host]
+        for authority in authorities:
+            target = f"{scheme}://{authority}:{port}/"
+            if target not in targets:
+                targets.append(target)
+    return targets or list(names) or [host]
 
 
 def _execute_webvuln(target, log, console):

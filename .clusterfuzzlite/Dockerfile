@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
-# Pinned by digest; refresh it deliberately (gcr.io/oss-fuzz-base/base-builder-python:v1).
-FROM gcr.io/oss-fuzz-base/base-builder-python@sha256:21f6fab17ace4dc76e1c56de91ee95d3d03da021df94b41056ba036f6c6f55e9
+# Pinned by digest; Dependabot proposes the newer digests of the v1 tag.
+FROM gcr.io/oss-fuzz-base/base-builder-python:v1@sha256:1acf413501a9ade1fcce38e141845912d816a63c5397a2fa50b279c211ef5151
 COPY . $SRC/autopwn-suite
 WORKDIR $SRC/autopwn-suite
 COPY .clusterfuzzlite/build.sh $SRC/

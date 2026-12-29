@@ -1,0 +1,19 @@
+# Proposes updates for what is pinned by commit or digest. Python packages are not listed: Dependabot's security updates
+# cover them, and a version update would have to run Poetry 2.5.1 and the exports in docs/DEPENDENCIES.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # time for a compromised release to be noticed
+    groups:
+      actions:
+        patterns: ["*"]
+  # The root Dockerfile is left out on purpose: its base image and its Alpine packages have to move together, which
+  # scripts/update_base_image.py does. pinned-inputs.yml reminds of them.
+  - package-ecosystem: docker
+    directory: /.clusterfuzzlite
+    schedule:
+      interval: weekly

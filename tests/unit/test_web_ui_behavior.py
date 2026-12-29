@@ -976,6 +976,87 @@ assert.equal(nodes.get('pf-vint').value,'0');
 """)
 
 
+def test_the_timeout_follows_a_slow_speed_and_the_hint_names_it_in_both_forms():
+    run_js("""
+for (const [form, update] of [['f', updateNmapPreview], ['pf', updateProfilePreview]]) {
+  const field=document.getElementById(form + '-timeout'), hint=document.getElementById(form + '-timeout-hint-text');
+  const choose=(id, value)=>{ document.getElementById(form + id).value=value; adjustTimeout(form); update(); };
+  // Two probes for each of Nmap's 1000 default ports: 300 s, 15 s and 0.4 s apart at speeds 0, 1 and 2.
+  for (const [speed, timeout, text] of [['0', '600000', /300 s .* 600000 s \\(6 d 22 h 40 min\\) .* select fewer ports/], ['1', '30000', /15 s .* 30000 s \\(8 h 20 min\\)/],
+      ['2', '800', /0\\.4 s .* 800 s \\(14 min\\)/], ['3', '240'], ['5', '240'], ['1', '30000', /now 30000 s/]]) {
+    choose('-speed', speed);
+    assert.equal(field.value, timeout, form + ' speed ' + speed);
+    assert.equal(hint.hidden, !text);
+    if (text) assert.match(hint.textContent, text);
+  }
+  // Fewer ports need less time, and none more than the default; a value being typed counts as no selection.
+  choose('-ports', '22,80,8000-8097');
+  assert.equal(field.value, '3000');
+  choose('-ports', '22');
+  assert.deepEqual([field.value, hint.hidden], ['240', true]);
+  choose('-ports', '22-');
+  assert.equal(field.value, '30000');
+  choose('-ports', '');
+  // A value the user typed stays; the hint says so when it is too short.
+  field.value='500'; update();
+  assert.match(hint.textContent, /timeout of 500 s can end .* allow 30000 s/);
+  choose('-speed', '0');
+  assert.equal(field.value, '500');
+  assert.match(hint.textContent, /allow 600000 s/);
+  field.value='700000'; update();
+  assert.equal(hint.hidden, true);
+  // Few ports need less than the default: only a value below their own time is too short.
+  choose('-speed', '1'); choose('-ports', '22,80,443');
+  field.value='30'; update();
+  assert.match(hint.textContent, /timeout of 30 s can end .* allow 90 s \\(2 min\\)/);
+  field.value='90'; update();
+  assert.equal(hint.hidden, true);
+  // Every port at speed 0 would take longer than the largest timeout that Nmap takes on Windows.
+  field.value='240'; choose('-speed', '3'); choose('-speed', '0'); choose('-ports', '1-65535');
+  assert.equal(field.value, '2147483');
+  choose('-ports', '');
+  field.value=''; update();   // cleared to type another one: not filled in again under the cursor
+  assert.equal(field.value, '');
+}
+""")
+
+
+def test_a_saved_timeout_is_never_replaced_when_a_profile_is_loaded_or_edited():
+    run_js("""
+profiles={short:{id:'short',config:{speed:1,host_timeout:240}},long:{id:'long',config:{speed:1,host_timeout:30000}}};
+for (const [form, open] of [['f', id=>{ document.getElementById('f-profile').value=id; loadProfile(); }], ['pf', editProfile]]) {
+  const field=document.getElementById(form + '-timeout'), hint=document.getElementById(form + '-timeout-hint-text');
+  open('short');
+  assert.equal(field.value, '240');
+  assert.match(hint.textContent, /timeout of 240 s can end/);
+  open('long');
+  assert.match(hint.textContent, /now 30000 s/);
+  document.getElementById(form + '-speed').value='3'; adjustTimeout(form);
+  assert.equal(field.value, '240');
+}
+editProfile('long');
+showProfileForm();
+assert.equal(nodes.get('pf-timeout').value, '240');
+assert.equal(nodes.get('pf-timeout-hint-text').hidden, true);
+""")
+
+
+def test_a_new_schedule_does_not_start_with_the_values_of_the_last_edited_one():
+    run_js("""
+const fields=['sf-id','sf-name','sf-target','sf-profile','sf-type','sf-interval-value','sf-interval-unit','sf-time','sf-weekday'];
+const shown=()=>fields.map(id=>document.getElementById(id).value).join();
+schedules={s1:{name:'Weekly DMZ',target:'10.0.0.0/24',profile_id:'p1',enabled:false,type:'weekly',
+  interval_value:3,interval_unit:'days',time_utc:'13:30',weekday:4}};
+editSchedule('s1');
+assert.equal(shown(),'s1,Weekly DMZ,10.0.0.0/24,p1,weekly,3,days,13:30,4');
+hideScheduleForm();
+showScheduleForm();
+assert.equal(shown(),',,,,interval,24,hours,02:00,0');
+assert.equal(nodes.get('sf-enabled').checked,true);
+assert.equal(nodes.get('sf-weekday-wrap').style.display,'none');
+""")
+
+
 def test_scan_pdf_fetches_its_snapshot_and_opens_before_download():
     run_js("""
 scans={old:{id:'old',target:'old scan',status:'completed',host_count:1}};
@@ -1702,4 +1783,45 @@ await """ + action + """;
 assert.equal(nodes.get('toast-el').textContent,'Forbidden by policy');
 assert.equal(nodes.get('toast-el').className,'toast err');
 assert.equal(reloads,0);
+""")
+
+
+def test_an_unchanged_poll_still_refreshes_how_long_ago_a_scan_finished():
+    run_js("""
+renderHosts=renderVulnTable=updateBadges=()=>{};
+const finished=Date.parse('2026-10-19T01:00:00Z');
+let now=finished+60000;
+Date.now=()=>now;
+const job={id:'aaaaaaaa-1',target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00:00:00Z',finished_at:'2026-10-19T01:00:00Z',config:{}};
+fetch=async url=>({ok:true,json:async()=>url==='/api/scans'?[job]:[]});
+await poll();
+const part=scanCards.get('aaaaaaaa-1');
+assert.equal(part.time.innerHTML,'Finished 1m ago');
+part.actions.innerHTML='untouched';
+now=finished+2*3600000;
+await poll();
+assert.equal(part.time.innerHTML,'Finished 2h ago');
+// The rest of the card did not change, so its buttons keep the focus.
+assert.equal(part.actions.innerHTML,'untouched');
+""")
+
+
+def test_a_poll_asked_for_while_one_is_running_runs_after_it():
+    run_js("""
+renderScans=renderHosts=renderVulnTable=updateBadges=()=>{};
+let jobs=[], release, requests=0;
+const held=new Promise(resolve=>{release=resolve});
+fetch=async url=>{
+  if(url!=='/api/scans') return {ok:true,json:async()=>[]};
+  const answer=jobs;                       // what the server knew when the request arrived
+  if(++requests===1) await held;
+  return {ok:true,json:async()=>answer};
+};
+const first=poll();
+jobs=[{id:'a',target:'192.0.2.1',status:'running'}];
+pollNow(); pollNow();                      // asked for twice while the first one waits
+release(); await first;
+while(pollBusy) await Promise.resolve();
+assert.equal(scans.a.status,'running');
+assert.equal(requests,2);                  // one extra poll, not one for each request
 """)

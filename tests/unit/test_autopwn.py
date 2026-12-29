@@ -436,7 +436,7 @@ class TestStartScanning:
              patch("autopwn_suite.cli.UserConfirmation", return_value=(True, False, False)), \
              patch("autopwn_suite.cli.WebScan", return_value=True), \
              patch("autopwn_suite.cli.ResolveScanHosts", side_effect=lambda result, host: [host]), \
-             patch("autopwn_suite.cli.web_endpoints", side_effect=lambda host, ports, result: [host]):
+             patch("autopwn_suite.cli.web_endpoints", side_effect=lambda host, ports, result, names: [host]):
             from autopwn_suite import cli
             cli.PortScan.side_effect = outcomes
             stopped = None
@@ -474,6 +474,28 @@ class TestStartScanning:
         assert scanned == ["1", "2"]
         assert not isinstance(stopped, PortScanFailed) and stopped.code == "Error: refused option"
 
+    @pytest.mark.parametrize("skip_discovery", [True, False])
+    def test_a_hostname_target_is_web_checked_by_its_name(self, mock_check_nmap, skip_discovery):
+        """After discovery the port scan runs on the address and only knows its reverse DNS name (#173)."""
+        from autopwn_suite.cli import InitAutomation
+        from autopwn_suite.utils import ScanMode
+        args = MagicMock(skip_discovery=skip_discovery, yes_please=True, offline=False, vulnerability_source="online",
+                         nmap_flags="", insecure_tls=False)
+        InitAutomation(args)
+        def discover(*_args, names, **_kwargs):
+            names["192.0.2.1"] = ["site.test"]
+            return ["192.0.2.1"]
+        typed = [{"name": "site.test", "type": "user"}] if skip_discovery else []
+        result = {"192.0.2.1": {"hostnames": [*typed, {"name": "ptr.test", "type": "PTR"}], "tcp": {8080: {"name": "http"}}}}
+        with patch("autopwn_suite.cli.DiscoverHosts", side_effect=discover), \
+             patch("autopwn_suite.cli.PortScan", return_value=result), \
+             patch("autopwn_suite.cli.ResolveScanHosts", return_value=["192.0.2.1"]), \
+             patch("autopwn_suite.cli.AnalyseScanResults", return_value=[["192.0.2.1", 8080, "http", "", ""]]), \
+             patch("autopwn_suite.cli.UserConfirmation", return_value=(True, False, False)), \
+             patch("autopwn_suite.cli.WebScan", return_value=True), patch("autopwn_suite.cli.webvuln") as webvuln:
+            StartScanning(args, "site.test", "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock())
+        assert [call.args[0] for call in webvuln.call_args_list] == ["http://site.test:8080/"]
+
     @patch("builtins.input")
     @patch("autopwn_suite.cli.DiscoverHosts")
     def test_skip_discovery(self, mock_discover, mock_input, mock_check_nmap):
@@ -488,3 +510,13 @@ class TestStartScanning:
             StartScanning(args, "target", "scantype", ScanMode.Normal, "apiKey", MagicMock(), MagicMock(), MagicMock())
 
         mock_discover.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("flags", ["-oX scan.xml", "--script-args 'unclosed"])
+def test_unusable_nmap_flags_are_refused_before_any_traffic(flags):
+    args = MagicMock(nmap_flags=flags, offline=False, vulnerability_source="online", skip_discovery=False)
+    with patch("autopwn_suite.cli.check_nmap"), patch("autopwn_suite.cli.DiscoverHosts") as discover:
+        with pytest.raises(SystemExit):
+            StartScanning(args, "192.0.2.0/24", "arp", "normal", None, MagicMock(), MagicMock(), MagicMock())
+    discover.assert_not_called()

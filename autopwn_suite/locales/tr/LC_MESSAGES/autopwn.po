@@ -1761,6 +1761,11 @@ msgstr ""
 msgid "ipconfig shows no usable subnet mask for {ip}"
 msgstr "ipconfig, {ip} için kullanılabilir bir alt ağ maskesi göstermiyor"
 
+#: autopwn_suite/utils.py:494
+#, fuzzy, python-brace-format
+msgid "ifconfig shows no usable subnet mask for {ip}"
+msgstr "ifconfig, {ip} için kullanılabilir bir alt ağ maskesi göstermiyor"
+
 #: autopwn_suite/utils.py:552
 #, fuzzy
 msgid ""

@@ -11,6 +11,7 @@ let pollT    = null;
 let lastScansStr = '';
 let lastHostsStr = '';
 let pollBusy = false;
+let pollAgain = false;  // a poll was asked for while one was running
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
 function _buildNmapBase(target, mode, speed, to, technique, osDetection) {
@@ -27,10 +28,47 @@ function _withNmapFlags(base, flags) {
   const combined = flags.join(' ').trim();
   return combined ? `${base} ${combined}` : base;
 }
+// Seconds Nmap waits between two probes to a host at speeds 0, 1 and 2, where the default timeout ends a scan early.
+const DEFAULT_TIMEOUT = 240, PROBE_DELAY = [300, 15, 0.4];
+const MAX_TIMEOUT = 2147483;  // Nmap on Windows refuses more: it counts milliseconds in 32 bits
+function probeTime(form) {
+  // Nmap sends one probe at a time at these speeds, and a second one to every port that does not answer.
+  const delay = PROBE_DELAY[document.getElementById(form + '-speed').value] || 0;
+  const ports = document.getElementById(form + '-ports').value.trim();
+  const count = !ports || portsError(ports) ? 1000 : ports.split(',').reduce((sum, range) => {
+    const [first, last = first] = range.split('-').map(Number);
+    return sum + last - first + 1;
+  }, 0);
+  return Math.min(MAX_TIMEOUT, Math.ceil(2 * count * delay));
+}
+function neededTimeout(form) { return Math.max(DEFAULT_TIMEOUT, probeTime(form)); }
+// The timeout follows the speed and the ports until the user, or a saved profile, sets another value.
+function adjustTimeout(form) {
+  const field = document.getElementById(form + '-timeout');
+  if (!field.value || field.value === (field.dataset.auto || String(DEFAULT_TIMEOUT))) field.value = String(neededTimeout(form));
+  markAutoTimeout(form);
+}
+function markAutoTimeout(form) { document.getElementById(form + '-timeout').dataset.auto = String(neededTimeout(form)); }
+function durationText(seconds) {
+  const minutes = Math.ceil(seconds / 60);
+  return [[Math.floor(minutes / 1440), 'time.unit_days'], [Math.floor(minutes / 60) % 24, 'time.unit_hours'], [minutes % 60, 'time.unit_minutes']]
+    .filter(([n]) => n).map(([n, key]) => window.i18n.t(key, {n})).join(' ');
+}
+function updateTimeoutHint(form) {
+  const speed = document.getElementById(form + '-speed').value;
+  const needed = probeTime(form);
+  const timeout = parseInt(document.getElementById(form + '-timeout').value) || DEFAULT_TIMEOUT;
+  const hint = document.getElementById(form + '-timeout-hint-text');
+  hint.hidden = needed <= DEFAULT_TIMEOUT ? timeout >= needed : timeout > needed;
+  const text = hint.hidden ? '' : window.i18n.t(timeout === needed ? 'scan.timeout_adjusted' : 'scan.timeout_short',
+    {speed, delay: PROBE_DELAY[speed].toLocaleString(window.i18n.getLang()), timeout, needed, duration: durationText(needed)});
+  if (hint.textContent !== text) hint.textContent = text;  // a screen reader announces every change
+}
 function updateNmapPreview() {
   const target = document.getElementById('f-target').value.trim() || '<target>';
   const mode = document.getElementById('f-mode').value;
   const speed = document.getElementById('f-speed').value;
+  updateTimeoutHint('f');
   const to = document.getElementById('f-timeout').value || 240;
   const tech = document.getElementById('f-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
@@ -52,6 +90,7 @@ function updateNmapPreview() {
 function updateProfilePreview() {
   const mode = document.getElementById('pf-mode').value;
   const speed = document.getElementById('pf-speed').value;
+  updateTimeoutHint('pf');
   const to = document.getElementById('pf-timeout').value || 240;
   const tech = document.getElementById('pf-scantech');
   const technique = (tech && tech.value) ? tech.value : '';
@@ -541,6 +580,7 @@ function loadProfile(){
   document.getElementById('f-vulns').checked  = c.scan_vulns !== false;
   document.getElementById('f-vuln-source').value = offlineServer ? 'offline' : (c.vulnerability_source || 'auto');
   window.webSecurity?.setControls('f', c);
+  markAutoTimeout('f');
   updateNmapPreview();
   if(hasLegacyOptions(c)) toast(window.i18n.t('profile.legacy_loaded'), false);
 }
@@ -595,7 +635,7 @@ async function startScan(){
     addTermFilterOption(d.scan_id, target);
     if(body.scan_web && body.scan_ports === false) switchTab('web', document.getElementById('web-tab-button'));
     else switchTab('scans', document.querySelector('.tab'));
-    poll();
+    pollNow();
   }catch(e){ reportUnreachable(e); }
   finally{
     startingScan = false;
@@ -647,10 +687,10 @@ function connectSSE(){
       }
       return;
     }
-    if(d.level==='__scan_done__'){ poll(); window.webSecurity?.refresh(); return; }
+    if(d.level==='__scan_done__'){ pollNow(); window.webSecurity?.refresh(); return; }
     if(d.level==='__web_finding__'){ window.webSecurity?.refresh(); return; }
     addLog(d.scan_id, d.msg, d.level, d.ts);
-    if(d.msg && d.msg.includes('Scheduled scan fired')){ loadSchedulesFromServer(); poll(); }
+    if(d.msg && d.msg.includes('Scheduled scan fired')){ loadSchedulesFromServer(); pollNow(); }
     // The scheduler switches off a schedule that no longer validates: show it as disabled without a reload.
     else if(d.msg && d.msg.includes('Scheduled scan disabled')) loadSchedulesFromServer();
   };
@@ -671,6 +711,12 @@ function schedulePoll(){
   pollT = setTimeout(async()=>{ if(!document.hidden) await poll(); schedulePoll(); }, pollScheduledDelay);
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) poll(); });
+// For something that just happened, such as a scan started now: a poll that is already running was sent before it,
+// so another one follows when it ends.
+function pollNow(){
+  if(pollBusy){ pollAgain = true; return; }
+  return poll();
+}
 async function poll(){
   if(pollBusy) return;
   pollBusy = true;
@@ -681,7 +727,10 @@ async function poll(){
     ]);
     const scansStr = JSON.stringify(scansR);
     const hostsStr = JSON.stringify(hostsR);
-    if(scansStr === lastScansStr && hostsStr === lastHostsStr) return;
+    if(scansStr === lastScansStr && hostsStr === lastHostsStr){
+      renderScans();  // the data is the same, but "Finished 1m ago" is not: only the parts whose text changed are rewritten
+      return;
+    }
     lastScansStr = scansStr; lastHostsStr = hostsStr;
     const previousSelection = selIp && JSON.stringify(hosts[selIp]);
     const previousScans = scans;
@@ -708,7 +757,10 @@ async function poll(){
       document.getElementById('det-content').style.display = 'none';
     }
   }catch(_){}
-  finally{ pollBusy = false; }
+  finally{
+    pollBusy = false;
+    if(pollAgain){ pollAgain = false; poll(); }
+  }
 }
 
 // ── Render: Active Scans ──────────────────────────────────────────────────────
@@ -1374,6 +1426,7 @@ function showProfileForm(){
   document.getElementById('pf-vulns').checked=true;
   document.getElementById('pf-vuln-source').value='auto';
   window.webSecurity?.setControls('pf', {});
+  markAutoTimeout('pf');
   updateProfilePreview();
 }
 function hideProfileForm(){ document.getElementById('profile-form').style.display='none'; }
@@ -1397,6 +1450,7 @@ function editProfile(pid){
   document.getElementById('pf-vulns').checked=c.scan_vulns!==false;
   document.getElementById('pf-vuln-source').value=c.vulnerability_source||'auto';
   window.webSecurity?.setControls('pf', c);
+  markAutoTimeout('pf');
   updateProfilePreview();
   if(hasLegacyOptions(c)) toast(window.i18n.t('profile.legacy_saving'), false);
 }
@@ -1473,7 +1527,21 @@ function updateScheduleTypeUI(){
   document.getElementById('sf-time-wrap').style.display     = t!=='interval'?'':'none';
   document.getElementById('sf-weekday-wrap').style.display  = t==='weekly'?'':'none';
 }
-function showScheduleForm(){ document.getElementById('schedule-form').style.display='flex'; document.getElementById('sf-id').value=''; document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.new_schedule'); updateScheduleTypeUI(); }
+function showScheduleForm(){
+  document.getElementById('schedule-form').style.display='flex';
+  document.getElementById('sf-id').value='';
+  document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.new_schedule');
+  document.getElementById('sf-name').value='';
+  document.getElementById('sf-target').value='';
+  document.getElementById('sf-profile').value='';
+  document.getElementById('sf-enabled').checked=true;
+  document.getElementById('sf-type').value='interval';
+  document.getElementById('sf-interval-value').value='24';
+  document.getElementById('sf-interval-unit').value='hours';
+  document.getElementById('sf-time').value='02:00';
+  document.getElementById('sf-weekday').value='0';
+  updateScheduleTypeUI();
+}
 function hideScheduleForm(){ document.getElementById('schedule-form').style.display='none'; }
 function editSchedule(sid){
   const s=schedules[sid]; if(!s) return;

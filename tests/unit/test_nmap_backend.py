@@ -281,6 +281,27 @@ def test_discovery_filters_down_hosts_with_or_without_progress(scanner, monkeypa
         "192.0.2.2", "192.0.2.10", "2001:db8::1"]
 
 
+def _names_xml(*hosts):
+    """A finished Nmap run whose hosts are (address, [(name, type), ...])."""
+    return "<nmaprun>" + "".join(
+        f'<host><status state="up"/><address addr="{address}" addrtype="ipv4"/><hostnames>'
+        + "".join(f'<hostname name="{name}" type="{kind}"/>' for name, kind in names) + "</hostnames></host>"
+        for address, names in hosts) + '<runstats><finished exit="success"/><hosts up="1" down="0" total="1"/></runstats></nmaprun>'
+
+
+@pytest.mark.parametrize("discovery", ["TestPing", "TestArp"])
+def test_discovery_reports_the_requested_hostnames_but_no_reverse_dns_name(scanner, monkeypatch, discovery):
+    """The owner of an address chooses its PTR name, so that must never become a web target (#173)."""
+    from autopwn_suite import scanner as scan_module
+    xml = _names_xml(("192.0.2.1", [("a.test", "user"), ("ptr.test", "PTR")]), ("192.0.2.1", [("b.test", "user"), ("ptr.test", "PTR")]),
+                     ("192.0.2.2", [("other.test", "PTR")]), ("192.0.2.3", [])).encode()
+    monkeypatch.setattr(scan_module, "PortScanner", lambda: scanner)
+    monkeypatch.setattr(runner.subprocess, "Popen", MagicMock(return_value=FakeProcess(stdout=xml)))
+    names = {}
+    assert getattr(scan_module, discovery)(["a.test", "b.test", "192.0.2.2/31"], names=names) == ["192.0.2.1", "192.0.2.2", "192.0.2.3"]
+    assert names == {"192.0.2.1": ["a.test", "b.test"], "192.0.2.2": [], "192.0.2.3": []}
+
+
 def test_python_api_keeps_resolved_hosts_udp_os_and_offline_contract(scanner, monkeypatch):
     import autopwn_suite.api as api
     monkeypatch.setattr(api, "PortScanner", lambda: scanner)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
 from dataclasses import dataclass
+from ipaddress import ip_address
 from multiprocessing import Event, Process
 from socket import AF_INET, AF_INET6, SOCK_DGRAM, socket
 from time import monotonic, sleep
@@ -44,40 +45,62 @@ class TargetInfo:
         )
 
 
+# A router that answers within a millisecond makes Nmap wait only 100 ms for every other address, and a Wi-Fi device in
+# power saving often takes longer. The minimum rate keeps the longer wait from slowing down a mostly empty network.
+DISCOVERY_WAIT = " --min-rtt-timeout 500ms --min-rate 100"
+
+
+def RequestedNames(host) -> list[str]:
+    """The hostnames of a host of an Nmap result that the user asked for. A PTR name is left out: whoever runs the
+    address chooses it, so it must not decide where requests go."""
+    names = [entry.get("name") for entry in host.get("hostnames") or [] if entry.get("type") == "user"]
+    return list(dict.fromkeys(name for name in names if name))
+
+
+def _hosts_up(nm, names) -> list:
+    """The addresses that are up. `names`, if given, receives the requested hostnames of each: the port scan runs on
+    the address, so its result no longer has them."""
+    hosts = nm.all_hosts(up_only=True)
+    if names is not None:
+        for host in hosts:
+            names[host] = RequestedNames(nm[host])
+    return hosts
+
+
 # do a ping scan using nmap
-def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None) -> list:
+def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None) -> list:
     nm = PortScanner()
     if isinstance(target, list):
         target = " ".join(target)
     if mode == ScanMode.Evade and is_root():
         arguments = "-sn -T 2 -f -g 53 --data-length 10"
     else:
-        arguments = "-sn"
+        arguments = "-sn" + DISCOVERY_WAIT
     arguments += " -n" if offline else ""
     if progress is not None:
         scan_with_progress(nm, target, arguments, progress, should_stop)
     else:
         nm.scan(hosts=target, arguments=arguments)
 
-    return nm.all_hosts(up_only=True)
+    return _hosts_up(nm, names)
 
 
 # do a arp scan using nmap
-def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None) -> list:
+def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None) -> list:
     nm = PortScanner()
     if isinstance(target, list):
         target = " ".join(target)
     if mode == ScanMode.Evade:
         arguments = "-sn -PR -T 2 -f -g 53 --data-length 10"
     else:
-        arguments = "-sn -PR"
+        arguments = "-sn -PR" + DISCOVERY_WAIT
     arguments += " -n" if offline else ""
     if progress is not None:
         scan_with_progress(nm, target, arguments, progress, should_stop)
     else:
         nm.scan(hosts=target, arguments=arguments)
 
-    return nm.all_hosts(up_only=True)
+    return _hosts_up(nm, names)
 
 
 def nmap_seconds(value) -> str:
@@ -236,7 +259,7 @@ def NoiseScan(target, log, console, scantype=ScanType.ARP, noisetimeout=None, *,
                 P.join(timeout=2)
 
 
-def DiscoverHosts(target, console, scantype=ScanType.ARP, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None) -> list:
+def DiscoverHosts(target, console, scantype=ScanType.ARP, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None) -> list:
     if isinstance(target, list):
         banner(
             _("Scanning {count} target(s) using {scantype} scan ...").format(
@@ -254,15 +277,8 @@ def DiscoverHosts(target, console, scantype=ScanType.ARP, mode=ScanMode.Normal, 
             console,
         )
 
-    if progress is not None:
-        scan = TestArp if scantype == ScanType.ARP else TestPing
-        return scan(target, mode, offline=offline, progress=progress, should_stop=should_stop)
-    if scantype == ScanType.ARP:
-        OnlineHosts = TestArp(target, mode, offline=True) if offline else TestArp(target, mode)
-    else:
-        OnlineHosts = TestPing(target, mode, offline=True) if offline else TestPing(target, mode)
-
-    return OnlineHosts
+    scan = TestArp if scantype == ScanType.ARP else TestPing
+    return scan(target, mode, offline=offline, progress=progress, should_stop=should_stop, names=names)
 
 
 def InitHostInfo(target_key) -> TargetInfo:
@@ -328,12 +344,16 @@ def HostTimedOut(host) -> bool:
 def _is_own_address(address: str) -> bool:
     """Whether this machine has the address: a socket can be bound to it. Linux also binds a broadcast address, but
     refuses to connect to it. Nothing is sent. Nmap's reason does not tell: with -Pn it is "user-set" for every host
-    that was not probed, such as one outside the local network."""
+    that was not probed, such as one outside the local network. An empty or unspecified address would bind the socket
+    to every interface, so it is refused."""
     try:
-        with socket(AF_INET6 if ":" in address else AF_INET, SOCK_DGRAM) as probe:
-            probe.bind((address, 0))
+        own = ip_address(address)
+        if own.is_unspecified:
+            return False
+        with socket(AF_INET6 if own.version == 6 else AF_INET, SOCK_DGRAM) as probe:
+            probe.bind((str(own), 0))
             probe.connect(probe.getsockname())
-    except OSError:
+    except (OSError, ValueError):
         return False
     return True
 

@@ -144,3 +144,15 @@ def test_speed_selects_offer_every_nmap_timing_template_under_its_own_name(index
     english = catalog[catalog.index("    en: {"):catalog.index("    tr: {")]
     for option in options:
         assert f"'{option['data-i18n']}': '{option.get_text()}'," in english, option["data-i18n"]
+
+
+@pytest.mark.parametrize("form", ["f", "pf"])
+def test_the_timeout_hint_is_outside_the_advanced_options_and_describes_speed_and_timeout(index_page: BeautifulSoup, form: str) -> None:
+    hint = index_page.find(id=f"{form}-timeout-hint")
+    assert hint["role"] == "status" and not hint.has_attr("hidden")
+    assert hint.find(id=f"{form}-timeout-hint-text").has_attr("hidden")
+    assert hint.find_parent(id="adv-body") is None
+    for field in ("speed", "timeout"):
+        assert index_page.find(id=f"{form}-{field}")["aria-describedby"] == hint["id"]
+    for field, event in (("speed", "onchange"), ("ports", "oninput")):
+        assert index_page.find(id=f"{form}-{field}")[event].startswith(f"adjustTimeout('{form}');")

@@ -149,6 +149,25 @@ nodes.get('f-web-limit-request_budget').value='20.5';assert.ok(window.webSecurit
 """)
 
 
+@pytest.mark.parametrize("prefix", ["f", "pf"])
+def test_a_wrong_web_limit_does_not_block_a_network_scan(prefix):
+    run_js(f"const prefix={json.dumps(prefix)};" + """
+const sent=()=>window.webSecurity.readControls(prefix).web_options;
+const maximum=catalog.limits.request_budget[2];
+window.webSecurity.setControls(prefix,{scan_web:false,web_options:{timeout:7}});
+for (const wrong of ['',String(maximum+1),'20.5']) {
+  nodes.get(prefix+'-web-limit-request_budget').value=wrong;
+  assert.equal(window.webSecurity.validateControls(prefix),'');
+  assert.equal(sent().request_budget,catalog.defaults.request_budget);
+}
+assert.equal(sent().timeout,7);  // a valid limit is kept for the next web scan
+// With web checks on, the wrong limit is still sent as typed and named in the message.
+nodes.get(prefix+'-web-enabled').checked=true;
+assert.equal(sent().request_budget,'20.5');
+assert.notEqual(window.webSecurity.validateControls(prefix),'');
+""")
+
+
 def test_inspecting_findings_and_code_is_read_only_and_escapes_untrusted_data():
     run_js(r"""
 row.title='\"\'><img src=x onerror=alert(1)>';row.id='\" onclick=\"alert(1)';

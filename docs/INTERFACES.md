@@ -85,7 +85,7 @@ whose applicability lists that CPE's product (`searchCPE` online, the mirror's p
 only the applicability entries of the product they identify; a CPE whose product shares no word with the
 service's name (`python:python` for Werkzeug) is ignored. The product they identify is its application CPEs, or without one, an operating system or
 device CPE that the service's name names (`VxWorks ftpd` and `cpe:/o:windriver:vxworks`, which is searched as
-`VxWorks`); the README's "How Does It Work?" lists the spellings that count. When no search result names that
+`VxWorks`); [Vulnerability data](VULNERABILITY_DATA.md#from-a-service-to-its-cves) lists the spellings that count. When no search result names that
 product, or there is no CPE, the product's name decides as above. `Vulnerability.affected` holds the
 record's vulnerable CPE matches as (part, vendor, product, version, update, start including, start excluding,
 end including, end excluding) tuples. Failures may raise scanner/database exceptions;
@@ -100,7 +100,7 @@ The web-check module additionally exposes
 `autopwn_suite.web.webvuln.webvuln(target, log, console)`, returning structured finding
 dictionaries. Targets may be hostname, host:port, IPv6 or an HTTP(S) URL. Findings
 include type, URL, parameter, severity/confidence, evidence, reproduction plan,
-timestamps and remediation/impact context. See the README for check semantics. The log lines, the coverage `issues` and the `target` of the `on_complete` summary, and the announcement line printed to `console`, redact every query value, userinfo and fragment of a URL (`redact_text` in `autopwn_suite/web/runtime.py`, and `redact_target` for a string that is one target); a finding redacts only the values of credential-named parameters (see Redaction under Scan and web controls).
+timestamps and remediation/impact context. See [Web application checks](WEB_CHECKS.md) for check semantics. The log lines, the coverage `issues` and the `target` of the `on_complete` summary, and the announcement line printed to `console`, redact every query value, userinfo and fragment of a URL (`redact_text` in `autopwn_suite/web/runtime.py`, and `redact_target` for a string that is one target); a finding redacts only the values of credential-named parameters (see Redaction under Scan and web controls).
 Other implementation helpers are internal and are not a compatibility promise.
 
 ## HTTP API
@@ -258,11 +258,11 @@ corresponding stored values at use time and are never written to the settings
 file. Email keys are `enabled,smtp_host,smtp_port,username,password,from_addr,
 to_addr,on_complete,on_error,on_vuln_found`. Webhook keys are
 `enabled,url,on_complete,on_error,on_vuln_found`. `on_vuln_found` sends when the scan
-found a CVE or, since the release after 2.12.0, a web finding of medium severity or
+found a CVE or, since v2.13.0, a web finding of medium severity or
 higher; lower ones, such as a missing response header, do not trigger it. The webhook's
 JSON object has `event,scan_id,target,host_count,vuln_count,web_finding_count,
 started_at,finished_at,error,timestamp`: `vuln_count` counts CVEs and `web_finding_count`
-(since the release after 2.12.0) web findings of every severity. Since the same release
+(since v2.13.0) web findings of every severity. Since the same release
 the email lists the web findings of each host with severity, title, URL, parameter and
 evidence, every query value shown as `REDACTED`; a query part without `=` that was
 probed appears as the parameter name. Treat all notification

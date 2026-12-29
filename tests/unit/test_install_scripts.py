@@ -565,8 +565,10 @@ def test_locked_requirements_are_fully_hash_pinned():
 def test_dockerfile_follows_repeatable_build_policy():
     dockerfile = (ROOT / "Dockerfile").read_text()
     assert re.search(r"^ARG BASE_IMAGE=\S+:\S+@sha256:[0-9a-f]{64}$", dockerfile, re.M)
-    assert re.search(r"^ARG DEBIAN_SNAPSHOT=\d{8}T\d{6}Z$", dockerfile, re.M)
-    assert "snapshot.debian.org/archive/debian/" in dockerfile
+    packages = re.search(r'^ARG ALPINE_PACKAGES="([^"]+)"$', dockerfile, re.M)[1].split()
+    assert {"nmap", "nmap-scripts", "busybox"} <= {package.partition("=")[0] for package in packages}
+    assert all(re.fullmatch(r"[a-z0-9_.+-]+=[0-9][0-9a-z._]*-r\d+", package) for package in packages)
+    assert "apk add --no-cache ${ALPINE_PACKAGES};" in dockerfile and dockerfile.count("apk add") == 1
     assert "ARG SOURCE_DATE_EPOCH" in dockerfile
     assert "PYTHONDONTWRITEBYTECODE=1" in dockerfile
     assert "pip install --no-compile --require-hashes --only-binary=:all: -r requirements-locked.txt" in dockerfile

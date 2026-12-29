@@ -62,7 +62,7 @@
         </select>
       </div>
       <div><div class="fl" data-i18n="scan.speed">Speed</div>
-        <select id="f-speed" onchange="updateNmapPreview()">
+        <select id="f-speed" aria-describedby="f-timeout-hint" onchange="adjustTimeout('f');updateNmapPreview()">
           <option value="0" data-i18n="scan.speed_0">0 – Paranoid</option>
           <option value="1" data-i18n="scan.speed_1">1 – Sneaky</option>
           <option value="2" data-i18n="scan.speed_2">2 – Polite</option>
@@ -72,6 +72,7 @@
         </select>
       </div>
     </div>
+    <div id="f-timeout-hint" class="s-row-hint timeout-hint" role="status"><span id="f-timeout-hint-text" hidden></span></div>
     <div id="adv-toggle" onclick="toggleAdv()">
       <svg id="adv-arr" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
       <span data-i18n="scan.advanced">Advanced Options</span>
@@ -84,7 +85,7 @@
           </select>
         </div>
         <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div>
-          <input type="number" id="f-timeout" placeholder="240" min="1" oninput="updateNmapPreview()"/>
+          <input type="number" id="f-timeout" placeholder="240" min="1" aria-describedby="f-timeout-hint" oninput="updateNmapPreview()"/>
         </div>
       </div>
       <div class="row2">
@@ -102,7 +103,7 @@
           </select>
         </div>
         <div><div class="fl" data-i18n="scan.ports">Ports</div>
-          <input type="text" id="f-ports" placeholder="e.g. 22,80,1-1000" oninput="updateNmapPreview()"/>
+          <input type="text" id="f-ports" placeholder="e.g. 22,80,1-1000" oninput="adjustTimeout('f');updateNmapPreview()"/>
         </div>
       </div>
       <div class="row2">
@@ -335,13 +336,14 @@
               <select id="pf-mode" onchange="updateProfilePreview()"><option value="normal" data-i18n="scan.mode_normal">Normal</option><option value="evade" data-i18n="scan.mode_evade">Evasion</option><option value="noise" data-i18n="scan.mode_noise">Noise</option></select>
             </div>
             <div><div class="fl" data-i18n="scan.speed">Speed</div>
-              <select id="pf-speed" onchange="updateProfilePreview()"><option value="0" data-i18n="scan.speed_0">0 – Paranoid</option><option value="1" data-i18n="scan.speed_1">1 – Sneaky</option><option value="2" data-i18n="scan.speed_2">2 – Polite</option><option value="3" selected data-i18n="scan.speed_3">3 – Normal</option><option value="4" data-i18n="scan.speed_4">4 – Aggressive</option><option value="5" data-i18n="scan.speed_5">5 – Insane</option></select>
+              <select id="pf-speed" aria-describedby="pf-timeout-hint" onchange="adjustTimeout('pf');updateProfilePreview()"><option value="0" data-i18n="scan.speed_0">0 – Paranoid</option><option value="1" data-i18n="scan.speed_1">1 – Sneaky</option><option value="2" data-i18n="scan.speed_2">2 – Polite</option><option value="3" selected data-i18n="scan.speed_3">3 – Normal</option><option value="4" data-i18n="scan.speed_4">4 – Aggressive</option><option value="5" data-i18n="scan.speed_5">5 – Insane</option></select>
             </div>
             <div><div class="fl" data-i18n="scan.scan_type">Scan Type</div>
               <select id="pf-scantype"><option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option></select>
             </div>
-            <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div><input type="number" id="pf-timeout" value="240" min="1" oninput="updateProfilePreview()"/></div>
+            <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div><input type="number" id="pf-timeout" value="240" min="1" aria-describedby="pf-timeout-hint" oninput="updateProfilePreview()"/></div>
           </div>
+          <div id="pf-timeout-hint" class="s-row-hint timeout-hint" role="status"><span id="pf-timeout-hint-text" hidden></span></div>
           <div class="form-grid">
             <div><div class="fl" data-i18n="scan.scan_technique">Scan Technique</div>
               <select id="pf-scantech" onchange="updateProfilePreview()">
@@ -356,7 +358,7 @@
                 <option value="-sX" data-i18n="scan.tech_xmas">TCP Xmas (-sX)</option>
               </select>
             </div>
-            <div><div class="fl" data-i18n="scan.ports">Ports</div><input type="text" id="pf-ports" placeholder="e.g. 22,80,1-1000" oninput="updateProfilePreview()"/></div>
+            <div><div class="fl" data-i18n="scan.ports">Ports</div><input type="text" id="pf-ports" placeholder="e.g. 22,80,1-1000" oninput="adjustTimeout('pf');updateProfilePreview()"/></div>
             <div><div class="fl" data-i18n="scan.version_intensity">Version Intensity</div><input type="number" id="pf-vint" min="0" max="9" placeholder="0-9" oninput="updateProfilePreview()"/></div>
             <div style="display:flex;align-items:flex-end;padding-bottom:7px;">
               <div class="chk-row"><input type="checkbox" id="pf-os" onchange="updateProfilePreview()"/><label for="pf-os" data-i18n="scan.os_detection">OS Detection</label></div>
@@ -462,10 +464,10 @@
             <div class="chk-row"><input type="checkbox" id="s-email-onerror" checked/><label for="s-email-onerror" data-i18n="settings.on_scan_error">On scan error</label></div>
             <div class="chk-row"><input type="checkbox" id="s-email-onvuln" checked/><label for="s-email-onvuln" data-i18n="settings.on_vulns_found">On vulnerabilities found</label></div>
           </div>
-          <div class="s-actions">
-            <button class="btn btn-primary btn-sm" id="s-email-save" onclick="saveEmailSettings()" disabled data-i18n="settings.save_email">Save Email Settings</button>
-            <button class="btn btn-ghost btn-sm" onclick="testEmail()" data-i18n="settings.send_test_email">Send Test Email</button>
-          </div>
+        </div>
+        <div class="s-actions">
+          <button class="btn btn-primary btn-sm" id="s-email-save" onclick="saveEmailSettings()" disabled data-i18n="settings.save_email">Save Email Settings</button>
+          <button class="btn btn-ghost btn-sm" onclick="testEmail()" data-i18n="settings.send_test_email">Send Test Email</button>
         </div>
       </div>
 

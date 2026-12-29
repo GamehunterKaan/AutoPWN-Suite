@@ -198,7 +198,7 @@ command link only: no `sudo`, no ownership changes, no systemd calls, and no
 virtualenv (a venv embeds absolute paths and cannot be relocated, and creating it
 needs network access that packaging build roots often lack). The link refers to the
 final path (for example `/usr/lib/autopwn-suite/.venv/bin/autopwn-suite`), never the
-`DESTDIR` path. The script prints the three commands to run on the target system
+`DESTDIR` path. The script prints the five commands to run on the target system
 (typically from a package post-install step) to create `$APPDIR/.venv`, install the
 dependencies and install the staged source. A `DESTDIR` inside the checkout (the
 `$PWD/pkgroot` example above, or `debian/tmp`) is left out of the staged copy of the source.
@@ -274,28 +274,32 @@ Container inputs that are pinned:
 
 - **Base image**: `ARG BASE_IMAGE` in the `Dockerfile` is `tag@sha256:<index digest>`.
   The digest is the multi-architecture index, so amd64 and arm64 are both fixed.
-- **Debian packages (nmap and its dependencies)**: apt is pointed at a dated
-  `snapshot.debian.org` archive (`ARG DEBIAN_SNAPSHOT`, must be on or after the
-  base image's creation date). Package versions therefore depend on that date,
-  not on when you build.
+- **Alpine packages (nmap, what it needs and those of the base image)**:
+  `ARG ALPINE_PACKAGES` names each one with its exact version, so the versions do
+  not depend on when you build, and the build fails when the image holds a package
+  that is not in the list. Alpine keeps only the newest version of a package in a release branch;
+  once one of these is replaced, the build fails until the pins are refreshed.
+  The build changes one file of Nmap 7.992, `nse_main.lua` ([Dependencies](DEPENDENCIES.md)).
 - **Python dependencies**: installed from `requirements-locked.txt` with
   `pip install --no-compile --require-hashes --only-binary=:all:`. That file is
   generated from `poetry.lock` (runtime group only, every artifact hash, no
   timestamps) by `python scripts/export_locked_requirements.py`; the unit test
   suite fails if it is stale. `--no-compile` avoids `.pyc` files, which embed
   install-time metadata. `PYTHONDONTWRITEBYTECODE=1` is set in the image.
-- **Nondeterministic leftovers** (apt/dpkg logs, ldconfig cache, apt lists) are
-  deleted in the same layer.
+- **Nondeterministic leftovers** (the apk log and package cache) are not kept.
 
 To update the pins deliberately (this is the only way they change):
 
 ```sh
-python scripts/update_base_image.py              # same tag, new digest, today's snapshot
+python scripts/update_base_image.py              # same tag, new digest, current package versions
 python scripts/export_locked_requirements.py     # after any poetry.lock change
 ```
 
 Review and commit the resulting diff. `update_base_image.py` refuses a digest
-whose index lacks linux/amd64 or linux/arm64.
+whose index lacks linux/amd64 or linux/arm64, and package versions that differ between the two. Every release pull
+request refreshes the pins ([Releasing](RELEASING.md)), and `container-image.yml` then builds the amd64 image twice, fails
+unless the archives are identical, and scans it. `pinned-inputs.yml` fails once the pins, or the interpreter in
+`packaging/build-python.json`, are older than 90 days.
 
 ### Verifying a build yourself
 
@@ -323,17 +327,19 @@ both `docker save` archives' layer tarballs and compare entries ignoring mtime.
   linux/arm64 (the latter under QEMU user-mode emulation) twice on one machine,
   from two clean checkouts with different file modification times, and got
   byte-identical image archives for each platform (the two platforms naturally
-  differ from each other). Builds on other hosts and builds on different days
-  against the snapshot service have not been verified to be identical; they
-  should be, because the inputs are pinned, but check with the procedure above
-  before relying on it.
+  differ from each other). That was the Debian image of the releases up to 2.13.0;
+  the Alpine image was built twice for linux/arm64 on one arm64 machine with
+  byte-identical archives, and `container-image.yml` compares two linux/amd64 builds.
+  Builds on other hosts and on different days have not been verified to be
+  identical; they should be while the pinned packages are available, because the
+  inputs are pinned, but check with the procedure above before relying on it.
 - The reproducibility depends on third-party availability: Docker Hub (digest),
-  `snapshot.debian.org`, and PyPI file hosting must still serve the pinned
-  content. A removed PyPI file or an unreachable snapshot fails the build
-  rather than changing it silently.
-- Apt trusts Debian archive signatures; the snapshot `Release` files are
-  accepted past their `Valid-Until` date (`Acquire::Check-Valid-Until=false`) as
-  is required for any historic snapshot.
+  the Alpine mirror and PyPI file hosting must still serve the pinned content.
+  Alpine deletes a package version when a newer one replaces it, so the image of an
+  older release cannot be rebuilt from its source after that; its build fails
+  rather than changing silently. The published image stays available by digest, and
+  its signed SBOM lists every package version.
+- apk checks each package against the Alpine signing keys in the base image.
 - The final image still contains the base image's own layers; their internal
   timestamps are those of the pinned upstream image.
 - Registry push metadata and attestations (provenance, signatures) contain

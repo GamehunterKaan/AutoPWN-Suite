@@ -23,6 +23,7 @@ from autopwn_suite.scanner import (
     TargetInfo,
     TestArp,
     TestPing,
+    _is_own_address,
 )
 from autopwn_suite.utils import ScanMode, ScanType
 
@@ -47,8 +48,14 @@ class TestDiscoveryFunctions:
 
         hosts = TestPing(target)
 
-        mock_port_scanner.scan.assert_called_once_with(hosts=target, arguments="-sn")
+        mock_port_scanner.scan.assert_called_once_with(hosts=target, arguments="-sn --min-rtt-timeout 500ms --min-rate 100")
         assert hosts == [target]
+
+    def test_arp_discovery_waits_for_devices_that_answer_slowly(self, mock_port_scanner):
+        """Without the wait Nmap gives up after 100 ms on a network with a fast router (issue 254)."""
+        TestArp("192.0.2.0/24")
+
+        mock_port_scanner.scan.assert_called_once_with(hosts="192.0.2.0/24", arguments="-sn -PR --min-rtt-timeout 500ms --min-rate 100")
 
     @patch("autopwn_suite.scanner.is_root", return_value=True)
     def test_test_arp_evade_mode(self, mock_is_root, mock_port_scanner):
@@ -311,6 +318,12 @@ class TestResultParsing:
             AnalyseScanResults(nm, mock_log, mock_rich_console, target_ip)
 
         assert (call("info", f"Target {target_ip} seems to be us.") in mock_log.logger.call_args_list) is ours
+
+    @pytest.mark.parametrize("address", ["", "0.0.0.0", "::", "scanner.invalid"])
+    def test_the_own_address_check_never_binds_every_interface(self, address):
+        with patch("autopwn_suite.scanner.socket") as opened:
+            assert _is_own_address(address) is False
+        opened.assert_not_called()
 
     @patch("autopwn_suite.scanner.Table")
     def test_analyse_scan_results_table_content(self, mock_table_class, mock_nmap_result, mock_rich_console):
