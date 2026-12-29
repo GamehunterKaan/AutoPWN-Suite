@@ -213,6 +213,21 @@ def backfill_assets(source_repo, tmp_path):
     return output, "sha256:" + hashlib.sha256(data).hexdigest()
 
 
+def test_backfill_accepts_an_image_with_the_labels_the_release_workflow_sets(source_repo, tmp_path, backfill_assets):
+    """The workflow set none, so the backfill refused every image from v2.7.0 on (#179)."""
+    output, _ = backfill_assets
+    build = jobs_of(workflow_text("publish-docker.yml"))["build"]
+    block = re.search(r"^          labels: \|\n((?: {12}\S.*\n)+)", build, re.MULTILINE)
+    assert block, "the image build sets no labels"
+    commit = release.release_commit(source_repo, "v2.6.0", "HEAD")
+    text = block[1].replace("${{ needs.validate.outputs.commit }}", commit).replace("${{ needs.validate.outputs.version }}", "2.6.0")
+    path = tmp_path / "config-amd64.json"
+    config = json.loads(path.read_text(encoding="utf-8"))
+    config[0]["Config"]["Labels"] = dict(line.strip().split("=", 1) for line in text.splitlines())
+    path.write_text(json.dumps(config), encoding="utf-8")
+    assert release.backfill_record(source_repo, "v2.6.0", output, "amd64", path)["source_commit"] == commit
+
+
 def record_both(source_repo, output, tmp_path):
     for arch in ("amd64", "arm64"):
         release.backfill_record(source_repo, "v2.6.0", output, arch, tmp_path / f"config-{arch}.json")

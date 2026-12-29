@@ -226,6 +226,10 @@ jobs:
           # rewrite-timestamp clamps file mtimes in layers to it (BuildKit >= 0.13).
           build-args: |
             SOURCE_DATE_EPOCH=${{ needs.validate.outputs.source_date_epoch }}
+          # The signature backfill ties a published image to its tag by these (backfill_record in scripts/release_assets.py).
+          labels: |
+            org.opencontainers.image.revision=${{ needs.validate.outputs.commit }}
+            org.opencontainers.image.version=${{ needs.validate.outputs.version }}
           outputs: type=docker,dest=${{ runner.temp }}/image.tar,rewrite-timestamp=true
       - name: Generate SBOM and gate actual image dependencies before publication
         env:
