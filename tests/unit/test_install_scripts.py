@@ -202,9 +202,11 @@ def test_non_staged_install_creates_venv_without_sudo(source_tree, tmp_path):
     assert f"install --require-hashes --only-binary=:all: -r {source_tree}/requirements-locked.txt" in log
     assert "wheel --no-deps --no-build-isolation --wheel-dir" in log and log.rstrip().endswith(".whl")
 
-    run_script(source_tree, "uninstall.sh", {"APPDIR": str(app), "BINDIR": str(bindir),
-                                            "PATH": env["PATH"]})
-    assert not app.exists() and not os.path.lexists(bindir / "autopwn-suite")
+    result = run_script(source_tree, "uninstall.sh", {"APPDIR": str(app), "BINDIR": str(bindir),
+                                                      "PATH": env["PATH"]})
+    assert not (app / ".venv").exists() and not os.path.lexists(bindir / "autopwn-suite")
+    # The daemon configuration can hold secrets, so it is removed too (#190).
+    assert not (app / "autopwn-daemon.conf").exists()
 
 
 @posix_only
@@ -432,6 +434,82 @@ def test_uninstall_destdir_removes_only_staged_files(source_tree, tmp_path):
     assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
     assert not unit.exists()
     assert keep.read_text() == "keep\n"
+
+
+@posix_only
+def test_uninstall_keeps_and_reports_user_data(source_tree, tmp_path):
+    # Scan reports and other files the daemon or the user added under the
+    # application directory are not created by install.sh, so uninstall must
+    # keep them and print their paths instead of deleting them silently (#190).
+    stage = tmp_path / "stage"
+    env = {"DESTDIR": str(stage), "PREFIX": "/usr"}
+    run_script(source_tree, "install.sh", env)
+    app = stage / "usr/lib/autopwn-suite"
+    report = app / "outputs" / "scan.html"
+    report.parent.mkdir()
+    report.write_text("<html>report</html>\n")
+    api = app / "api.txt"
+    api.write_text("secret\n")
+
+    result = run_script(source_tree, "uninstall.sh", env)
+
+    assert not (app / "src").exists()
+    assert report.read_text() == "<html>report</html>\n"
+    assert api.read_text() == "secret\n"
+    assert str(app / "outputs") in result.stdout and str(api) in result.stdout
+    assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
+
+
+@posix_only
+def test_uninstall_removes_the_daemon_config_and_a_stale_venv(source_tree, tmp_path):
+    # autopwn-daemon.conf can hold the SMTP password, NVD key or webhook URL, and
+    # .venv.old is left by an interrupted install.sh upgrade; both belong to the
+    # installation and must go away with it (#190).
+    stage = tmp_path / "stage"
+    env = {"DESTDIR": str(stage), "PREFIX": "/usr"}
+    run_script(source_tree, "install.sh", env)
+    app = stage / "usr/lib/autopwn-suite"
+    (app / ".venv.old").mkdir()
+    (app / ".venv.old" / "marker").write_text("stale\n")
+    (app / "autopwn-daemon.conf").write_text("[DAEMON]\nsecret = 1\n")
+
+    run_script(source_tree, "uninstall.sh", env)
+
+    assert not (app / ".venv.old").exists()
+    assert not (app / "autopwn-daemon.conf").exists()
+    assert not app.exists()  # every file left belonged to the installation, so the directory goes too
+    assert not os.path.lexists(stage / "usr/bin/autopwn-suite")
+
+
+@posix_only
+def test_uninstall_lists_kept_files_when_appdir_is_a_symlink(source_tree, tmp_path):
+    # The default application directory can be a symlink to another location
+    # (e.g. /opt/autopwn-suite linked to a data disk). find must follow the link
+    # so kept files such as api.txt are listed, instead of the script wrongly
+    # reporting that it could not remove the directory (#190).
+    real_app = tmp_path / "real-app"
+    (real_app / ".venv").mkdir(parents=True)
+    (real_app / ".venv" / "autopwn-suite").write_text("#!/usr/bin/env bash\necho old\n")
+    (real_app / ".venv" / "autopwn-suite").chmod(0o755)
+    api = real_app / "api.txt"
+    api.write_text("secret\n")
+
+    app = tmp_path / "app-link"
+    app.symlink_to(real_app)
+
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "autopwn-suite").symlink_to(real_app / ".venv" / "autopwn-suite")
+
+    result = run_script(source_tree, "uninstall.sh", {
+        "APPDIR": str(app), "BINDIR": str(bindir), "SYSTEMDDIR": str(tmp_path / "no-systemd"),
+    })
+
+    assert not (real_app / ".venv").exists()
+    assert api.read_text() == "secret\n"
+    assert str(app / "api.txt") in result.stdout
+    assert "Could not remove" not in result.stdout
+    assert not os.path.lexists(bindir / "autopwn-suite")
 
 
 @posix_only

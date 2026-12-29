@@ -101,10 +101,30 @@ else
     echo "No systemd service file found at $SERVICE_FILE; skipping."
 fi
 
-echo "[2/3] Removing AutoPWN Suite directory $TARGET_DIR ..."
+echo "[2/3] Removing installed AutoPWN Suite files from $TARGET_DIR ..."
 if [ -d "$TARGET_DIR" ]; then
-    run_for "$TARGET_DIR" rm -rf "$TARGET_DIR"
-    echo "Removed $TARGET_DIR"
+    # install.sh creates the virtual environment, sets it aside as .venv.old
+    # while an upgrade builds the new one, and stages the source tree as src for
+    # a staged install. The daemon keeps its configuration in
+    # autopwn-daemon.conf, which can hold the SMTP password, NVD key or webhook
+    # URL. Remove those; scan reports, downloaded exploits and api.txt stay and
+    # are reported below. Passing $TARGET_DIR (not each entry) to run_for checks
+    # whether its parent is writable, so root-owned entries under it are removed
+    # with sudo instead of stopping the script halfway.
+    for entry in .venv .venv.old src autopwn-daemon.conf; do
+        run_for "$TARGET_DIR" rm -rf "$TARGET_DIR/$entry"
+    done
+    leftover="$(run_for "$TARGET_DIR" find "$TARGET_DIR/" -mindepth 1 -maxdepth 1 2>/dev/null || true)"
+    if [ -n "$leftover" ]; then
+        echo "Kept files in $TARGET_DIR (reports, downloads, other data):"
+        printf '%s\n' "$leftover"
+    else
+        if run_for "$TARGET_DIR" rmdir "$TARGET_DIR" 2>/dev/null; then
+            echo "Removed $TARGET_DIR"
+        else
+            echo "Could not remove $TARGET_DIR" >&2
+        fi
+    fi
 else
     echo "Directory $TARGET_DIR does not exist; skipping."
 fi
