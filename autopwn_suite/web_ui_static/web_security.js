@@ -175,7 +175,7 @@
     try {
       await json(`/api/scans/${encodeURIComponent(resumeJob.id)}/resume`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       $('scan-resume-dialog').close(); notify(window.i18n.t('toast.scan_resumed'));
-      await refresh(); if (typeof poll === 'function') await poll();
+      await refresh(); if (typeof pollNow === 'function') await pollNow();
     } catch (error) { notify(window.i18n.t('toast.could_not_resume_scan', {detail: error.message}),false); }
     finally { resumeBusy = false; $('scan-resume-submit').disabled = false; }
   }
