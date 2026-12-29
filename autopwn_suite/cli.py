@@ -301,6 +301,7 @@ def main() -> None:
 
     if not hasattr(args, "scan_interval"):
         args.scan_interval = None
+    repeated = bool(args.scan_interval and args.scan_interval > 0)
     source = "offline" if offline else args.vulnerability_source
     if source == "auto":
         _prepare_local_database(db_path, console, log)
@@ -323,7 +324,7 @@ def main() -> None:
     except NoHostsFound as exc:
         # With a scan interval (the daemon) an empty discovery is a finished round: exiting would make systemd
         # restart the service after 5 seconds, which discovers again and again instead of waiting.
-        if not (args.scan_interval and args.scan_interval > 0):
+        if not repeated:
             raise
         no_hosts = exc
     except (RuntimeError, PortScanFailed) as exc:
@@ -340,12 +341,12 @@ def main() -> None:
                 log.logger("error", _("The report could not be sent."))
         try:
             SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg,
-                       job.finish(exc) if job is not None else None)
+                       job.finish(exc) if job is not None else None, repeated)
         except OSError:
             log.logger("error", _("The recorded output could not be saved."))
         # With a scan interval (the daemon) a failed round also waits for the next one: exiting now would make
         # systemd restart the service after 5 seconds and scan the network again and again while the failure lasts.
-        if not (args.scan_interval and args.scan_interval > 0):
+        if not repeated:
             raise SystemExit(str(exc)) from exc
         failure = exc
     finally:
@@ -362,9 +363,9 @@ def main() -> None:
         if not offline:
             InitializeReport(ReportMethod, ReportObject, log, console)
         SaveOutput(console, args.output_type, args.output, args.output_folder, targetarg,
-                   job.finish() if job is not None else None)
+                   job.finish() if job is not None else None, repeated)
 
-    if args.scan_interval and args.scan_interval > 0:
+    if repeated:
         console.print(_("Sleeping for {seconds} seconds...").format(seconds=args.scan_interval))
         sleep(args.scan_interval)
     if failure is not None:

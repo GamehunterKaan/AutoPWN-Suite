@@ -265,6 +265,13 @@ class TestFailedRound:
         mocks["SaveOutput"].assert_called_once()
         self.check_report(mocks, sent=isinstance(failure, PortScanFailed))
 
+    @pytest.mark.parametrize("scan_interval, repeated", [(3600, True), (0, False), (None, False)])
+    @pytest.mark.parametrize("failure", [None, *FAILURES], ids=["completed", "lookup", "nmap"])
+    def test_only_a_scan_with_an_interval_is_saved_as_a_repeated_one(self, failure, scan_interval, repeated):
+        mocks, _stopped = self.run_main(scan_interval, failure, save_failure=SystemExit)
+
+        assert mocks["SaveOutput"].call_args.args[-1] is repeated
+
     @pytest.mark.parametrize("scan_interval", [None, 0])
     @pytest.mark.parametrize("failure", FAILURES, ids=["lookup", "nmap"])
     def test_a_single_run_still_ends_at_once_with_the_message(self, failure, scan_interval):

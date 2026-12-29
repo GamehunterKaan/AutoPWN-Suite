@@ -140,7 +140,7 @@ Run it as root on Linux with systemd from a root-owned installation of AutoPWN S
 standalone binary kept in a root-owned directory. The service runs as root, so it refuses an installation
 that another user can modify (a pipx or `uv tool` environment or a virtual environment in a home directory) and a
 source checkout started with `python autopwn.py`, which the service could not import. It checks this before asking any question.
-The scan interval has to be at least 1 second, and a host file is stored with its absolute path and has to contain at least one target unless a target is set.
+The scan interval has to be at least 1 second, and a host file is stored with its absolute path and has to contain at least one target unless a target is set. Each scan saves its own report in the output folder, named after the date, the time and the target. Old reports are not deleted, so remove them yourself when a short interval would fill the disk.
 The systemd service starts that same installation, and the generated configuration is kept in
 `/opt/autopwn-suite/autopwn-daemon.conf` (mode `0600` from the moment it is created, never copied and tightened afterwards, as it can hold the SMTP password, NVD key or webhook URL).
 Running `--daemon-install` again rewrites the service and restarts it, so a new configuration or a newer
