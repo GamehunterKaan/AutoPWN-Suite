@@ -167,8 +167,9 @@ right before it sets them, so re-running an older release after a newer one is o
 
 The macOS binary needs a macOS runner, which GitHub often lacks; nothing is pushed to Docker Hub or uploaded to the
 release until it is built. `retry-missing-runners.yml` reruns the newest release's run each time it ends with jobs that
-never got a runner, up to 40 attempts within a day; nobody has to press anything. It leaves a run with a real failure,
-and an older release, alone.
+never got a runner, up to 40 attempts within a day; nobody has to press anything. When GitHub's hourly request limit is
+used up, the retry run waits for the reset, up to an hour, and its log says until when. It leaves a run with a real
+failure, and an older release, alone.
 
 Re-running the failed jobs of a `publish-docker.yml` release run (`gh run rerun RUN_ID --failed`)
 is safe too: the image digest comes from the `push` job of the first attempt, so nothing is

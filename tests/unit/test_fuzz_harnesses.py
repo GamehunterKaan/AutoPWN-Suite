@@ -111,6 +111,8 @@ def test_the_workflow_and_build_script_cover_the_harnesses():
     assert 'export PYTHONPATH="$PWD' in build
     workflow = (ROOT / ".github/workflows/cflite_pr.yml").read_text(encoding="utf-8")
     assert "build_fuzzers@" in workflow and "run_fuzzers@" in workflow and "mode: code-change" in workflow
+    # With the job token, the fuzzers' search for a stored corpus can use up the request limit of all workflows.
+    assert "github-token: unused\n" in workflow and "${{ secrets." not in workflow and "github.token" not in workflow
 
 
 def test_fuzz_files_are_kept_out_of_the_product_image_but_not_out_of_the_fuzzing_image():
