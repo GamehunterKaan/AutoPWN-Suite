@@ -114,7 +114,7 @@ if [ -d "$TARGET_DIR" ]; then
     for entry in .venv .venv.old src autopwn-daemon.conf; do
         run_for "$TARGET_DIR" rm -rf "$TARGET_DIR/$entry"
     done
-    leftover="$(run_for "$TARGET_DIR" find "$TARGET_DIR" -mindepth 1 -maxdepth 1 2>/dev/null || true)"
+    leftover="$(run_for "$TARGET_DIR" find "$TARGET_DIR/" -mindepth 1 -maxdepth 1 2>/dev/null || true)"
     if [ -n "$leftover" ]; then
         echo "Kept files in $TARGET_DIR (reports, downloads, other data):"
         printf '%s\n' "$leftover"

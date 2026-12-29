@@ -482,6 +482,37 @@ def test_uninstall_removes_the_daemon_config_and_a_stale_venv(source_tree, tmp_p
 
 
 @posix_only
+def test_uninstall_lists_kept_files_when_appdir_is_a_symlink(source_tree, tmp_path):
+    # The default application directory can be a symlink to another location
+    # (e.g. /opt/autopwn-suite linked to a data disk). find must follow the link
+    # so kept files such as api.txt are listed, instead of the script wrongly
+    # reporting that it could not remove the directory (#190).
+    real_app = tmp_path / "real-app"
+    (real_app / ".venv").mkdir(parents=True)
+    (real_app / ".venv" / "autopwn-suite").write_text("#!/usr/bin/env bash\necho old\n")
+    (real_app / ".venv" / "autopwn-suite").chmod(0o755)
+    api = real_app / "api.txt"
+    api.write_text("secret\n")
+
+    app = tmp_path / "app-link"
+    app.symlink_to(real_app)
+
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "autopwn-suite").symlink_to(real_app / ".venv" / "autopwn-suite")
+
+    result = run_script(source_tree, "uninstall.sh", {
+        "APPDIR": str(app), "BINDIR": str(bindir), "SYSTEMDDIR": str(tmp_path / "no-systemd"),
+    })
+
+    assert not (real_app / ".venv").exists()
+    assert api.read_text() == "secret\n"
+    assert str(app / "api.txt") in result.stdout
+    assert "Could not remove" not in result.stdout
+    assert not os.path.lexists(bindir / "autopwn-suite")
+
+
+@posix_only
 def test_uninstall_goes_on_when_systemctl_cannot_reload(source_tree, tmp_path):
     # In a container or chroot there is no running systemd, so every systemctl call fails.
     app, bindir, env = working_install(tmp_path)

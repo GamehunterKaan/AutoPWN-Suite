@@ -87,10 +87,6 @@ Network scans need [Nmap](https://nmap.org/download.html) on `PATH`; website-onl
 [Installation](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/INSTALLATION.md) has the details of each method, where your data is stored, and credential files.
 Verify downloads as described in [Releasing](https://github.com/GamehunterKaan/AutoPWN-Suite/blob/main/docs/RELEASING.md#consumer-verification).
 
-`sudo bash uninstall.sh` removes the virtual environment, the daemon configuration, any `.venv.old` left
-by an interrupted upgrade, and the command link; scan reports, downloaded exploits and `api.txt` stay in
-`/opt/autopwn-suite` and their paths are printed.
-
 ### From source
 
 ```bash
