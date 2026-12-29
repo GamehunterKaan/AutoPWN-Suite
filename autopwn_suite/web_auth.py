@@ -49,6 +49,10 @@ class InvalidCredentials(ValueError):
 class InvalidAccount(ValueError):
     """The submitted username or password breaks the account rules; the message is safe to show."""
 
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
 
 # Responses use these fixed texts, never the text of a caught exception.
 ACCOUNT_UNAVAILABLE = "Dashboard account is unavailable. Run --web-reset-account on the server."
@@ -57,13 +61,13 @@ CREDENTIALS_REJECTED = "Current password is incorrect or the account changed."
 
 def validate_account(username, password):
     if not isinstance(username, str) or not _USERNAME.fullmatch(username):
-        raise InvalidAccount("Username must contain 1–64 letters, numbers, dots, underscores, @ or hyphens.")
+        raise InvalidAccount("Username must contain 1–64 letters, numbers, dots, underscores, @ or hyphens.", "invalid_username")
     if not isinstance(password, str) or not 15 <= len(password) <= 128 or password.isspace():
-        raise InvalidAccount("Password must contain 15–128 characters.")
+        raise InvalidAccount("Password must contain 15–128 characters.", "invalid_password_length")
     try:
         password.encode("utf-8")
     except UnicodeError:
-        raise InvalidAccount("Password contains invalid Unicode.") from None
+        raise InvalidAccount("Password contains invalid Unicode.", "invalid_password_unicode") from None
 
 
 def password_hash(password):
@@ -320,7 +324,7 @@ def install_auth(app, static_dir, account_path):
         # A TLS-terminating proxy must be explicitly configured and its backend
         # restricted; untrusted forwarded headers never change this decision.
         if request.path not in public - {"/api/auth/login"} and not (local or request.is_secure or secure_cookie):
-            return jsonify({"error": "HTTPS is required for remote dashboard access. Use HTTPS or connect through localhost."}), 403
+            return jsonify({"error": "HTTPS is required for remote dashboard access. Use HTTPS or connect through localhost.", "code": "https_required"}), 403
         origin = request.headers.get("Origin")
         expected = ("https" if secure_cookie else request.scheme, request.host.lower())
         if origin:
@@ -330,16 +334,16 @@ def install_auth(app, static_dir, account_path):
             except ValueError:
                 same = False
             if not same:
-                return jsonify({"error": "Cross-origin requests are not allowed."}), 403
+                return jsonify({"error": "Cross-origin requests are not allowed.", "code": "cross_origin"}), 403
         if request.path in public:
             return None
         try:
             g.dashboard_session = auth.find(request.cookies.get(COOKIE))
         except AccountUnavailable:
-            return jsonify({"error": ACCOUNT_UNAVAILABLE}), 503
+            return jsonify({"error": ACCOUNT_UNAVAILABLE, "code": "account_unavailable"}), 503
         if g.dashboard_session is None:
             if request.path.startswith("/api/") or request.method not in ("GET", "HEAD"):
-                return jsonify({"error": "Authentication required."}), 401
+                return jsonify({"error": "Authentication required.", "code": "auth_required"}), 401
             return redirect("/login")
         if request.method not in ("GET", "HEAD", "OPTIONS") and not csrf_valid(g.dashboard_session):
             return jsonify({
@@ -376,15 +380,15 @@ def install_auth(app, static_dir, account_path):
                 set_cookie(response, cookie, login=True)
                 return response
             if not auth.challenge_valid(request.cookies.get(LOGIN_COOKIE), request.headers.get("X-CSRF-Token", ""), data["revision"]):
-                return jsonify({"error": "Sign-in expired. Refresh the page and retry."}), 403
+                return jsonify({"error": "Sign-in expired. Refresh the page and retry.", "code": "login_expired"}), 403
             if not request.is_json:
-                return jsonify({"error": "Sign-in requires JSON."}), 400
+                return jsonify({"error": "Sign-in requires JSON.", "code": "login_json_required"}), 400
             body = request.get_json(silent=True)
             if not isinstance(body, dict) or set(body) != {"username", "password"}:
-                return jsonify({"error": "Enter your username and password."}), 400
+                return jsonify({"error": "Enter your username and password.", "code": "login_fields_required"}), 400
             address = request.remote_addr or "unknown"
             if auth.rate_limited(address) or not auth.hash_slots.acquire(blocking=False):
-                return jsonify({"error": "Too many sign-in attempts. Try again in a minute."}), 429, {"Retry-After": "60"}
+                return jsonify({"error": "Too many sign-in attempts. Try again in a minute.", "code": "too_many_attempts"}), 429, {"Retry-After": "60"}
             try:
                 password_ok = password_matches(body["password"], data["password_hash"])
                 # surrogatepass: a lone surrogate in the JSON must be a failed sign-in, not an encoding error.
@@ -394,7 +398,7 @@ def install_auth(app, static_dir, account_path):
                 auth.hash_slots.release()
             if not username_ok or not password_ok:
                 auth.failed(address)
-                return jsonify({"error": "Incorrect username or password."}), 401
+                return jsonify({"error": "Incorrect username or password.", "code": "login_incorrect"}), 401
             auth.revoke(request.cookies.get(COOKIE))
             token, entry = auth.new_session(data["revision"])
             response = jsonify({"username": data["username"], "csrf_token": entry.csrf})
@@ -402,14 +406,14 @@ def install_auth(app, static_dir, account_path):
             response.delete_cookie(LOGIN_COOKIE, path="/")
             return response
         except AccountUnavailable:
-            return jsonify({"error": ACCOUNT_UNAVAILABLE}), 503
+            return jsonify({"error": ACCOUNT_UNAVAILABLE, "code": "account_unavailable"}), 503
 
     @app.get("/api/auth/session")
     def dashboard_session():
         try:
             return jsonify({"username": store.load()["username"], "csrf_token": g.dashboard_session.csrf})
         except AccountUnavailable:
-            return jsonify({"error": ACCOUNT_UNAVAILABLE}), 503
+            return jsonify({"error": ACCOUNT_UNAVAILABLE, "code": "account_unavailable"}), 503
 
     @app.post("/api/auth/logout")
     def dashboard_logout():
@@ -422,12 +426,12 @@ def install_auth(app, static_dir, account_path):
     def dashboard_account():
         body = request.get_json(silent=True)
         if not isinstance(body, dict) or set(body) != {"username", "current_password", "new_password"}:
-            return jsonify({"error": "Enter your username, current password and optional new password."}), 400
+            return jsonify({"error": "Enter your username, current password and optional new password.", "code": "account_fields_required"}), 400
         if not isinstance(body["new_password"], str):
-            return jsonify({"error": "New password must be text."}), 400
+            return jsonify({"error": "New password must be text.", "code": "new_password_type"}), 400
         address = request.remote_addr or "unknown"
         if auth.rate_limited(address) or not auth.hash_slots.acquire(blocking=False):
-            return jsonify({"error": "Too many attempts. Try again in a minute."}), 429
+            return jsonify({"error": "Too many attempts. Try again in a minute.", "code": "too_many_attempts"}), 429
         try:
             data = store.change(g.dashboard_session.revision, body["current_password"], body["username"], body["new_password"])
             token, entry = auth.new_session(data["revision"])
@@ -437,14 +441,14 @@ def install_auth(app, static_dir, account_path):
             return response
         except InvalidCredentials:
             auth.failed(address)
-            return jsonify({"error": CREDENTIALS_REJECTED}), 403
+            return jsonify({"error": CREDENTIALS_REJECTED, "code": "current_password_incorrect"}), 403
         except InvalidAccount as error:
             # Intentional: these messages are written in validate_account() so the user learns which rule failed.
-            return jsonify({"error": str(error)}), 400
+            return jsonify({"error": str(error), "code": error.code}), 400
         except ValueError:
-            return jsonify({"error": "The account details could not be used."}), 400
+            return jsonify({"error": "The account details could not be used.", "code": "account_details_invalid"}), 400
         except (AccountUnavailable, OSError):
-            return jsonify({"error": "Account could not be saved. The previous account is unchanged."}), 503
+            return jsonify({"error": "Account could not be saved. The previous account is unchanged.", "code": "account_save_failed"}), 503
         finally:
             auth.hash_slots.release()
 

@@ -3,11 +3,14 @@
 """Run dashboard behavior with mocked HTTP/DOM, without a browser or server."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from tests.unit.test_i18n_dictionary import _dictionary
 
 APP_JS = Path(__file__).resolve().parents[2] / "autopwn_suite" / "web_ui_static" / "app.js"
 I18N_JS = Path(__file__).resolve().parents[2] / "autopwn_suite" / "web_ui_static" / "i18n.js"
@@ -23,9 +26,9 @@ const assert = require('node:assert/strict');
 const nodes = new Map();
 const listeners = {};  // what the script registered with document.addEventListener, by event type
 function node() {  // children, parentNode, appendChild, insertBefore, nextSibling and remove behave like the DOM's
-  return {value:'', checked:false, innerHTML:'', textContent:'', style:{}, dataset:{}, children:[], parentNode:null,
+  return {value:'', checked:false, hidden:false, innerHTML:'', textContent:'', style:{}, dataset:{}, children:[], parentNode:null,
     classList:{add(){}, remove(){}, toggle(){}}, addEventListener(){}, querySelectorAll(){return []},
-    appendChild(child){return this.insertBefore(child, null)},
+    appendChild(child){return this.insertBefore(child, null)},append(...children){children.forEach(child=>this.appendChild(child))},
     insertBefore(child, reference){
       if (child.parentNode) child.remove();
       const at = reference ? this.children.indexOf(reference) : -1;
@@ -34,19 +37,20 @@ function node() {  // children, parentNode, appendChild, insertBefore, nextSibli
       return child;
     },
     get nextSibling(){ const siblings = this.parentNode && this.parentNode.children; return siblings ? siblings[siblings.indexOf(this) + 1] || null : null; },
-    click(){},
+    click(){}, closest(){return null}, scrollIntoView(){}, focus(){document.activeElement = this},
     remove(){ if (this.parentNode) { this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; } }};
 }
 const document = {getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)},
   createElement(){return node()}, querySelectorAll(){return []}, querySelector(){return node()},
   addEventListener(type, handler){(listeners[type] ||= []).push(handler)}, body:node(), documentElement:{lang:''}};
-const localStorage = {store:new Map(),
+const storage = () => ({store:new Map(),
   getItem(key){return this.store.has(key) ? this.store.get(key) : null;},
   setItem(key, value){this.store.set(key, String(value));},
-  removeItem(key){this.store.delete(key);}};
+  removeItem(key){this.store.delete(key);}});
+const localStorage = storage(), sessionStorage = storage();
 const navigator = {language:'en-US'};
-const context = vm.createContext({assert, nodes, listeners, document, localStorage, navigator,
-  window:{location:{origin:'http://localhost'}},
+const context = vm.createContext({assert, nodes, listeners, document, localStorage, sessionStorage, navigator,
+  window:{location:{origin:'http://localhost'}, addEventListener(){}},
   setTimeout(){}, clearTimeout(){}, Blob, URL, console});
 context.window.localStorage = localStorage;
 context.window.navigator = navigator;
@@ -79,7 +83,7 @@ assert.match(html,/Office &amp; lab/);
 profiles={two:{id:'two',name:'Normal',description:'Quotes " and <text>',config:{mode:'normal',speed:3}}};
 renderProfiles();
 assert.match(nodes.get('profiles-list').innerHTML,/Quotes &quot; and &lt;text&gt;/);
-assert.match(nodes.get('profiles-list').innerHTML,/Mode: Normal · Speed: 3/);
+assert.match(nodes.get('profiles-list').innerHTML,/Normal, speed 3, Quotes/);
 """)
 
 
@@ -378,21 +382,20 @@ assert.equal(requests,0);
 """)
 
 
-@pytest.mark.parametrize("narrow", [True, False])
-def test_selecting_a_host_brings_its_detail_into_view_only_on_a_narrow_viewport(narrow):
-    run_js(f"const narrow={json.dumps(narrow)};" + """
-const queries=[], revealed=[];
-window.matchMedia=query=>{queries.push(query);return {matches:narrow}};
-document.getElementById('right').scrollIntoView=options=>revealed.push(options);
-hosts={'192.0.2.1':{ip:'192.0.2.1',ports:[],vulns:[],scan_status:'completed'}};
+def test_selecting_a_host_brings_its_detail_into_view():
+    run_js("""
+const revealed=[];
+document.getElementById('right').scrollIntoView=options=>revealed.push(options.block);
+activeTab='hosts';
+hosts={'192.0.2.1':{ip:'192.0.2.1',os:'Linux 5.4',ports:[],vulns:[],scan_status:'completed'}};
 selectHost('192.0.2.1');
 assert.equal(selIp,'192.0.2.1');
-assert.match(nodes.get('det-content').innerHTML,/192\\.0\\.2\\.1/);
-assert.equal(revealed.length,narrow?1:0);
-if(narrow) assert.equal(revealed[0].block,'nearest');
-assert.deepEqual(queries.map(String),['(max-width: 760px)']);
+assert.equal(nodes.get('host-title').textContent,'192.0.2.1');
+assert.match(nodes.get('det-content').innerHTML,/Linux 5\\.4/);
+assert.deepEqual(revealed,['nearest']);  // "nearest" leaves a page alone that already shows it
 selectHost('192.0.2.99');          // a host that is gone changes nothing
-assert.equal(revealed.length,narrow?1:0);
+assert.equal(selIp,'192.0.2.1');
+assert.equal(revealed.length,1);
 """)
 
 
@@ -422,7 +425,7 @@ assert.equal(listed(),'aaaaaaaa-1');
 jobs=[...jobs,{id:'bbbbbbbb-2',target:'192.0.2.0/24',started_at:'2026-10-19T01:00:00Z'}];
 await poll();
 assert.equal(listed(),'aaaaaaaa-1,bbbbbbbb-2');
-assert.equal(filter.children[1].textContent,'#bbbbbbbb — 192.0.2.0/24');
+assert.equal(filter.children[1].textContent,'192.0.2.0/24 #bbbbbbbb');
 jobs=[...jobs];
 await poll();
 assert.equal(listed(),'aaaaaaaa-1,bbbbbbbb-2');
@@ -595,9 +598,8 @@ def test_a_scan_card_shows_the_os_flag_only_when_the_job_enabled_it():
 const base={target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00:00:00Z',host_count:0,port_count:0,vuln_count:0};
 scans={on:{...base,id:'on',config:{mode:'normal',speed:3,scan_technique:'-sT',os_detection:true}},
        off:{...base,id:'off',config:{mode:'normal',speed:3,scan_technique:'-sT',os_detection:false}}};
-renderScans();
-const cards=nodes.get('tc-scans').children;
-const on=cards[0].children[0].innerHTML, off=cards[1].children[0].innerHTML;
+const shownFor=id=>{selectScan(id);return nodes.get('scan-more').innerHTML};
+const on=shownFor('on'), off=shownFor('off');
 assert.match(on,/-Pn -O -T 3/);
 assert.doesNotMatch(off,/-O/);
 """)
@@ -651,9 +653,8 @@ scans={a:{id:'a',target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00
     nmap_flags:'-sU -p 53,161 --version-intensity 3 -O'}},
   b:{id:'b',target:'192.0.2.2',status:'completed',started_at:'2026-10-18T00:00:00Z',host_count:0,port_count:0,vuln_count:0,
     config:{mode:'normal',speed:3,scan_technique:'',version_intensity:0,nmap_flags:'--script banner'}}};
-renderScans();
-const cards=nodes.get('tc-scans').children;
-const first=cards[0].children[0].innerHTML, second=cards[1].children[0].innerHTML;
+const shownFor=id=>{selectScan(id);return nodes.get('scan-more').innerHTML};
+const first=shownFor('a'), second=shownFor('b');
 assert.match(first,/nmap 192.0.2.1 -sU -sV --host-timeout 90s -Pn -O -T 4 -p 53,161 --version-intensity 3/);
 assert.equal((first.match(/-sU/g)||[]).length,1);
 assert.match(second,/nmap 192.0.2.2 -sS -sV .* --version-intensity 0/);
@@ -786,7 +787,7 @@ assert.ok(requested.includes('/api/scans'),requested.join());
 while(pollBusy) await Promise.resolve();
 requested.length=0;
 connectSSE();
-eventSource.onmessage(message(1,'[*] Scheduled scan fired: Nightly → 192.0.2.0/24'));
+eventSource.onmessage(message(1,'[*] Zamanlanmış tarama başladı: Nightly → 192.0.2.0/24','info',{event:'schedule_fired'}));  // in any language
 assert.ok(requested.includes('/api/scans'),requested.join());
 assert.ok(requested.includes('/api/schedules'));
 """)
@@ -798,7 +799,7 @@ renderScans=renderHosts=renderVulnTable=updateBadges=()=>{};
 const requested=[];
 fetch=async url=>{requested.push(url);return {ok:true,json:async()=>[]}};
 connectSSE();
-eventSource.onmessage(message(1,'[!] Scheduled scan disabled (Nightly): Invalid target. Edit the schedule or its profile and enable it again.','error'));
+eventSource.onmessage(message(1,'[!] Zamanlanmış tarama devre dışı bırakıldı (Nightly)','error',{event:'schedule_disabled'}));  // in any language
 assert.ok(requested.includes('/api/schedules'),requested.join());
 assert.ok(!requested.includes('/api/scans'),requested.join());  // only the list of schedules changed
 requested.length=0;
@@ -809,8 +810,8 @@ assert.equal(requested.length,0);
 
 def test_disappearing_host_clears_selected_details():
     run_js("""
-renderScans=renderHosts=renderVulnTable=updateBadges=()=>{};
-selIp='10.0.0.1'; hosts={};
+renderScans=renderVulnTable=updateBadges=()=>{};
+activeTab='hosts'; selIp='10.0.0.1'; hosts={};
 fetch=async()=>({ok:true,json:async()=>[]});
 await poll();
 assert.equal(selIp,null);
@@ -823,69 +824,68 @@ def test_active_scans_sort_before_completed_and_preserve_speed_zero():
 scans={old:{id:'old',target:'running target',status:'running',started_at:'2026-01-01',config:{speed:0}},
   newer:{id:'newer',target:'completed target',status:'completed',started_at:'2026-01-02'}};
 renderScans();
-const cards=nodes.get('tc-scans').children;
-assert.match(cards[0].children[0].innerHTML,/running target/);
-assert.match(cards[0].children[0].innerHTML,/-T 0/);
-assert.match(cards[1].children[0].innerHTML,/completed target/);
+const rows=nodes.get('scan-list').children;
+assert.match(rows[0].innerHTML,/running target/);
+assert.match(rows[1].innerHTML,/completed target/);
+assert.equal(nodes.get('scan-title').textContent,'running target');   // shown until another scan is picked
+assert.match(nodes.get('scan-more').innerHTML,/-T 0/);
 """)
 
 
-SCAN_CARDS_SCRIPT = r"""
-const container=document.getElementById('tc-scans');
-container.appendChild(document.getElementById('scans-empty'));   // the page puts the empty state first
+SCAN_LIST_SCRIPT = r"""
+const list=document.getElementById('scan-list'), empty=document.getElementById('scans-empty'), actions=document.getElementById('scan-actions');
 const job=(id,status,started,extra={})=>({id,target:'target '+id,status,started_at:started,host_count:0,port_count:0,vuln_count:0,...extra});
-const cardOf=id=>container.children.find(card=>card.children[0]&&card.children[0].innerHTML.includes('target '+id));
-const actionsOf=card=>card.children[1].children[1];
+const rowOf=id=>list.children.find(row=>row.innerHTML.includes('target '+id));
 """
 
 
-def test_progress_updates_keep_the_scan_card_and_its_buttons_in_place():
-    run_js(SCAN_CARDS_SCRIPT + r"""
+def test_progress_updates_keep_the_scan_row_and_its_buttons_in_place():
+    run_js(SCAN_LIST_SCRIPT + r"""
 scans={a:job('a','running','2026-10-19T00:00:00Z',{progress:{revision:1,percent:10}})};
 renderScans();
-const card=cardOf('a'), actions=actionsOf(card);
+const row=rowOf('a');
 assert.match(actions.innerHTML,/data-action="stop-scan" data-id="a"/);
-assert.match(card.children[0].innerHTML,/10%/);
+assert.match(nodes.get('scan-top').innerHTML,/10%/);
 actions.innerHTML='the Stop button the operator is pressing';   // stands in for the live button node
 scans.a.progress={revision:2,percent:55};
 renderScans();
-assert.equal(cardOf('a'),card);
-assert.equal(actionsOf(card),actions);
+assert.equal(rowOf('a'),row);
 assert.equal(actions.innerHTML,'the Stop button the operator is pressing');   // not replaced by the update
-assert.match(card.children[0].innerHTML,/55%/);
+assert.match(nodes.get('scan-top').innerHTML,/55%/);
 // The buttons are rewritten only when the set of buttons changes.
 scans.a.status='completed'; scans.a.finished_at='2026-10-19T00:10:00Z';
 renderScans();
-assert.equal(cardOf('a'),card);
+assert.equal(rowOf('a'),row);
 assert.doesNotMatch(actions.innerHTML,/stop-scan/);
 assert.match(actions.innerHTML,/data-action="print-scan" data-id="a"/);
 assert.match(actions.innerHTML,/href="\/api\/scans\/a\/download"/);
-assert.equal(card.className,'scan-card completed');
+assert.match(row.innerHTML,/\[\+\]/);
 """)
 
 
-def test_scan_cards_are_reordered_and_removed_without_rebuilding_the_others():
-    run_js(SCAN_CARDS_SCRIPT + r"""
+def test_scan_rows_are_reordered_and_removed_without_rebuilding_the_others():
+    run_js(SCAN_LIST_SCRIPT + r"""
 scans={a:job('a','running','2026-10-19T00:00:00Z'),b:job('b','completed','2026-10-19T01:00:00Z')};
 renderScans();
-const [empty,first,second]=container.children;
-assert.equal(first,cardOf('a')); assert.equal(second,cardOf('b'));
-const a=cardOf('a'), b=cardOf('b');
+const [first,second]=list.children;
+assert.equal(first,rowOf('a')); assert.equal(second,rowOf('b'));
+assert.equal(empty.hidden,true);
+const a=rowOf('a'), b=rowOf('b');
 // a finishes: both are completed now, newest first, so b comes before a and neither is rebuilt.
 scans.a.status='completed';
 renderScans();
-assert.deepEqual([...container.children],[empty,b,a]);
-assert.equal(cardOf('a'),a); assert.equal(cardOf('b'),b);
-// A new running scan goes to the top; a removed scan's card leaves the page.
+assert.deepEqual([...list.children],[b,a]);
+assert.equal(rowOf('a'),a); assert.equal(rowOf('b'),b);
+// A new running scan goes to the top; a removed scan's row leaves the page.
 scans.c=job('c','running','2026-10-19T02:00:00Z');
 delete scans.b;
 renderScans();
-assert.deepEqual([...container.children],[empty,cardOf('c'),a]);
+assert.deepEqual([...list.children],[rowOf('c'),a]);
 assert.equal(b.parentNode,null);
 scans={};
 renderScans();
-assert.deepEqual([...container.children],[empty]);
-assert.equal(empty.style.display,'flex');
+assert.deepEqual([...list.children],[]);
+assert.equal(empty.hidden,false);
 """)
 
 
@@ -896,7 +896,7 @@ const markup=scanProgressMarkup({status:'running',progress:{phase:'vulnerabiliti
 assert.match(markup,/width:25%/);
 assert.match(markup,/aria-valuenow="25"/);
 assert.match(markup,/CVE lookups 2\/8/);
-assert.match(markup,/1\/4 targets finished/);
+assert.match(markup,/1 of 4 hosts done/);
 assert.doesNotMatch(markup,/indeterminate/);
 """)
 
@@ -1072,6 +1072,39 @@ assert.doesNotMatch(printed,/Host: 10.0.0.2/);
 """)
 
 
+@pytest.mark.parametrize("lang, words", [
+    ("tr", ["Tarama Raporu", "Host Raporu", "Güvenlik Açıkları Raporu", "Keşfedilen Hostlar Raporu", "Hedef", "Tarama kimliği", "Durum", "Başlangıç", "Bitiş",
+            "tamamlandı", "Açık Portlar (1)", "Servis", "Ürün", "Sürüm", "Güvenlik Açıkları (1)", "Açıklama", "kritik", "Web Bulguları (1)", "Kanıt", "Doğrulama",
+            "Çalıştırılmadı", "Web Kapsamı", "kısmi, 20 istek", "Uygulanan filtreler", "Arama: Yok", "Toplam host", "Dışa aktarma tarihi"]),
+    ("en", ["Scan Report", "Host Report", "Vulnerabilities Report", "Discovered Hosts Report", "Target", "Scan ID", "completed", "Open Ports (1)", "Service",
+            "Vulnerabilities (1)", "critical", "Web Findings (1)", "Not run", "partial, 20 requests", "Search: None", "Total Hosts", "Export Date"]),
+])
+def test_every_printed_report_is_in_the_language_of_the_dashboard(lang, words):
+    # #189: the PDF exports of a Turkish dashboard had English titles, headings and table headers.
+    english, turkish = _dictionary()
+    own, foreign = (turkish, english) if lang == "tr" else (english, turkish)
+    foreign_labels = [text for key, text in foreign.items() if key.startswith("report.") and "{" not in text and text not in own.values()]
+    run_js(f"const lang={json.dumps(lang)},words={json.dumps(words)},foreign={json.dumps(foreign_labels)};" + r"""
+window.i18n.setLang(lang);
+window.webSecurity={severityText:value=>value,confidenceText:value=>value,verificationText:value=>value};
+const host={ip:'192.0.2.1',scan_id:'s',os:'Linux',ports:[{port:80,service:'http',product:'nginx',version:'1.0'}],vulns:[{cve:'CVE-2020-0001',severity:'critical',cvss:9.8,description:'d',port:80}]};
+hosts={'192.0.2.1':host};
+scans={s:{id:'s',target:'192.0.2.1',status:'completed',host_count:1,started_at:'2026-10-19T00:00:00Z',finished_at:'2026-10-19T00:05:00Z',config:{vulnerability_source_used:'offline'}}};
+const pages=[];
+window.open=()=>({document:{write(html){pages.push(html)},close(){}},print(){},close(){}});
+fetch=async()=>({ok:true,json:async()=>({hosts:[host],web_findings:[{type:'XSS',severity:'medium',confidence:'candidate',url:'http://example.test/',evidence:'e'}],
+  web_coverage:[{endpoint:'http://example.test/',status:'partial',requests:20}]})});
+await printScan('s'); printHost('192.0.2.1'); printAllVulns(); printAllHosts();
+assert.equal(pages.length,4);
+for(const page of pages) assert.ok(page.startsWith(`<!DOCTYPE html><html lang="${lang}">`)&&page.endsWith('</body></html>'));
+const text=pages.map(page=>page.replace(/<style>[^]*?<\/style>/g,'').replace(/<[^>]+>/g,'\n')).join('\n');
+assert.deepEqual(words.filter(word=>!text.includes(word)),[]);
+const lines=new Set(text.split('\n').map(line=>line.trim().replace(/:$/,'')));
+assert.deepEqual(foreign.filter(word=>lines.has(word)),[]);
+assert.doesNotMatch(text,/2026-10-19T|undefined|report\.|scan_status\./);   // dates are written out, and every label has a text
+""")
+
+
 def test_blocked_popup_is_reported_without_throwing():
     run_js("""
 scans={id:{id:'id'}};
@@ -1136,11 +1169,15 @@ assert.equal(data.ports[0].vulnerabilities.length,1);
 
 @pytest.mark.parametrize("status", ["error", "stopped", "partial", "not_observed"])
 def test_incomplete_hosts_are_not_rendered_as_clean(status):
-    run_js(f"""
-hosts={{ip:{{ip:'ip',scan_status:'{status}',ports:[],vulns:[]}}}};
-renderHosts(); renderDetail(hosts.ip);
-assert.doesNotMatch(nodes.get('hosts-grid').children[0].innerHTML,/hc-badge clean/);
-assert.doesNotMatch(nodes.get('det-content').innerHTML,/No vulnerabilities found/);
+    run_js(f"const status={json.dumps(status)};" + r"""
+const host=ports=>({ip:'ip',scan_status:status,ports,vulns:[]});
+const shown=ports=>{hosts={ip:host(ports)};renderHosts();renderDetail(hosts.ip);renderExposure([hosts.ip]);
+  return nodes.get('hosts-rows').children[0].innerHTML+nodes.get('det-content').innerHTML+nodes.get('expo').innerHTML.replace(/No CVEs found so far/,'')};
+const port={port:22,protocol:'tcp',service:'ssh',searched:true};
+assert.doesNotMatch(shown([port]),/no CVEs|\[\+\]/i);
+assert.match(nodes.get('hosts-rows').children[0].innerHTML,/\[!\]/);
+assert.doesNotMatch(shown([]),/no open ports/i);           // the scan did not get far enough to say that
+assert.equal(HOST_FILTERS.clean(hosts.ip),false);
 """)
 
 
@@ -1156,18 +1193,21 @@ function reportHtml(){let html='';window.open=()=>({document:{write(value){html=
 
 def test_detail_panel_and_vulnerability_table_never_render_severity_or_cvss_as_markup():
     run_js(HOSTILE_SEVERITY_SCRIPT + r"""
-renderDetail({ip:'192.0.2.1',ports:[],vulns:[hostile,...odd],scan_status:'completed'});
+const host={ip:'192.0.2.1',scan_id:'s',ports:[],vulns:[hostile,...odd],scan_status:'completed'};
+renderDetail(host);
 const detail=nodes.get('det-content').innerHTML;
 assert.doesNotMatch(detail,markup);
-assert.match(detail,/<div class="vr unknown"><div class="vc"><span class="sev unknown">UNKNOWN<\/span>CVE-2020-0001<span class="cvb unknown">9.8&quot;&gt;&lt;svg onload=alert\(2\)&gt;<\/span>/);
-assert.match(detail,/<div class="vr critical"><div class="vc"><span class="sev critical">CRITICAL<\/span>CVE-2020-0003<span class="cvb critical">9.8<\/span>/);
-hosts={ip:{ip:'192.0.2.1',scan_id:'s',ports:[],vulns:[hostile,...odd]}};
+assert.match(detail,/<span>CVE-2020-0001<\/span><span class="t-unknown">9.8&quot;&gt;&lt;svg onload=alert\(2\)&gt; unknown<\/span>/);
+assert.match(detail,/<span>CVE-2020-0003<\/span><span class="t-critical">9.8 critical<\/span>/);
+hosts={ip:host};
 renderVulnTable();
-const table=nodes.get('vtb').innerHTML;
-assert.doesNotMatch(table,markup);
-assert.match(table,/<span class="sev unknown">UNKNOWN<\/span>/);
-assert.match(table,/<span class="sev critical">CRITICAL<\/span><\/td><td style="font-family:var\(--mono\);color:var\(--red\)">9.8</);
-assert.match(table,/CVE-2020-0002<\/td><td><span class="sev unknown">UNKNOWN<\/span><\/td><td style="font-family:var\(--mono\);color:var\(--text2\)">—</);
+const cell=cve=>nodes.get('vtb').children.find(row=>row.innerHTML.includes(cve)).innerHTML;
+assert.doesNotMatch(nodes.get('vtb').children.map(row=>row.innerHTML).join('')+nodes.get('vuln-detail').innerHTML,markup);
+assert.match(cell('CVE-2020-0001'),/<b class="t-unknown">9.8&quot;&gt;&lt;svg onload=alert\(2\)&gt;<\/b><span class="sr-only">unknown<\/span>/);
+assert.match(cell('CVE-2020-0002'),/<b class="t-unknown">—<\/b><span class="sr-only">unknown<\/span>/);
+assert.match(cell('CVE-2020-0003'),/<b class="t-critical">9.8<\/b><span class="sr-only">critical<\/span>/);
+renderHosts(); activeTab='hosts'; renderSide();
+assert.doesNotMatch(nodes.get('hosts-rows').children[0].innerHTML+nodes.get('expo').innerHTML,markup);
 """)
 
 
@@ -1175,17 +1215,17 @@ def test_severity_filters_match_the_displayed_normalised_severity():
     run_js(HOSTILE_SEVERITY_SCRIPT + r"""
 hosts={ip:{ip:'192.0.2.1',scan_id:'s',ports:[],vulns:[hostile,...odd]}};
 document.getElementById('vuln-sev').value='unknown';
+const table=()=>nodes.get('vtb').children.map(row=>row.innerHTML).join('');
 renderVulnTable();
-const unknown=nodes.get('vtb').innerHTML;
-assert.equal((unknown.match(/<tr>/g)||[]).length,2);
-assert.doesNotMatch(unknown,/CVE-2020-0003/);
+assert.equal(nodes.get('vtb').children.length,2);
+assert.doesNotMatch(table(),/CVE-2020-0003/);
 document.getElementById('vuln-sev').value='critical';
 renderVulnTable();
-assert.match(nodes.get('vtb').innerHTML,/CVE-2020-0003/);
-assert.doesNotMatch(nodes.get('vtb').innerHTML,/CVE-2020-0001|CVE-2020-0002/);
+assert.match(table(),/CVE-2020-0003/);
+assert.doesNotMatch(table(),/CVE-2020-0001|CVE-2020-0002/);
 hosts={ip:{ip:'192.0.2.1',scan_status:'completed',ports:[],vulns:[odd[1]]}};
 renderHosts();
-assert.match(nodes.get('hosts-grid').children[0].innerHTML,/hc-badge vulns/);
+assert.match(nodes.get('hosts-rows').children[0].innerHTML,/<span class="t-critical" title="1 critical">1 critical<\/span>/);
 """)
 
 
@@ -1196,8 +1236,8 @@ hosts={'192.0.2.1':{ip:'192.0.2.1',scan_id:'s',ports:[],vulns:[hostile,...odd]}}
 const html=reportHtml();
 eval(report);
 assert.doesNotMatch(html(),markup);
-assert.match(html(),/<td class="sev-unknown">UNKNOWN<\/td>/);
-assert.match(html(),/<td class="sev-critical">CRITICAL<\/td>/);
+assert.match(html(),/<td class="sev-unknown">unknown<\/td>/);
+assert.match(html(),/<td class="sev-critical">critical<\/td>/);
 assert.match(html(),/9.8&quot;&gt;&lt;svg onload=alert\(2\)&gt;/);
 """)
 
@@ -1209,8 +1249,8 @@ const html=reportHtml();
 fetch=async()=>({ok:true,json:async()=>({hosts:[{ip:'192.0.2.1',ports:[],vulns:[hostile,...odd]}]})});
 await printScan('s');
 assert.doesNotMatch(html(),markup);
-assert.match(html(),/<td class="sev-unknown">UNKNOWN<\/td>/);
-assert.match(html(),/<td class="sev-critical">CRITICAL<\/td>/);
+assert.match(html(),/<td class="sev-unknown">unknown<\/td>/);
+assert.match(html(),/<td class="sev-critical">critical<\/td>/);
 """)
 
 
@@ -1296,7 +1336,7 @@ const urls=[];
 EventSource=function(url){urls.push(url);this.readyState=0;this.close=()=>{this.readyState=2};globalThis.eventSource=this};
 EventSource.CLOSED=2;
 const terminal=()=>document.getElementById('term').children.map(line=>line.innerHTML);
-const message=(id,text,level='info')=>({data:JSON.stringify({id,scan_id:'',level,msg:text,ts:'00:00:00'})});
+const message=(id,text,level='info',fields={})=>({data:JSON.stringify({id,scan_id:'',level,msg:text,ts:'00:00:00',...fields})});
 """
 
 
@@ -1307,18 +1347,18 @@ routes['/api/log']=[{id:101,scan_id:'',level:'info',msg:'first',ts:'00:00:01'},
 await initDashboard();
 assert.equal(terminal().length,1);          // the internal event is not a terminal line
 connectSSE();
-assert.deepEqual(urls,['/api/events?after=102']);
+assert.deepEqual(urls,['/api/events?after=102&lang=en']);
 // A line logged between the history request and the stream opening arrives once, through the stream.
 eventSource.onmessage(message(103,'logged in the gap'));
 assert.equal(terminal().length,2);
 assert.match(terminal()[1],/logged in the gap/);
 // The page re-opening the stream itself (after an HTTP error) resumes after the last line it showed.
 connectSSE();
-assert.equal(urls.at(-1),'/api/events?after=103');
+assert.equal(urls.at(-1),'/api/events?after=103&lang=en');
 // Progress events have no id and do not move the position.
 eventSource.onmessage({data:JSON.stringify({level:'__scan_progress__',scan_id:'x',status:'running',progress:{revision:1}})});
 connectSSE();
-assert.equal(urls.at(-1),'/api/events?after=103');
+assert.equal(urls.at(-1),'/api/events?after=103&lang=en');
 """)
 
 
@@ -1327,7 +1367,7 @@ def test_stream_replays_everything_retained_when_the_history_could_not_be_loaded
 routes['/api/log']=500;
 await initDashboard();
 connectSSE();
-assert.deepEqual(urls,['/api/events?after=0']);
+assert.deepEqual(urls,['/api/events?after=0&lang=en']);
 eventSource.onmessage(message(7,'replayed from the server'));
 assert.match(terminal().at(-1),/replayed from the server/);
 """)
@@ -1381,26 +1421,27 @@ hosts={'192.0.2.1':{ip:'192.0.2.1',scan_id:'s1',vulns:[
   row('CVE-4','low',3,undefined),                      // saved before categories existed: only under All
   row('CVE-5','high',8,['<img src=x>','nope','xss'])]}};  // anything but the fixed words is ignored
 const bar=sel('vuln-cats'), table=sel('vtb');
-const chips=()=>[...bar.innerHTML.matchAll(/data-cat="([^"]*)" aria-pressed="(\w+)">([^<]*)</g)]
-  .map(m=>`${m[1]}|${m[2]==='true'?'*':''}${m[3]}`).join(';');
-const shown=()=>(table.innerHTML.match(/CVE-\d/g)||[]).join(',');
+const chips=()=>[...bar.innerHTML.matchAll(/data-cat="([^"]*)" aria-pressed="(\w+)"><span><span>([^<]*)<\/span> <span class="mu">(\d+)</g)]
+  .map(m=>`${m[1]}|${m[2]==='true'?'*':''}${m[3]} (${m[4]})`).join(';');
+const shown=()=>table.children.map(row=>row.innerHTML.match(/CVE-\d/)[0]).join(',');
 renderVulnTable();
-assert.equal(bar.hidden,false);
+assert.equal(!!sel('p-vcats').hidden,false);
 assert.equal(chips(),'|*All (5);rce|Remote code execution (1);xss|Cross-site scripting (1);info_disclosure|Information disclosure (1);'
   +'dos|Denial of service (2);memory_corruption|Memory corruption (1)');
-assert.match(bar.innerHTML,/more than one category/);
-assert.doesNotMatch(bar.innerHTML+table.innerHTML,/<img|nope/);
+assert.doesNotMatch(bar.innerHTML+table.children.map(row=>row.innerHTML).join('')+sel('vuln-detail').innerHTML,/<img|nope/);
 assert.equal(shown(),'CVE-1,CVE-5,CVE-2,CVE-3,CVE-4');
 
 const focused=[];
-document.querySelector=selector=>({focus(){focused.push(selector)}});
+document.activeElement={dataset:{key:'dos'},closest(){return this}};
+bar.contains=()=>true;
+bar.querySelectorAll=selector=>selector==='[data-key]'?[{dataset:{key:'all'}},{dataset:{key:'dos'},focus(){focused.push('dos')}}]:[];
 const click=cat=>pickVulnCategory({target:{closest:()=>({dataset:{cat}})}});
 click('dos');                                           // one category at a time
 assert.equal(shown(),'CVE-2,CVE-3');
 assert.equal(sel('vuln-cat-status').textContent,'Denial of service: showing 2 of 5 vulnerabilities');   // announced politely
 assert.match(chips(),/dos\|\*Denial of service \(2\)/);
-assert.deepEqual(focused,['#vuln-cats [data-cat="dos"]']);   // the clicked chip keeps the keyboard focus
-assert.match(table.innerHTML,/<span class="cat">Denial of service<\/span>/);
+assert.deepEqual(focused,['dos']);   // the clicked chip keeps the keyboard focus
+assert.match(table.children[0].innerHTML,/>Denial of service<\/span>/);
 
 sel('vuln-sev').value='high';                            // the counts follow the other filters
 renderVulnTable();
@@ -1428,7 +1469,7 @@ assert.equal((report.match(/<td style="white-space:nowrap;">CVE-/g)||[]).length,
 
 hosts={};
 renderVulnTable();
-assert.equal(bar.hidden,true);
+assert.equal(sel('p-vcats').hidden,true);
 assert.equal(bar.innerHTML,'');
 """)
 
@@ -1795,14 +1836,16 @@ Date.now=()=>now;
 const job={id:'aaaaaaaa-1',target:'192.0.2.1',status:'completed',started_at:'2026-10-19T00:00:00Z',finished_at:'2026-10-19T01:00:00Z',config:{}};
 fetch=async url=>({ok:true,json:async()=>url==='/api/scans'?[job]:[]});
 await poll();
-const part=scanCards.get('aaaaaaaa-1');
-assert.equal(part.time.innerHTML,'Finished 1m ago');
-part.actions.innerHTML='untouched';
+const time=nodes.get('scan-time'), actions=nodes.get('scan-actions');
+assert.equal(time.textContent,'Finished 1m ago');
+assert.match(nodes.get('scan-list').children[0].innerHTML,/done 1m ago/);
+actions.innerHTML='untouched';
 now=finished+2*3600000;
 await poll();
-assert.equal(part.time.innerHTML,'Finished 2h ago');
-// The rest of the card did not change, so its buttons keep the focus.
-assert.equal(part.actions.innerHTML,'untouched');
+assert.equal(time.textContent,'Finished 2h ago');
+assert.match(nodes.get('scan-list').children[0].innerHTML,/done 2h ago/);
+// The rest of the scan did not change, so its buttons keep the focus.
+assert.equal(actions.innerHTML,'untouched');
 """)
 
 
@@ -1824,4 +1867,530 @@ release(); await first;
 while(pollBusy) await Promise.resolve();
 assert.equal(scans.a.status,'running');
 assert.equal(requests,2);                  // one extra poll, not one for each request
+""")
+
+
+def test_the_newest_scan_is_shown_first_unless_one_is_running():
+    """A partial scan from yesterday must not take the place of the scan that just finished."""
+    run_js(r"""
+const job=(id,status,started)=>({id,target:'target '+id,status,started_at:started,finished_at:started,config:{}});
+scans={old:job('old','partial','2026-10-18T00:00:00Z'),new:job('new','completed','2026-10-19T00:00:00Z')};
+renderScans();
+assert.equal(nodes.get('scan-title').textContent,'target new');
+scans.live=job('live','running','2026-10-17T00:00:00Z');
+renderScans();
+assert.equal(nodes.get('scan-title').textContent,'target live');
+selectScan('old');                                       // a picked scan stays, whatever starts or ends
+assert.equal(nodes.get('scan-title').textContent,'target old');
+delete scans.live;
+renderScans();
+assert.equal(nodes.get('scan-title').textContent,'target old');
+""")
+
+
+def test_a_running_scan_lists_its_waiting_hosts_after_the_ones_with_results():
+    run_js(r"""
+const done={ip:'192.0.2.9',scan_id:'s',scan_status:'completed',ports:[{port:22,protocol:'tcp',searched:true}],vulns:[]};
+scans={s:{id:'s',target:'192.0.2.0/24',status:'running',started_at:'2026-10-19T00:00:00Z',config:{},host_count:1,
+  waiting:['192.0.2.3','192.0.2.2'],progress:{phase:'port_scan',percent:40,host:'192.0.2.1',targets_total:4,targets_completed:1}}};
+hosts={'192.0.2.9':done};
+renderScans();
+const rows=nodes.get('scans-rows').children, text=i=>rows[i].innerHTML;
+assert.equal(rows.map(row=>row.dataset.id).join(),'192.0.2.1,192.0.2.9,192.0.2.2,192.0.2.3');
+assert.match(text(0),/\[\*\]/); assert.match(text(1),/\[\+\]/); assert.match(text(2),/\[ \]/);
+assert.match(text(1),/no CVEs/);
+assert.doesNotMatch(text(0)+text(2)+text(3),/no CVEs/);
+const more=()=>nodes.get('scans-none').textContent+nodes.get('scans-none').innerHTML;
+assert.equal(more(),'');
+scans.s.progress.targets_completed=0; renderScans();   // the finished host is listed before the count includes it
+assert.equal(more(),'');
+scans.s.progress.targets_total=9; renderScans();
+assert.match(more(),/and 5 more waiting/);
+""")
+
+
+def test_a_service_that_was_not_searched_for_is_not_called_clean():
+    run_js(r"""
+const host=searched=>({ip:'192.0.2.1',scan_status:'completed',lookup_status:'completed',vulns:[],
+  ports:[{port:3306,protocol:'tcp',service:'mysql',searched}]});
+activeTab='hosts';
+const shown=searched=>{hosts={'192.0.2.1':host(searched)};renderHosts();renderSide();
+  return nodes.get('hosts-rows').children[0].innerHTML+nodes.get('det-content').innerHTML+nodes.get('expo').innerHTML};
+assert.doesNotMatch(shown(false).replace(/No CVEs found so far/,''),/no CVEs/i);
+assert.match(shown(false),/not checked/);
+assert.match(shown(true),/no CVEs/);
+""")
+
+
+def test_scanned_text_never_becomes_markup_in_the_panes():
+    """Targets, host names, banners and CVE text come from the network or from a job someone else started."""
+    run_js(r"""
+const evil='<img src=x onerror=alert(1)>"\'>', markup=/<img|"'>/;
+const port={port:80,protocol:'tcp',service:evil,product:evil,version:evil,searched:true};
+const host={ip:evil,scan_id:evil,os:evil,vendor:evil,mac:evil,scan_status:'completed',ports:[port],
+  vulns:[{cve:evil,port:80,protocol:'tcp',severity:evil,cvss:evil,description:evil,keyword:evil,categories:[evil]}]};
+scans={[evil]:{id:evil,target:evil,status:evil,error:evil,started_at:'2026-10-19T00:00:00Z',config:{mode:evil,speed:evil,ports:evil,vulnerability_source:evil},
+  host_count:evil,port_count:evil,vuln_count:evil,progress:{phase:evil,detail:evil,host:evil,percent:evil,targets_total:evil}}};
+hosts={[evil]:host,other:{...host,ip:'192.0.2.7'}}; selIp=evil;       // the same CVE on two hosts
+window.webSecurity={findingsFor:()=>[{id:evil,scan_id:evil,title:evil,label:evil,tone:evil}]};
+addLog(evil,evil,evil,'2026-10-19T00:00:00Z');
+schedules={x:{id:evil,name:evil,target:evil,enabled:true,type:'interval',interval_value:evil,interval_unit:evil}};
+profiles={x:{id:evil,name:evil,description:evil,config:{}}};
+for(const tab of ['scans','hosts']){
+  activeTab=tab;
+  for(hostTab of ['cves','ports','web']){ renderScans(); renderHosts(); renderSide(); check(tab+' '+hostTab); }
+}
+renderVulnTable(); renderSchedules(); renderProfiles(); renderBar(sortedJobs());
+check('the other panes');
+function check(where){
+  for(const [id,el] of nodes){
+    const under=node=>[node.innerHTML,...node.children.flatMap(under)];
+    const html=under(el).join('\n');
+    assert.doesNotMatch(html,markup,where+': '+id);
+  }
+}
+""")
+
+
+def test_keyboard_shortcuts_act_on_the_panes_and_stay_out_of_text_fields():
+    run_js(r"""
+const done=[];
+const pane=id=>({id,dataset:{},hidden:false,classes:new Set(),classList:{contains(name){return pane.active===id&&name==='act'},toggle(){},add(){},remove(){}},
+  querySelector:selector=>selector==='[data-filter]'?null:{setAttribute(){},textContent:''},contains:()=>true,focus(){done.push('focus '+id)},scrollIntoView(){}});
+const panes=['p-new','p-scan'].map(pane);
+document.querySelectorAll=selector=>selector.includes('.tc.active .p')?panes:[];
+document.querySelector=()=>null;                         // no dialog is open
+getComputedStyle=()=>({getPropertyValue:()=>''});
+const press=(key,{field=false,target=null,...event}={})=>{
+  const pressed={key,target:target||{matches:()=>field},preventDefault(){done.push('handled '+key)},...event};
+  listeners.keydown.forEach(handler=>handler(pressed));
+};
+press('2'); assert.deepEqual(done.splice(0),['handled 2','focus p-scan']);
+press('3'); press('x'); assert.deepEqual(done.splice(0),[]);
+press('2',{field:true}); press('2',{ctrlKey:true}); assert.deepEqual(done.splice(0),[]);
+setShortcuts(false);                                     // single-key shortcuts can be switched off
+press('2'); assert.deepEqual(done.splice(0),[]);
+setShortcuts(true);
+press('N'); assert.deepEqual(done.splice(0),['handled N']);        // Caps Lock
+let started=0; startScan=()=>{started+=1};
+let saved=[]; saveProfile=()=>saved.push('profile'); saveSchedule=()=>saved.push('schedule');
+const box=(form,extra={})=>({id:'',tagName:'INPUT',matches:()=>true,closest:selector=>selector==='#'+form?{}:null,...extra});
+press('Enter',{target:box('scan-form',{id:'f-target'})});
+assert.equal(started,1);
+press('Enter',{target:box('profile-form')}); press('Enter',{target:box('schedule-form')});
+assert.deepEqual(saved.splice(0),['profile','schedule']);
+press('Enter',{target:box('profile-form'),repeat:true});           // a key held down saves once
+press('Enter',{target:box('profile-form',{tagName:'BUTTON'})});    // Enter on a button presses that button
+press('Enter',{target:box('settings')});
+assert.deepEqual([started,saved],[1,[]]);
+""")
+
+
+def test_the_status_bar_names_only_the_keys_that_work_here():
+    run_js(r"""
+const parts={}, pane={hidden:false,classList:{contains:name=>name==='act'},querySelector:selector=>parts[selector]||null};
+document.querySelectorAll=selector=>selector.includes('.tc.active .p')?[pane]:[];
+getComputedStyle=()=>({getPropertyValue:()=>''});
+const offered=()=>['hint-filter','hint-zoom'].filter(id=>!nodes.get(id).hidden).join(' ');
+showHints(); assert.equal(offered(),'');                          // the list of settings sections has neither
+let empty=true; parts['[data-filter]']={closest:()=>empty?{}:null};
+showHints(); assert.equal(offered(),'');                          // a list without rows hides its filter
+empty=false; parts['.zm']={};
+updateBadges(); assert.equal(offered(),'hint-filter hint-zoom');  // the first rows came in
+setShortcuts(false); assert.equal(offered(),'');
+""")
+
+
+def test_severity_blocks_shrink_in_proportion_to_the_longest_row():
+    run_js(r"""
+const count=html=>(html.match(/<i /g)||[]).length;
+assert.equal(count(blocks(Array(3).fill('high'),11,true,3)),3);
+assert.equal(count(blocks(Array(120).fill('high'),11,true,120)),11);
+assert.equal(count(blocks(Array(40).fill('high'),11,true,120)),4);
+assert.equal(count(blocks(['high'],11,true,120)),1);      // never nothing for something
+""")
+
+
+def test_every_inline_handler_calls_functions_that_the_page_has():
+    page = (I18N_JS.parent / "index.html").read_text(encoding="utf-8")
+    handlers = sorted(set(re.findall(r'\son[a-z]+="([^"]*)"', page)))
+    assert len(handlers) > 15
+    run_js(f"const handlers={json.dumps(handlers)};" + r"""
+for(const code of handlers){
+  new Function('event',code);                                // a stray character makes this throw
+  for(const [,name] of code.matchAll(/(?<![.\w])([A-Za-z_]\w*)\(/g)) assert.equal(eval('typeof '+name),'function',code);
+}
+""")
+
+
+def test_a_settings_section_opens_alone_on_its_tab():
+    run_js(r"""
+const classes=()=>{const on=new Set();return {on,toggle:(name,yes)=>yes?on.add(name):on.delete(name),add(){},remove(){},contains:()=>false}};
+const button=(data,text='')=>({dataset:data,textContent:text,attributes:{},classList:classes(),querySelector:()=>null,
+  setAttribute(name,value){this.attributes[name]=value},removeAttribute(name){delete this.attributes[name]}});
+const tabs=['scans','settings'].map(tab=>button({tab}));
+const panels=['scans','settings'].map(tab=>({id:'tc-'+tab,classList:classes()}));
+const sections=['account','data'].map(section=>({dataset:{section},hidden:false}));
+const nav=[button({id:'account'},'Dashboard account'),button({id:'data'},'CVE data')];
+document.querySelectorAll=selector=>({'.tab[data-tab]':tabs,'.tc':panels,'.s-section':sections,'#settings-nav [data-id]':nav}[selector]||[]);
+openSettings('data');
+assert.deepEqual(panels.map(p=>p.classList.on.has('active')),[false,true]);
+assert.deepEqual(tabs.map(tab=>tab.attributes['aria-current']),[undefined,'page']);
+assert.deepEqual(sections.map(s=>s.hidden),[true,false]);
+assert.deepEqual(nav.map(b=>b.attributes['aria-pressed']),['false','true']);
+assert.equal(nodes.get('settings-title').textContent,'CVE data');
+switchTab('scans');
+assert.deepEqual(tabs.map(tab=>tab.attributes['aria-current']),['page',undefined]);
+""")
+
+
+def test_a_scan_shows_the_hosts_as_it_saw_them_and_drops_a_late_answer():
+    """/api/hosts holds only the latest observation of an address, which can be that of another scan."""
+    run_js(r"""
+const scan=(id,started)=>({id,target:id,status:'completed',started_at:started,config:{}});
+const seen=(scan_id,os)=>[{ip:'192.0.2.1',scan_id,os,scan_status:'completed',ports:[],vulns:[]}];
+scans={old:scan('old','2026-10-18T00:00:00Z'),new:scan('new','2026-10-19T00:00:00Z')};
+hosts={'192.0.2.1':seen('new','new system')[0]};
+const waiting={};
+fetch=url=>new Promise(resolve=>{waiting[url]=answer=>resolve({ok:!!answer,json:async()=>answer})});
+const flush=async()=>{for(let i=0;i<8;i++) await Promise.resolve()};
+const row=()=>nodes.get('scans-rows').children[0]?.innerHTML||'';
+selectScan('new'); selectScan('old');
+waiting['/api/scans/old/hosts'](seen('old','old system')); await flush();
+assert.match(row(),/old system/);
+waiting['/api/scans/new/hosts'](seen('new','late answer')); await flush();
+assert.match(row(),/old system/);                             // the reader has moved on to the other scan
+// A failed request is made again with the next poll, although nothing else has changed.
+selectScan('new'); waiting['/api/scans/new/hosts'](null); await flush();
+assert.equal(scanHostsFailed,true);
+fetch=async url=>({ok:true,json:async()=>url==='/api/scans'?Object.values(scans):url==='/api/hosts'?Object.values(hosts):seen('new','second try')});
+await poll(); await flush();
+await poll(); await flush();
+assert.match(row(),/second try/);
+""")
+
+
+def test_the_host_table_filters_by_port_and_severity_and_sorts():
+    run_js(r"""
+const vuln=(severity,port)=>({cve:'CVE-2024-0001',severity,cvss:5,port,protocol:'tcp',description:''});
+const host=(ip,ports,vulns=[],protocol='tcp')=>({ip,scan_status:'completed',lookup_status:'completed',vulns,
+  ports:ports.map(port=>({port,protocol,service:'svc',searched:true}))});
+hosts=Object.fromEntries([host('192.0.2.10',[22,2222],[vuln('high',22)]),host('192.0.2.9',[80],[vuln('critical',80)]),
+  host('192.0.2.2',[2222]),host('192.0.2.3',[22],[],'udp')].map(h=>[h.ip,h]));
+activeTab='hosts';
+const listed=()=>{renderHosts();return nodes.get('hosts-rows').children.map(row=>row.dataset.id.split('.')[3]).join()};
+const type=text=>{document.getElementById('hosts-filter').value=text;return listed()};
+assert.equal(listed(),'2,3,9,10');                            // by number, not as text
+views.hosts.sort='sev'; assert.equal(listed(),'9,10,2,3'); views.hosts.sort='ip';
+assert.equal(type(':22'),'3,10');                            // not 2222
+assert.equal(type(':22/tcp'),'10');
+assert.equal(type('cve-2024'),'9,10');
+type(''); views.hosts.sev='critical'; assert.equal(listed(),'9');
+views.hosts.sev='clean'; assert.equal(listed(),'2,3');
+type(':80');                                                 // nothing is left: say so and offer the way back
+assert.match(nodes.get('hosts-none').innerHTML,/data-action="clear-filter"/);
+clearHostFilter(); assert.equal(listed(),'2,3,9,10');
+""")
+
+
+def test_rescan_fills_the_form_with_the_settings_of_the_scan_and_sends_nothing():
+    run_js(r"""
+fetch=()=>{throw new Error('a request was sent')};
+const shown=[]; toast=message=>shown.push(message);
+scans={net:{id:'net',target:'192.0.2.0/24',status:'completed',config:{mode:'evade',speed:1,ports:'22'}},
+  web:{id:'web',target:'https://app.example.test/shop',status:'completed',config:{scan_ports:false,scan_web:true}}};
+hosts={'192.0.2.4':{ip:'192.0.2.4',scan_id:'net',ports:[],vulns:[]},'app.example.test':{ip:'app.example.test',scan_id:'web',ports:[],vulns:[]}};
+activeTab='hosts';
+const field=id=>document.getElementById(id).value;
+rescanHost('192.0.2.4');
+assert.deepEqual([field('f-target'),field('f-mode'),field('f-speed'),field('f-ports')],['192.0.2.4','evade','1','22']);
+assert.equal(document.activeElement,document.getElementById('start-scan'));
+activeTab='hosts';
+rescanHost('app.example.test');
+assert.equal(field('f-target'),'https://app.example.test/shop');
+// A host found by its name keeps it, or web checks would open whatever site its address serves by default.
+scans.net.target='www.example.test'; activeTab='hosts';
+rescanHost('192.0.2.4');
+assert.equal(field('f-target'),'www.example.test');
+// The server hides the values of a query, so the operator has to fill them in before the scan makes sense.
+scans.web.target='https://app.example.test/?q=[REDACTED]'; activeTab='hosts';
+rescanHost('app.example.test');
+assert.equal(document.activeElement,document.getElementById('f-target'));
+assert.equal(shown.length,4);
+""")
+
+
+def test_the_schedule_checkbox_saves_and_goes_back_when_that_fails():
+    run_js(r"""
+let ok=true, sent=[]; toast=()=>{};
+fetch=async(url,options={})=>{ if(options.method==='PUT') sent.push([url,options.body]);
+  return {ok:options.method==='PUT'?ok:true,status:500,json:async()=>options.method==='PUT'?{}:[]} };
+const box={checked:false};
+await toggleSchedule('s 1',box);
+assert.deepEqual(sent,[['/api/schedules/s%201','{"enabled":false}']]);
+assert.deepEqual([box.checked,box.disabled],[false,false]);
+ok=false; box.checked=true;
+await toggleSchedule('s 1',box);
+assert.equal(box.checked,false);
+""")
+
+
+def test_the_end_of_a_scan_is_announced_once_and_again_for_a_repeated_scan():
+    run_js(r"""
+const heard=[], region=document.getElementById('scan-announce');
+let text=''; Object.defineProperty(region,'textContent',{get:()=>text,set(value){text=value;heard.push(value)}});
+const job=(status,id='a')=>({id,target:'192.0.2.1',status,host_count:1,vuln_count:3});
+announceScans([job('running')]); announceScans([job('stopping')]);
+assert.deepEqual(heard,[]);
+announceScans([job('completed')]); announceScans([job('completed')]);
+assert.equal(heard.length,1);
+assert.match(heard[0],/192\.0\.2\.1.*1 host, 3 CVEs/);
+announceScans([job('completed','old')]);                      // finished before this page was opened
+assert.equal(heard.length,1);
+announceScans([job('running','b')]); announceScans([job('completed','b')]);
+assert.equal(heard.length,2);
+assert.notEqual(heard[1],heard[0]);                          // equal text would not be read out again
+""")
+
+
+def test_a_long_log_is_added_in_one_go():
+    """One layout for each line froze the page for half a minute with a full log."""
+    run_js(r"""
+scans={s:{id:'s',target:'t',status:'completed',started_at:'2026-10-19T00:00:00Z',config:{}}};
+const term=document.getElementById('term'), append=term.append;
+let appends=0; term.append=function(...rows){appends+=1;append.apply(this,rows)};
+Object.defineProperty(term,'firstElementChild',{get(){return this.children[0]}});
+addLogLines(Array.from({length:MAX_TERM_LINES+500},(_,i)=>logLine('s','line '+i,'info','2026-10-19T00:00:00Z')));
+assert.equal(appends,1);
+assert.equal(term.children.length,MAX_TERM_LINES);
+assert.equal(logLines.length,MAX_TERM_LINES);
+assert.equal(logLines.at(-1).msg,'line '+(MAX_TERM_LINES+499));
+""")
+
+
+def test_stop_keeps_its_place_and_its_focus_until_the_scan_ends():
+    run_js(r"""
+let requests=0; fetch=async()=>{requests++;return {ok:true,json:async()=>({})}};
+const job={id:'a',target:'192.0.2.0/30',status:'running',started_at:'2026-10-19T00:00:00Z',config:{},progress:{phase:'port_scan',percent:40,targets_total:4,targets_completed:1}};
+scans={a:job};
+renderScans();
+assert.doesNotMatch(nodes.get('scan-actions').innerHTML,/data-action="stop-scan"[^>]*disabled/);
+job.status='stopping';
+renderScans();
+assert.match(nodes.get('scan-actions').innerHTML,/data-action="stop-scan"[^>]* aria-disabled="true"/);
+await stopScan('a');
+assert.equal(requests,0);                                    // it is already on its way
+assert.match(nodes.get('scan-top').innerHTML,/40%/);
+// The button leaves with the end of the scan. The keyboard goes on from the pane it was in.
+const actions=nodes.get('scan-actions'), pane=document.createElement('section'), stop={closest:()=>stop,dataset:{key:'stop-scan'}};
+actions.contains=el=>el===stop; actions.closest=()=>pane;
+document.activeElement=stop;
+job.status='stopped'; job.finished_at='2026-10-19T00:10:00Z';
+renderScans();
+assert.equal(document.activeElement,pane);
+assert.doesNotMatch(nodes.get('scan-top').innerHTML,/40%/);   // that was the stage of one host, not of the scan
+""")
+
+
+def test_a_late_click_on_stop_never_lands_on_a_download():
+    """The buttons stand at the right end, so what follows Stop has to be there from the start."""
+    run_js(r"""
+const job={id:'a',target:'192.0.2.1',status:'running',started_at:'2026-10-19T00:00:00Z',config:{}}, buttons=()=>nodes.get('scan-actions').innerHTML;
+const keys=()=>[...buttons().matchAll(/data-key="([^"]+)"/g)].map(m=>m[1]).join(' ');
+scans={a:job};
+renderScans();
+assert.equal(keys(),'stop-scan print-scan json');
+assert.match(buttons(),/data-key="print-scan"[^>]* aria-disabled="true"/);
+assert.match(buttons(),/data-key="json" role="link" aria-disabled="true"/);
+assert.doesNotMatch(buttons(),/href/);
+let printed=0; printScan=()=>{printed+=1};
+const press=ariaDisabled=>listeners.click.forEach(handler=>handler({target:{closest:selector=>selector==='[data-action]'?{ariaDisabled,dataset:{action:'print-scan',id:'a'}}:null}}));
+press('true'); assert.equal(printed,0);
+press(null); assert.equal(printed,1);
+job.status='stopped'; job.can_resume=true; renderScans();
+assert.equal(keys(),'resume-scan print-scan json');
+assert.match(buttons(),/href="\/api\/scans\/a\/download" download/);
+assert.doesNotMatch(buttons(),/disabled/);
+job.can_resume=false; renderScans();
+assert.equal(keys(),'print-scan json');
+""")
+
+
+def test_a_host_filter_ends_with_the_scan_it_was_set_for():
+    run_js(r"""
+const job=(id,at)=>({id,target:id,status:'completed',started_at:at,config:{}});
+scans={a:job('a','2026-10-19T02:00:00Z'),b:job('b','2026-10-19T01:00:00Z')};
+renderScans();
+document.getElementById('scans-filter').value=':3306/tcp'; views.scans.sev='high';
+renderScans();
+assert.equal(nodes.get('scans-filter').value,':3306/tcp');         // an update of the same scan keeps it
+selectScan('b');
+assert.equal(nodes.get('scans-filter').value,'');
+assert.equal(views.scans.sev,'all');
+""")
+
+
+def test_a_website_scan_opens_its_host_on_the_web_findings():
+    run_js(r"""
+const finding={id:'f',scan_id:'s',title:'CORS policy',label:'high',tone:'high'};
+window.webSecurity={findingsFor:()=>[finding]};
+scans={s:{id:'s',target:'https://shop.example.test/',status:'completed',started_at:'2026-10-19T00:00:00Z',config:{scan_ports:false,scan_web:true}}};
+const site={ip:'shop.example.test',scan_id:'s',ports:[],vulns:[],scan_status:'completed'};
+keepHostSelected([site]);
+assert.equal(selIp,'shop.example.test');
+renderDetail(site);
+const detail=nodes.get('det-content').innerHTML;
+assert.deepEqual([...detail.matchAll(/data-action="host-tab" data-id="(\w+)" aria-pressed="(\w+)"/g)].map(m=>m.slice(1).join(' ')),['web true']);
+assert.match(detail,/CORS policy/);
+""")
+
+
+def test_the_web_tab_of_a_host_never_shows_its_cves():
+    run_js(r"""
+window.webSecurity={findingsFor:()=>[]};
+const host={ip:'192.0.2.1',scan_id:'s',ports:[{port:80,protocol:'tcp',service:'http',product:'nginx',version:'1.18.0'}],
+  vulns:[{cve:'CVE-2021-23017',severity:'high',cvss:7.7,description:'d',port:80}]};
+hostTab='web';
+for(const [status,text] of [['scanning','host.scan_in_progress'],['completed','host.no_web_findings']]){
+  scans={s:{id:'s',target:'192.0.2.1',status:'running',started_at:'2026-10-19T00:00:00Z',config:{scan_web:true}}};
+  renderDetail({...host,scan_status:status});
+  const detail=nodes.get('det-content').innerHTML;
+  assert.ok(detail.includes(window.i18n.t(text)),status);
+  assert.doesNotMatch(detail,/CVE-2021-23017/);
+}
+""")
+
+
+def test_a_chosen_scan_shows_what_it_found_after_a_later_scan_of_the_same_host():
+    """/api/hosts has the latest scan of each host, so a later scan with fewer ports hid the CVEs of the earlier one."""
+    run_js(r"""
+const cve=(name,port)=>({cve:name,severity:'high',cvss:8,description:'d',port,keyword:'k'});
+const job=(id,at,count)=>({id,target:'192.0.2.1',status:'completed',started_at:at,config:{},vuln_count:count});
+scans={wide:job('wide','2026-10-19T00:00:00Z',2),narrow:job('narrow','2026-10-19T01:00:00Z',1),none:job('none','2026-10-19T02:00:00Z',0)};
+hosts={a:{ip:'192.0.2.1',scan_id:'narrow',ports:[],vulns:[cve('CVE-2020-0001',80)]}};
+const asked=[], wide=[{ip:'192.0.2.1',scan_id:'wide',ports:[],vulns:[cve('CVE-2020-0001',80),cve('CVE-2020-0002',8080)]}];
+fetch=async url=>{asked.push(url);return {ok:true,json:async()=>wide}};
+const list=()=>nodes.get('vtb').children.map(row=>row.innerHTML.match(/CVE-[\d-]+/)[0]).join(' ');
+renderVulnTable();
+const choices=[...nodes.get('vuln-scanid').innerHTML.matchAll(/<option value="([^"]*)">([^<]*)/g)].map(m=>m.slice(1));
+assert.deepEqual(choices,[['','Latest per host'],['narrow','192.0.2.1 #narrow'],['wide','192.0.2.1 #wide']]);
+assert.equal(list(),'CVE-2020-0001');
+nodes.get('vuln-scanid').value='wide'; await pickVulnScan();
+assert.deepEqual(asked,['/api/scans/wide/hosts']);
+assert.equal(list(),'CVE-2020-0001 CVE-2020-0002');
+pickVuln(vulnRows.find(row=>row.cve==='CVE-2020-0002').key);
+assert.equal(nodes.get('vuln-title').textContent,'CVE-2020-0002');   // only the earlier scan found it
+assert.match(nodes.get('vuln-detail').innerHTML,/data-key="on 192\.0\.2\.1:8080"/);
+let report=''; window.open=()=>({document:{write(html){report=html},close(){}},print(){}});
+printAllVulns();
+assert.match(report,/CVE-2020-0002/);
+nodes.get('vuln-scanid').value=''; await pickVulnScan();
+assert.equal(asked.length,1);
+assert.equal(list(),'CVE-2020-0001');
+delete scans.wide; nodes.get('vuln-scanid').value='wide';           // a scan that is gone cannot stay chosen
+renderVulnTable();
+assert.equal(nodes.get('vuln-scanid').value,'');
+""")
+
+
+def test_output_times_are_in_the_readers_time_zone():
+    run_js(r"""
+Date.prototype.toTimeString=function(){return new Date(this.getTime()+9*3600e3).toISOString().slice(11,19)+' GMT+0900'};
+assert.equal(logLine('s','line','info','17:11:44').time,'02:11:44');
+""")
+
+
+def test_a_url_target_brings_up_the_choice_of_a_website_scan():
+    run_js(r"""
+let url; nodes.get('scan-form')||document.getElementById('scan-form');
+nodes.get('scan-form').classList.toggle=(name,on)=>{if(name==='url')url=on};
+for(const [target,expected] of [['https://shop.example.test/',true],['HTTP://shop.example.test',true],['shop.example.test',false],['192.0.2.0/24',false],['',false]]){
+  document.getElementById('f-target').value=target; updateNmapPreview();
+  assert.equal(url,expected,target);
+}
+""")
+
+
+def test_an_interval_schedule_that_never_ran_says_when_it_will():
+    run_js(r"""
+const s={id:'s',name:'Every day',target:'192.0.2.1',enabled:true,type:'interval',interval_value:24,interval_unit:'hours',created_at:'2026-10-19T08:00:00Z',last_run:''};
+const row=change=>{schedules={s:{...s,...change}};renderSchedules();return nodes.get('schedules-list').innerHTML};
+const first=at=>'first run '+window.i18n.dateTime(Date.parse(at));
+assert.ok(row({}).includes(first('2026-10-20T08:00:00Z')));
+assert.ok(row({armed_at:'2026-10-25T09:00:00Z'}).includes(first('2026-10-26T09:00:00Z')));
+for(const change of [{enabled:false},{type:'daily',time_utc:'02:00'},{last_run:'2026-10-20T08:00:00Z'},{created_at:''}])
+  assert.ok(!row(change).includes('first run'),JSON.stringify(change));
+""")
+
+
+def test_a_form_without_a_technique_shows_the_one_the_scanner_uses():
+    run_js(r"""
+fillScanForm({}); assert.equal(nodes.get('f-scantech').value,'-sS');
+fillProfileForm({}); assert.equal(nodes.get('pf-scantech').value,'-sS');
+showProfileForm(); assert.equal(nodes.get('pf-scantech').value,'-sS');
+""")
+
+
+def test_dates_follow_the_chosen_language_and_keep_the_regional_form_of_the_browser():
+    run_js(r"""
+const day=new Date(2026,11,29,18,5), shown=lang=>{window.i18n.setLang(lang);return window.i18n.dateTime(day)};
+assert.equal(shown('tr'),day.toLocaleString('tr'));          // the browser is set to English
+assert.equal(shown('en'),day.toLocaleString());
+assert.notEqual(shown('tr'),shown('en'));
+""")
+
+
+def test_the_page_opens_on_the_language_section_after_a_language_change_and_only_then():
+    run_js(r"""
+const ready=()=>listeners.DOMContentLoaded.forEach(handler=>handler());
+const select=document.getElementById('s-language'), opened=[];
+let change, reloads=0;
+select.addEventListener=(type,handler)=>{ assert.equal(type,'change'); change=handler; };
+document.querySelectorAll=selector=>selector==='[data-i18n-lang-select]'?[select]:[];
+window.location.reload=()=>{ reloads++; };
+openSettings=section=>opened.push([section,document.documentElement.lang]);
+ready();
+assert.deepEqual(opened,[]);                 // an ordinary load stays on the first tab
+select.value='tr';
+change();
+assert.equal(reloads,1);
+ready();                                     // what the reloaded page does
+assert.deepEqual(opened,[['language','tr']]);
+assert.equal(document.activeElement,select);
+ready();
+assert.equal(opened.length,1);               // a later reload is an ordinary one again
+sessionStorage.getItem=()=>{ throw new Error('blocked'); };
+ready();
+assert.equal(opened.length,1);
+""")
+
+
+def test_the_output_of_one_host_is_found_in_every_language():
+    run_js(EVENT_SOURCE_SCRIPT + r"""
+renderScans=renderHosts=renderVulnTable=updateBadges=()=>{};
+connectSSE();
+const line=(id,msg,host)=>eventSource.onmessage(message(id,msg,'info',{scan_id:'scan',...(host?{host}:{})}));
+line(1,'[*] 192.0.2.0/30 taraması başlatılıyor');
+line(2,'[*] 192.0.2.1 taranıyor','192.0.2.1');
+line(3,'    ├─ 22/tcp  ssh');
+line(4,'[*] 192.0.2.2 taranıyor','192.0.2.2');
+line(5,'    ├─ 80/tcp  http');
+currentJob=()=>({id:'scan'});
+dockOnly=true; selIp='192.0.2.1';
+assert.deepEqual(dockLines(logLines).map(row=>row.msg),['[*] 192.0.2.1 taranıyor','    ├─ 22/tcp  ssh']);
+""")
+
+
+def test_a_log_left_scrolled_up_is_found_again_at_the_same_line():
+    run_js(r"""
+const term=document.getElementById('term'), dock=document.getElementById('dock');
+const show=(el,on)=>{el.clientHeight=on?200:0};                // the browser gives a hidden element no height
+term.scrollHeight=dock.scrollHeight=1000;
+show(term,true); show(dock,false); term.scrollTop=100; dock.scrollTop=0;
+switchTab('hosts'); assert.equal(term.scrollTop,100);
+show(term,false);
+switchTab('term'); show(term,true); assert.equal(term.scrollTop,100);
+term.scrollTop=800;                                          // back at the end: it follows again
+switchTab('hosts'); show(term,false); term.scrollTop=0; switchTab('term');
+assert.equal(term.scrollTop,1000);
 """)

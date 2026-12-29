@@ -10,6 +10,7 @@ from time import monotonic, sleep
 
 from requests import get
 
+from autopwn_suite import i18n
 from autopwn_suite.cpe_match import find_affected
 from autopwn_suite.text import printable
 from autopwn_suite.vulnerability_categories import categorize, find_weaknesses
@@ -229,7 +230,7 @@ class VulnerabilityLookup:
                 yield from (partial(function, self, item) for item in items)
                 return
         self._advise(log)
-        with ThreadPoolExecutor(LOCAL_WORKERS) as pool:
+        with ThreadPoolExecutor(LOCAL_WORKERS, initializer=i18n.use, initargs=(i18n.current(),)) as pool:
             pending = deque((pool.submit(self._in_worker, function, item), item)
                             for item in islice(items, LOCAL_WORKERS))
             while pending:

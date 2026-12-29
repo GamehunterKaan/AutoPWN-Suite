@@ -75,9 +75,8 @@ below before starting large work.
   (an existing data directory keeps its mode; files from earlier releases are restricted when the dashboard starts) and an option to supply
   integration secrets through environment variables or a file outside the data
   directory instead of the JSON settings.
-- Address the high-impact items in the [accessibility plan](ACCESSIBILITY.md): keyboard-operable
-  tabs and toggles, programmatic labels for all form fields, visible focus indicators
-  and text contrast.
+- Address the remaining items in the [accessibility plan](ACCESSIBILITY.md): a test with a screen
+  reader and with keyboard users, and links that say they open a new window.
 
 ### Q2 2027 (April-June): maintainability and internationalization groundwork
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2022-2026 Kaan Gültekin
+import builtins
 import email
 import email.policy
 import html
@@ -7,6 +8,7 @@ import importlib
 import json
 import re
 import sys
+import threading
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -91,6 +93,7 @@ def test_web_only_runs_without_nmap_and_exports_findings(dashboard):
         wu._register_scan(job)
         wu._run_scan(job)
     assert job.status == "completed"
+    assert "[+] Scan job completed." in [entry["msg"] for entry in wu._log_history]
     assert client.get("/api/web/findings").get_json()[0]["id"] == "finding"
     assert client.get("/api/web/findings/job/finding").get_json()["host"] == "example.com"
     assert job.to_full_dict()["web_findings"][0]["id"] == "finding"
@@ -129,6 +132,26 @@ def test_successful_web_checks_do_not_erase_failed_cve_coverage(dashboard):
     assert host["web_status"] == "completed"
     assert host["lookup_status"] == "partial"
     assert host["scan_status"] == "partial"
+
+
+@pytest.mark.unit
+def test_ports_say_whether_their_service_could_be_searched_for(dashboard):
+    """The page writes "no CVEs" only for a service that was searched for; the reports keep their fields."""
+    wu, client = dashboard
+    nm = MagicMock()
+    nm.all_hosts.return_value = ["192.0.2.1"]
+    nm.__getitem__.return_value = {"addresses": {}, "tcp": {
+        80: {"state": "open", "name": "http", "product": "nginx", "version": "1.0"},
+        3306: {"state": "open", "name": "mysql", "product": "", "version": ""}}}
+    config = wu._profile_config({"skip_discovery": True}) | {"target": "192.0.2.1"}
+    job = wu.ScanJob("job", config["target"], config)
+    with patch.object(wu.shutil, "which", return_value="nmap"), patch("autopwn_suite.scanner.PortScan", return_value=nm), \
+         patch("autopwn_suite.nist_search.searchCVE", return_value=[]), patch.object(wu, "_notify"):
+        wu._register_scan(job)
+        wu._run_scan(job)
+    ports = client.get("/api/scans/job/hosts").get_json()[0]["ports"]
+    assert {port["port"]: port["searched"] for port in ports} == {80: True, 3306: False}
+    assert all("searched" not in port for port in job.to_full_dict()["hosts"][0]["ports"])
 
 
 @pytest.mark.unit
@@ -515,3 +538,156 @@ def test_a_failed_update_hold_check_logs_the_class_of_the_exception_only(dashboa
         wu._scheduler_loop()
     logged_lines(client, caplog)
     assert "Could not check whether an update holds scheduled scans (RuntimeError)" in caplog.text
+
+
+@pytest.fixture
+def turkish_server(dashboard, monkeypatch):
+    """A dashboard whose server was started in Turkish; requests choose their own language with X-App-Language."""
+    monkeypatch.setattr(builtins, "_", builtins._)
+    monkeypatch.setattr(builtins, "ngettext", builtins.ngettext)
+    wu, client = dashboard
+    wu.i18n.install("tr")
+    yield wu, client
+    wu.i18n.use(None)  # the test client answers in this thread
+
+
+@pytest.mark.unit
+def test_scan_output_is_in_the_language_of_the_dashboard_that_started_or_resumed_the_scan(turkish_server):
+    wu, client = turkish_server
+    texts, threads, start = [], [], threading.Thread.start
+    with patch.object(wu, "_run_host_web", side_effect=lambda *_a: texts.append(builtins._("Scan Report"))), \
+         patch.object(wu, "_notify"), \
+         patch.object(threading.Thread, "start", autospec=True, side_effect=lambda t: (threads.append(t), start(t))):
+        def post(path, language, body):
+            headers = {"X-App-Language": language} if language else {}
+            response = client.post(path, json=body, headers=headers)
+            assert response.status_code == 200, response.get_json()
+            threads[-1].join(30)
+            return response.get_json()["scan_id"]
+
+        target = {"target": "https://example.com/", "scan_web": True, "scan_ports": False}
+        for language, text in ((None, "Tarama Raporu"), ("xx", "Tarama Raporu"), ("tr", "Tarama Raporu"), ("en", "Scan Report")):
+            scan_id = post("/api/scan/start", language, target)
+            assert texts.pop() == text and not texts
+        job = wu._scans[scan_id]
+        assert wu._notification_gettext(job.language)("Scan Report") == "Scan Report"
+        job.status = "stopped"
+        job._completed_hosts.clear()
+        post(f"/api/scans/{scan_id}/resume", "tr", {})
+        assert texts == ["Tarama Raporu"]
+
+
+def stream_lines(client, query, count):
+    stream = client.get("/api/events?" + query, buffered=False)
+    try:
+        frames = [next(stream.response).decode() for _ in range(count)]
+    finally:
+        stream.close()
+    return [json.loads(frame.split("data: ", 1)[1])["msg"] for frame in frames]
+
+
+@pytest.mark.unit
+def test_the_output_is_in_the_language_of_the_page_that_reads_it(turkish_server):
+    """Changing the language reloads the page: the lines it already showed come back in the new one."""
+    wu, client = turkish_server
+    wu._log_history.clear()
+    nm = MagicMock()
+    nm.all_hosts.return_value = ["192.0.2.1"]
+    nm.__getitem__.return_value = {"addresses": {}, "tcp": {80: {"state": "open", "name": "http", "product": "nginx", "version": "1.0"}}}
+    job = wu.ScanJob("abcdef0123", "192.0.2.0/30", {"target": "192.0.2.0/30", "vulnerability_source": "online"})
+    job.language = "en"
+    def port_scan(target, log, *_args, **_options):
+        log.logger("info", builtins._("Scanning {target} for open ports ...").format(target=target))
+        return nm
+
+    with patch("shutil.which", return_value="nmap"), patch("autopwn_suite.scanner.PortScan", side_effect=port_scan), \
+         patch("autopwn_suite.scanner.DiscoverHosts", return_value=["192.0.2.1"]), \
+         patch("autopwn_suite.nist_search.searchCVE", side_effect=RuntimeError("no")), patch.object(wu, "_notify"):
+        wu._run_scan(job)
+        wu.i18n.use(None)
+    wu._skip_scheduled_run({"id": "s", "name": "Site"}, wu.N_("web checks are disabled in offline mode."))
+
+    def lines(language):
+        headers = {"X-App-Language": language} if language else {}
+        return [entry["msg"] for entry in client.get("/api/log", headers=headers).get_json() if entry["msg"]]
+
+    english, turkish = lines("en"), lines("tr")
+    assert "[*] Starting scan on 192.0.2.0/30" in english and "[+] 1 host(s) discovered" in english
+    assert "[*] 192.0.2.0/30 taraması başlatılıyor" in turkish and "[+] 1 host keşfedildi" in turkish
+    assert "192.0.2.1 açık portlar için taranıyor ..." in turkish  # a message of the scanner itself
+    assert "[-] CVE arama hatası (nginx 1.0): sorgu başarısız oldu (RuntimeError)." in turkish
+    assert "[+] abcdef01 taraması kısmen tamamlandı." in turkish
+    assert "[*] Zamanlanmış tarama atlandı (Site): web kontrolleri çevrimdışı modda devre dışı." in turkish
+    assert len(english) == len(turkish) > 7
+    assert [line for line in turkish if line in english] == ["    ├─ 80/tcp  http  nginx 1.0"]  # scanned data
+    assert lines(None) == lines("xx") == english  # as it was logged: this scan was started in English
+    assert [entry.get("host") for entry in wu._log_history if "Scanning 192.0.2.1" == entry["msg"][4:]] == ["192.0.2.1"]
+
+    # The same entries over the event stream, which cannot send the header, and a line logged while it is open.
+    everything = [entry["msg"] for entry in client.get("/api/log", headers={"X-App-Language": "tr"}).get_json()]
+    assert stream_lines(client, "after=0&lang=tr", len(everything)) == everything
+    assert [line for line in stream_lines(client, "after=0&lang=xx", len(everything)) if line] == english
+    stream = client.get("/api/events?lang=tr", buffered=False)
+    try:
+        next(stream.response)  # a heartbeat: the stream is subscribed
+        wu._log(job, builtins._("[-] No hosts found."))
+        assert '"msg": "[-] Host bulunamad' in next(stream.response).decode()
+    finally:
+        stream.close()
+
+
+@pytest.mark.unit
+def test_a_web_check_that_was_cut_short_is_recognized_and_shown_in_turkish(turkish_server):
+    """The coverage of a scan is read from the English text of its warnings, so the scan keeps that text."""
+    from requests.exceptions import ConnectionError as Unreachable
+    wu, client = turkish_server
+    wu._log_history.clear()
+    job = web_only_job(wu)
+    job.language = "tr"
+    with patch("autopwn_suite.web.webvuln.scoped_get", side_effect=Unreachable("no")), patch.object(wu, "_notify"):
+        wu._run_scan(job)
+    assert job.status == "partial"
+    assert job.to_dict()["web_coverage"][0]["issues"] == [f"No reachable in-scope web endpoint on {SHOWN_TARGET}."]
+    shown = {language: [entry["msg"] for entry in client.get("/api/log", headers={"X-App-Language": language}).get_json()] for language in ("en", "tr")}
+    assert f"{SHOWN_TARGET} üzerinde kapsam içinde ulaşılabilen bir web uç noktası yok." in shown["tr"]
+    assert f"No reachable in-scope web endpoint on {SHOWN_TARGET}." in shown["en"]
+    assert "hunter2" not in str(shown) and "access_token" not in str(shown)
+
+
+@pytest.mark.unit
+def test_a_scheduled_scan_uses_the_language_of_the_dashboard_that_saved_the_schedule(turkish_server):
+    wu, client = turkish_server
+    english, turkish = {"X-App-Language": "en"}, {"X-App-Language": "tr"}
+    profile = client.post("/api/profiles", json={"name": "Web", "scan_ports": False, "scan_web": True}).get_json()["id"]
+    schedule = client.post("/api/schedules", headers=english, json={
+        "name": "Site", "target": "https://example.com/", "profile_id": profile}).get_json()
+    assert schedule["language"] == "en"
+
+    class Stop(Exception):
+        pass
+
+    def fired():
+        jobs = []
+        with patch.object(wu.time, "sleep", side_effect=[None, Stop]), patch.object(wu, "_should_fire", return_value=True), \
+             patch.object(wu.threading, "Thread", side_effect=lambda target, args, daemon: (jobs.append(args[0]), MagicMock())[1]), \
+             pytest.raises(Stop):
+            wu._scheduler_loop()
+        wu._schedule_jobs.clear()
+        return [job.language for job in jobs]
+
+    assert fired() == ["en"]
+    path = "/api/schedules/" + schedule["id"]
+    assert client.put(path, headers=turkish, json={"name": "Site 2"}).get_json()["language"] == "tr"
+    assert fired() == ["tr"]
+
+
+@pytest.mark.unit
+def test_a_database_update_reports_its_progress_in_the_language_of_the_dashboard_that_started_it(turkish_server):
+    wu, client = turkish_server
+    with patch.object(wu.threading, "Thread") as thread:
+        assert client.post("/api/vulnerability-database/update", headers={"X-App-Language": "en"}).status_code == 202
+    texts = []
+    with patch.object(wu, "update_database", side_effect=lambda *_a: texts.append(builtins._("Vulnerability database ready"))):
+        wu.i18n.use(None)
+        thread.call_args.kwargs["target"](*thread.call_args.kwargs["args"])
+    assert texts == ["Vulnerability database ready"]

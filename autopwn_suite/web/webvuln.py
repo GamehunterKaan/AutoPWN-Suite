@@ -8,6 +8,7 @@ from urllib.parse import urldefrag, urlsplit, urlunsplit
 from requests import get
 from requests.exceptions import RequestException, SSLError
 
+from autopwn_suite.i18n import N_, cleaned
 from autopwn_suite.logger import banner
 from autopwn_suite.nmap_progress import ScanCancelled
 from autopwn_suite.random_user_agent import random_user_agent
@@ -103,7 +104,7 @@ def _execute_webvuln(target, log, console):
             log.logger("warning", _("{target} presented a certificate that could not be verified, so web checks were skipped. "
                                     "Re-run with --insecure-tls only if you trust this target (for example a lab system with a self-signed certificate).").format(target=redact_target(target)))
         else:
-            log.logger("warning", f"No reachable in-scope web endpoint on {redact_target(target)}.")
+            log.logger("warning", N_("No reachable in-scope web endpoint on {target}.").format(target=redact_target(target)))
         return []
     # The banner goes straight to the console, which a CLI scan records into its reports, so it is redacted here.
     banner(f"Testing web application on {redact_target(target_url)} ...", "purple", console)
@@ -161,7 +162,7 @@ def _execute_webvuln(target, log, console):
     remaining = [url for url in testable_urls if any(enabled(name) and not task_done(name, url)
                  for name in ("lfi", "sqli", "boolean_sqli", "xss"))]
     if len(set(remaining) | selected) > controls["max_endpoints"]:
-        log.logger("warning", "Injection endpoint budget reached; coverage is limited.")
+        log.logger("warning", N_("Injection endpoint budget reached; coverage is limited."))
     test_priority_endpoints(testable_urls, controls["max_endpoints"])
     chosen = prioritize_urls(selected, target_url)
     results.extend(critical_checks(target_url, chosen, response, log, console, headers))
@@ -189,8 +190,8 @@ def webvuln(target, log, console, *, controls=None, should_stop=None, progress=N
     context = ScanContext(target, log, controls=controls, should_stop=should_stop, progress=progress, on_finding=on_finding, checkpoint=checkpoint)
     class ScanLog:
         def logger(self, level, message):
-            # Matches the English text of warning and error messages: keep those messages untranslated (docs/INTERNATIONALIZATION.md).
-            message = redact_text(message)
+            # Matches the English text of warning and error messages: mark those messages with N_(), not _() (docs/INTERNATIONALIZATION.md).
+            message = cleaned(message, redact_text)
             coverage_words = ("limited", "incomplete", "budget", "failed", "unable", "unavailable", "not checked", "no reachable", "connection error")
             if level in ("warning", "error") and any(word in str(message).lower() for word in coverage_words):
                 context.problem_revision += 1

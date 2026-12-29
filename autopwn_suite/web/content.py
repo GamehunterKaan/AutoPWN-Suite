@@ -7,6 +7,7 @@ from urllib.parse import unquote, urlsplit
 
 from bs4 import BeautifulSoup, ParserRejectedMarkup
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.findings import emit, finding
 from autopwn_suite.web.http import is_html, parse_html, resolve_url, same_origin
 
@@ -19,7 +20,7 @@ def inspect_content(url, response, console):
     from autopwn_suite.web.runtime import ACTIVE
     current = ACTIVE.get()
     if current and getattr(response, "autopwn_truncated", False):
-        current.issue("Response size limit reached; content coverage is limited.")  # matched by web_ui._resume_web_options: keep English
+        current.issue(N_("Response size limit reached; content coverage is limited."))  # matched by web_ui._resume_web_options: keep English
     results = []
     text = response.text[:100_000]
     path = unquote(urlsplit(url).path).lower()
@@ -55,7 +56,7 @@ def inspect_content(url, response, console):
             except ParserRejectedMarkup:
                 soup = BeautifulSoup("", "html.parser")  # the checks below that read the text still run
                 if current:
-                    current.issue(f"Unable to parse the HTML of {url} for a directory listing; coverage is incomplete.")
+                    current.issue(N_("Unable to parse the HTML of {url} for a directory listing; coverage is incomplete.").format(url=url))
             # Unclosed headings nest, and each one's text covers its whole subtree, so reading every heading is
             # quadratic in the page: read the first few, and only their start.
             heading = " ".join(node.get_text(" ", strip=True)[:500] for node in soup.find_all(["title", "h1"], limit=8))

@@ -30,6 +30,15 @@ there is no Python Nmap wrapper dependency. GitHub Actions dependencies are
 declared in workflow `uses:` entries; review upstream action changes before
 updating them. Release actions are pinned to commit SHAs.
 
+The dashboard ships two unmodified files of the JetBrains Mono font, so that it looks the same on every computer
+and contacts no font service: `JetBrainsMono-Regular.woff2` (SHA-256
+`a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2`) and `JetBrainsMono-Bold.woff2`
+(`c503cc5ec5f8b2c7666b7ecda1adf44bd45f2e6579b2eba0fc292150416588a2`) in `autopwn_suite/web_ui_static/fonts/`. They come
+from `fonts/webfonts/` of `JetBrainsMono-2.304.zip` (`6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf`)
+of the [official 2.304 release](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304). The font is under the
+SIL Open Font License 1.1, which allows distribution with the program; `OFL.txt` beside the files is its text. It is
+data, not a package, so no scanner tracks it: to update it, replace the files from an official release and these hashes.
+
 NVD CVE feeds are application data, not executable dependencies. Explicit database
 updates fetch official HTTPS feeds, check the advertised decompressed SHA-256 and
 size, validate their records, and atomically replace the local SQLite mirror.

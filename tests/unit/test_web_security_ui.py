@@ -112,6 +112,10 @@ const before=calls.length;await window.webSecurity.resume('job');
 assert.equal(nodes.get('scan-resume-dialog').open,true);
 assert.equal(nodes.get('rs-web-limit-max_pages').value,500);
 assert.equal(calls.slice(before).filter(([,opts])=>opts?.method==='POST').length,0);
+nodes.get('rs-web-limit-speed').value='99999';
+await emit('click','',{webAction:'resume-submit'});await flush();       // told in the dialog: a toast is behind it
+assert.match(nodes.get('scan-resume-error').textContent,/must be/);
+assert.equal(calls.slice(before).filter(([,opts])=>opts?.method==='POST').length,0);
 nodes.get('rs-web-limit-speed').value='2';nodes.get('rs-web-limit-request_budget').value='40';
 await emit('click','',{webAction:'resume-submit'});await flush();
 const [url,opts]=calls.find(([url,opts])=>url==='/api/scans/job/resume'&&opts?.method==='POST');
@@ -264,9 +268,10 @@ def test_scan_pdf_includes_web_evidence_and_coverage():
     run_app_js("""
 scans={web:{id:'web',target:'example.test',config:{scan_ports:false},host_count:1}};let html='';
 window.open=()=>({document:{write(value){html=value},close(){}},close(){}});
+window.webSecurity={severityText:value=>value,confidenceText:value=>value,verificationText:value=>value};
 fetch=async()=>({ok:true,json:async()=>({hosts:[{ip:'example.test',ports:[]}],web_findings:[{type:'XSS',severity:'medium',confidence:'candidate',url:'http://example.test/',evidence:'<script>marker</script>',details:{title:'Reflected XSS',remediation:'Encode output'},verification:{status:'reproduced'}}],web_coverage:[{endpoint:'http://example.test/',status:'partial',requests:20,issues:['Budget reached']}]})});
 await printScan('web');assert.match(html,/Web Findings/);assert.match(html,/Encode output/);assert.match(html,/Budget reached/);
-assert.match(html,/&lt;script&gt;/);assert.ok(!html.includes('<script>marker'));assert.match(html,/Port scan was not selected/);
+assert.match(html,/&lt;script&gt;/);assert.ok(!html.includes('<script>marker'));assert.match(html,/Ports were not scanned/);
 """)
 
 
@@ -311,7 +316,6 @@ row.verification={status:'running',summary:'Replaying recorded evidence'};
 await window.webSecurity.refresh();assert.equal(verification.querySelector('details'),null);
 row.verification={status:'not_reproduced',summary:'Second run',observations:[{status:403}]};
 await window.webSecurity.refresh();assert.equal(verification.querySelector('details').open,true);
-await emit('click','',{webAction:'close'});
 await emit('click','',{webAction:'open',scan:'job',id:'finding'});await flush();
 assert.match(verification.innerHTML,/Second run/);assert.equal(verification.querySelector('details').open,false);
 row.id='other';await emit('click','',{webAction:'open',scan:'job',id:'other'});await flush();
@@ -329,4 +333,34 @@ await window.webSecurity.refresh();assert.equal(coverage.querySelector('details'
 coverage.querySelector('details').open=false;responseJobs[0].web_coverage[0].requests=21;
 await window.webSecurity.refresh();assert.equal(coverage.querySelector('details').open,false);
 assert.equal(calls.filter(([,opts])=>opts?.method==='POST').length,0);
+""")
+
+
+LOOK_ALIKES = r"""
+const kind=(id,severity,evidence,extra={})=>({...row,id,severity,evidence,host:'example.test',title:'Response protection advisory',observed_at:'2026-10-19T00:00:00Z',...extra});
+const list=()=>nodes.get('web-findings-list').innerHTML;
+globalThis.timeAgo=at=>'seen '+at;
+"""
+
+
+def test_findings_with_one_title_and_address_are_told_apart_by_evidence_and_scan():
+    run_js(LOOK_ALIKES + r"""
+responseRows.splice(0,1,kind('a','info','No enforced Content-Security-Policy'),kind('b','info','No enforced <b>X-Frame-Options</b>'));
+await window.webSecurity.refresh();
+assert.match(list(),/>No enforced Content-Security-Policy</);
+assert.match(list(),/>No enforced &lt;b&gt;X-Frame-Options&lt;\/b&gt;</);
+assert.doesNotMatch(list(),/seen/);                                // one scan: the age would be the same on every row
+responseRows.push(kind('a','info','No enforced Content-Security-Policy',{scan_id:'job-2',observed_at:'2026-10-20T00:00:00Z'}));
+responseJobs.push({...responseJobs[0],id:'job-2'});
+await window.webSecurity.refresh();
+assert.match(list(),/seen 2026-10-19T00:00:00Z/);
+assert.match(list(),/seen 2026-10-20T00:00:00Z/);
+""")
+
+
+def test_the_web_findings_of_a_host_come_worst_first():
+    run_js(LOOK_ALIKES + r"""
+responseRows.splice(0,1,kind('i','info','e'),kind('l','low','e'),kind('h','high','e'),kind('m','medium','e'));
+await window.webSecurity.refresh();
+assert.equal(window.webSecurity.findingsFor('example.test','').map(f=>f.id).join(''),'hmli');
 """)
