@@ -34,6 +34,7 @@ Variables (standard GNU/packaging conventions):
                      Default: requirements-locked.txt (the lockfile's exact
                      versions, without the update extra)
   SYSTEMDDIR         Directory holding the daemon unit, checked for a service
+                     that runs from APPDIR (then the script needs sudo) or
                      that an earlier release installed. Default:
                      /etc/systemd/system
 USAGE

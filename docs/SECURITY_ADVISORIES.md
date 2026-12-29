@@ -1152,8 +1152,9 @@ release that contains it.
   what root runs, without the `sudo` password. `--daemon-install` refuses such an installation, but it checks
   only when the daemon is installed.
 - Mitigation: upgrade with `sudo bash install.sh` of 2.14.0. If an earlier `install.sh` was run without `sudo` on a
-  machine with the daemon, do this too: it rebuilds the environment as root and takes the directory back.
-  Then check `/opt/autopwn-suite/autopwn-daemon.conf`, or run `sudo autopwn-suite --daemon-install` to write it anew.
+  machine with the daemon, do this too: it rebuilds the environment as root and makes the directory root's again.
+  Files that were put there in the meantime stay, and the service can load them, so remove any that you do not know from
+  `/opt/autopwn-suite`. Then run `sudo autopwn-suite --daemon-install` to write the configuration anew.
 - Source: `install.sh`.
 - Fix: run as a normal user, `install.sh` stops before it changes anything when the daemon's unit names the
   application directory or cannot be read, and asks for `sudo bash install.sh`. Regression:

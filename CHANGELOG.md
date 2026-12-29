@@ -74,7 +74,8 @@ existing release summaries; they do not retroactively claim artifact signing.
 - No security impact: the page asks the same signed-in routes for the same data, at most once more for each resumed
   scan (#252).
 - AUTOPWN-SA-2026-027 (medium): upgrading with `install.sh` without `sudo` gave the files that the root daemon
-  runs to the user who started it. Anyone who did this should run `sudo bash install.sh` of this version.
+  runs to the user who started it. Anyone who did this should run `sudo bash install.sh` of this version and follow the
+  mitigation in the advisory.
 - AUTOPWN-SA-2026-028 (low): `uninstall.sh` left the daemon's configuration, which can hold credentials, in
   `/opt/autopwn-suite` after an installation with `PREFIX` or `APPDIR`.
 - AUTOPWN-SA-2026-029 (low): a package staged with `DESTDIR` could hold the API key, configurations and scan reports of
