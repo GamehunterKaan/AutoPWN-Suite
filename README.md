@@ -194,28 +194,28 @@ Everyone who contributed to AutoPWN Suite.
     <td align="center" valign="top" width="16%"><a href="https://github.com/GamehunterKaan"><img src="https://avatars.githubusercontent.com/u/68380968?s=128" width="64" height="64" alt=""><br><sub><b>Kaan Gültekin</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/autosec-overflow"><img src="https://avatars.githubusercontent.com/u/343241230?s=128" width="64" height="64" alt=""><br><sub><b>autosec-overflow</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/iaacornus"><img src="https://avatars.githubusercontent.com/u/96870156?s=128" width="64" height="64" alt=""><br><sub><b>iaacornus</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/and910805"><img src="https://avatars.githubusercontent.com/u/83979247?s=128" width="64" height="64" alt=""><br><sub><b>Eric Chuang（莊冠霖）</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/and910805"><img src="https://avatars.githubusercontent.com/u/83979247?s=128" width="64" height="64" alt=""><br><sub><b>Eric Chuang</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/xenogamer0"><img src="https://avatars.githubusercontent.com/u/131159111?s=128" width="64" height="64" alt=""><br><sub><b>xenogamer0</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/leo7martins"><img src="https://avatars.githubusercontent.com/u/219400372?s=128" width="64" height="64" alt=""><br><sub><b>leo7martins</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/mgkvibez"><img src="https://avatars.githubusercontent.com/u/198796435?s=128" width="64" height="64" alt=""><br><sub><b>Michael Oogwu</b></sub></a></td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/xenogamer0"><img src="https://avatars.githubusercontent.com/u/131159111?s=128" width="64" height="64" alt=""><br><sub><b>xenogamer0</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/lidabin52-lgtm"><img src="https://avatars.githubusercontent.com/u/289894851?s=128" width="64" height="64" alt=""><br><sub><b>lidabin52-lgtm</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/mgkvibez"><img src="https://avatars.githubusercontent.com/u/198796435?s=128" width="64" height="64" alt=""><br><sub><b>Michael Oogwu</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/GuerinecheMI"><img src="https://avatars.githubusercontent.com/u/68944391?s=128" width="64" height="64" alt=""><br><sub><b>Mohamed Islem Guerineche</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/orshih6"><img src="https://avatars.githubusercontent.com/u/34618353?s=128" width="64" height="64" alt=""><br><sub><b>Бат-Орших</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/ZweeTy23"><img src="https://avatars.githubusercontent.com/u/181164443?s=128" width="64" height="64" alt=""><br><sub><b>JOSE ALBERTO DELGADO CRUZ</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/tlq5l"><img src="https://avatars.githubusercontent.com/u/186405119?s=128" width="64" height="64" alt=""><br><sub><b>tlq5l</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/lidabin52-lgtm"><img src="https://avatars.githubusercontent.com/u/289894851?s=128" width="64" height="64" alt=""><br><sub><b>lidabin52-lgtm</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/omerdeb"><img src="https://avatars.githubusercontent.com/u/347475106?s=128" width="64" height="64" alt=""><br><sub><b>omerdeb</b></sub></a></td>
   </tr>
   <tr>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/omerdeb"><img src="https://avatars.githubusercontent.com/u/347475106?s=128" width="64" height="64" alt=""><br><sub><b>omerdeb</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/codeyevsky"><img src="https://avatars.githubusercontent.com/u/175152758?s=128" width="64" height="64" alt=""><br><sub><b>codeyevsky</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/ZweeTy23"><img src="https://avatars.githubusercontent.com/u/181164443?s=128" width="64" height="64" alt=""><br><sub><b>JOSE ALBERTO DELGADO CRUZ</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/VamikaSinghal"><img src="https://avatars.githubusercontent.com/u/61896668?s=128" width="64" height="64" alt=""><br><sub><b>Vamika Singhal</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/evillogic"><img src="https://avatars.githubusercontent.com/u/12157279?s=128" width="64" height="64" alt=""><br><sub><b>evillogic</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/Goldloli"><img src="https://avatars.githubusercontent.com/u/39011904?s=128" width="64" height="64" alt=""><br><sub><b>小卡塔克</b></sub></a></td>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/eric-glb"><img src="https://avatars.githubusercontent.com/u/89578893?s=128" width="64" height="64" alt=""><br><sub><b>Éric</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/hexadi-dev"><img src="https://avatars.githubusercontent.com/u/241552646?s=128" width="64" height="64" alt=""><br><sub><b>Hex</b></sub></a></td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="16%"><a href="https://github.com/hexadi-dev"><img src="https://avatars.githubusercontent.com/u/241552646?s=128" width="64" height="64" alt=""><br><sub><b>Hex</b></sub></a></td>
+    <td align="center" valign="top" width="16%"><a href="https://github.com/eric-glb"><img src="https://avatars.githubusercontent.com/u/89578893?s=128" width="64" height="64" alt=""><br><sub><b>Éric</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/qarademir"><img src="https://avatars.githubusercontent.com/u/261046371?s=128" width="64" height="64" alt=""><br><sub><b>Emirhan Demir</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/Supposeduck30"><img src="https://avatars.githubusercontent.com/u/173493181?s=128" width="64" height="64" alt=""><br><sub><b>Supposeduck30</b></sub></a></td>
     <td align="center" valign="top" width="16%"><a href="https://github.com/mvanhorn"><img src="https://avatars.githubusercontent.com/u/455140?s=128" width="64" height="64" alt=""><br><sub><b>Matt Van Horn</b></sub></a></td>
