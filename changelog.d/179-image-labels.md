@@ -1,8 +1,8 @@
 ### Functional changes
 
 - The Docker images of new releases carry the labels `org.opencontainers.image.revision` (the source commit) and
-  `org.opencontainers.image.version`. The signature backfill needs them and refused every image since v2.7.0, which had
-  none. The images already published stay as they are and cannot be backfilled (#179).
+  `org.opencontainers.image.version`. The signature backfill needs them, and no image since v2.7.0 had
+  them. The images already published stay as they are and cannot be backfilled (#179).
 
 ### Security changes
 
