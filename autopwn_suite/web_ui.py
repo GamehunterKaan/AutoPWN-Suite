@@ -1040,6 +1040,21 @@ class ScanJob:
         with self._lock:
             return deepcopy(list(self._hosts.values()))
 
+    def host_observations(self) -> list:
+        """What `/api/hosts` needs to choose between the scans of a host, without copying ports and CVEs: for each host
+        its key, address, time, whether a port scan saw it, and its scan and lookup status."""
+        with self._lock:
+            # Only a port scan sets lookup_status. A web-only scan sets observed_at too, but it saw no ports or CVEs.
+            return [(key, host["ip"], host.get("observed_at") or self.finished_at or self.started_at,
+                     "lookup_status" in host or bool(host.get("ports")),
+                     {"scan_id": host.get("scan_id"), "scan_status": host.get("scan_status"),
+                      "lookup_status": host.get("lookup_status", "not_run")})
+                    for key, host in self._hosts.items()]
+
+    def host_copy(self, key: str) -> dict:
+        with self._lock:
+            return deepcopy(self._hosts[key])
+
     def waiting_targets(self) -> list:
         """The targets a running scan has not reached yet, in scan order and redacted like `public_target`."""
         with self._lock:
@@ -2760,25 +2775,23 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         observations = {}
         attempts = {}
         for job in _all_scans():
-            for host in job.hosts_list():
-                # Only a port scan sets lookup_status. A web-only scan sets observed_at too, but it saw no ports or CVEs.
-                actual = "lookup_status" in host or bool(host.get("ports"))
-                host.setdefault("lookup_status", "not_run")
-                timestamp = host.get("observed_at") or job.finished_at or job.started_at
+            for key, ip, timestamp, actual, state in job.host_observations():
                 when = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp()
-                previous = attempts.get(host["ip"])
+                previous = attempts.get(ip)
                 if previous is None or when >= previous[0]:
-                    attempts[host["ip"]] = (when, host)
+                    attempts[ip] = (when, job, key, state)
                 if actual:
-                    previous = observations.get(host["ip"])
+                    previous = observations.get(ip)
                     if previous is None or when >= previous[0]:
-                        observations[host["ip"]] = (when, host)
+                        observations[ip] = (when, job, key, state)
         latest = []
         for ip, attempt in attempts.items():
             observed = observations.get(ip)
-            host = observed[1] if observed else attempt[1]
-            if observed and attempt[0] >= observed[0] and attempt[1]["scan_id"] != host["scan_id"]:
-                host["latest_attempt"] = {key: attempt[1].get(key) for key in ("scan_id", "scan_status", "lookup_status")}
+            _when, job, key, state = observed or attempt
+            host = job.host_copy(key)  # the only copy per address: a host can have hundreds of CVEs
+            host.setdefault("lookup_status", "not_run")
+            if observed and attempt[0] >= observed[0] and attempt[3]["scan_id"] != state["scan_id"]:
+                host["latest_attempt"] = attempt[3]
             latest.append(host)
         return jsonify(latest)
 
