@@ -1170,8 +1170,10 @@ def _report_name(target) -> str:
     return "multihost" if isinstance(target, list) else sub(r"[^A-Za-z0-9._-]", "_", redact_target(target))[:100]
 
 
-def SaveOutput(console, out_type, output_file, output_folder, target, results=None) -> None:
-    """Save the recorded console output, or for `json` and `sarif` the `results` of the scan."""
+def SaveOutput(console, out_type, output_file, output_folder, target, results=None, repeated=False) -> None:
+    """Save the recorded console output, or for `json` and `sarif` the `results` of the scan. A generated name
+    has the time too when the scan is `repeated`, so that a later round of the day keeps the earlier reports."""
+    saved_at = datetime.now().strftime("%Y-%m-%d_%H-%M-%S" if repeated else "%Y-%m-%d")
     if output_file:
         # User provided a path, use it directly
         full_path = output_file
@@ -1179,12 +1181,12 @@ def SaveOutput(console, out_type, output_file, output_folder, target, results=No
         os.makedirs(os.path.dirname(full_path) or '.', exist_ok=True)
     elif output_folder:
         os.makedirs(output_folder, exist_ok=True)
-        full_path = os.path.join(output_folder, f"{datetime.now().strftime('%Y-%m-%d')}_{_report_name(target)}")
+        full_path = os.path.join(output_folder, f"{saved_at}_{_report_name(target)}")
     else:
         # No path provided, create a default one in the 'outputs' directory
         output_dir = "outputs"
         os.makedirs(output_dir, exist_ok=True)
-        full_path = os.path.join(output_dir, f"{datetime.now().strftime('%Y-%m-%d')}_{_report_name(target)}")
+        full_path = os.path.join(output_dir, f"{saved_at}_{_report_name(target)}")
 
     # Ensure the file has the correct extension
     if not full_path.endswith(f".{out_type}"):

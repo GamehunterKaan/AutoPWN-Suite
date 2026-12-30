@@ -156,6 +156,24 @@ class TestSaveOutput:
         assert os.path.basename(saved) == f"2023-10-27_{expected}.txt"
         assert not set(os.path.basename(saved)) & set(':*?"<>|\\/')
 
+    @pytest.mark.parametrize("folder", ["reports", None])
+    @patch("autopwn_suite.utils.datetime")
+    def test_repeated_scans_keep_the_earlier_reports_of_the_day(self, mock_datetime, folder, temp_dir, monkeypatch):
+        from rich.console import Console
+
+        console = Console(record=True, width=60)
+        with monkeypatch.context() as patch_context:
+            patch_context.chdir(temp_dir)
+            for hour in (4, 16):
+                mock_datetime.now.return_value = datetime(2023, 10, 27, hour, 5, 9)
+                console.print(f"round {hour}")
+                SaveOutput(console, "txt", None, folder, "192.0.2.1", None, True)
+
+        saved = {path.name: path.read_text(encoding="utf-8") for path in (temp_dir / (folder or "outputs")).iterdir()}
+        assert sorted(saved) == ["2023-10-27_04-05-09_192.0.2.1.txt", "2023-10-27_16-05-09_192.0.2.1.txt"]
+        assert "round 4" in saved["2023-10-27_04-05-09_192.0.2.1.txt"]
+        assert "round 16" in saved["2023-10-27_16-05-09_192.0.2.1.txt"]
+
     def test_report_with_a_wildcard_target_is_really_written(self, temp_dir, monkeypatch):
         from rich.console import Console
 
