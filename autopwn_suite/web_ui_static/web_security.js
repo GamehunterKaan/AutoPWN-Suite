@@ -144,17 +144,19 @@
     return {scan_web: scanWeb,
       scan_ports: !webOnly, web_options:options, ...(webOnly ? {scan_vulns:false,skip_discovery:true} : {})};
   }
+  // What is wrong with the controls, and the id of the field when it is the value of one; null when nothing is.
   function validateControls(prefix) {
-    if (!catalog) return pending[prefix]?.scan_web ? window.i18n.t('toast.web_controls_not_loaded') : '';
+    if (!catalog) return pending[prefix]?.scan_web ? {message: window.i18n.t('toast.web_controls_not_loaded')} : null;
     const controls = readControls(prefix);
-    if (prefix === 'f' && controls.scan_ports === false && sourceOffline(prefix)) return window.i18n.t('toast.web_only_requires_online');
-    if (!controls.scan_ports && !controls.scan_web) return window.i18n.t('toast.enable_web_for_website_scan');
-    if (!controls.scan_web) return '';
-    if (!Object.values(controls.web_options.checks).some(Boolean)) return window.i18n.t('toast.select_at_least_one_check');
+    if (prefix === 'f' && controls.scan_ports === false && sourceOffline(prefix)) return {message: window.i18n.t('toast.web_only_requires_online')};
+    if (!controls.scan_ports && !controls.scan_web) return {message: window.i18n.t('toast.enable_web_for_website_scan')};
+    if (!controls.scan_web) return null;
+    if (!Object.values(controls.web_options.checks).some(Boolean)) return {message: window.i18n.t('toast.select_at_least_one_check')};
     for (const [key, bounds] of Object.entries(catalog.limits)) {
-      if (!validLimit(controls.web_options[key], bounds)) return window.i18n.t('toast.limit_out_of_range', {label: limitLabel(key), min: bounds[1], max: bounds[2]});
+      if (!validLimit(controls.web_options[key], bounds)) return {field: `${prefix}-web-limit-${key}`,
+        message: window.i18n.t('toast.limit_out_of_range', {label: limitLabel(key), min: bounds[1], max: bounds[2]})};
     }
-    return '';
+    return null;
   }
   function setOffline(value) {
     offline = !!value;

@@ -55,6 +55,10 @@ Only features that exist in the source are listed.
 - Toast messages (confirmations and errors) are announced through a polite live region
   (`role="status"`, `aria-live="polite"`) that is in `index.html` before the first message. A dialog covers it, so the
   resume settings show and announce their errors in the dialog itself.
+- A value that the scan form or the form of a profile or schedule refuses is reported at its field: the message stands
+  below it as `role="alert"`, the field has `aria-invalid` and `aria-describedby` and gets the focus, and all of it goes
+  once the value changes. A field under **All options** is brought into view. An error that belongs to no single field
+  is a toast.
 - Every interactive element shows a `:focus-visible` outline (2 px, accent color, about 10:1; in
   forced-colors mode the system's own color).
 - Text on the dashboard backgrounds is at least 4.7:1: about 14:1 for the main text color, 5.8:1 to 6.8:1 for

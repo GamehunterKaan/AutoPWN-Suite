@@ -26,8 +26,13 @@ const assert = require('node:assert/strict');
 const nodes = new Map();
 const listeners = {};  // what the script registered with document.addEventListener, by event type
 function node() {  // children, parentNode, appendChild, insertBefore, nextSibling and remove behave like the DOM's
+  const attributes = new Map(), handlers = new Map();
   return {value:'', checked:false, hidden:false, innerHTML:'', textContent:'', style:{}, dataset:{}, children:[], parentNode:null,
-    classList:{add(){}, remove(){}, toggle(){}}, addEventListener(){}, querySelectorAll(){return []},
+    classList:{add(){}, remove(){}, toggle(){}}, querySelectorAll(){return []},
+    getAttribute(name){return attributes.get(name) ?? null}, setAttribute(name, value){attributes.set(name, String(value))},
+    removeAttribute(name){attributes.delete(name)}, after(next){this.next = next},
+    addEventListener(type, handler){handlers.set(type, handler)}, emit(type){handlers.get(type)?.()},
+    removeEventListener(type, handler){if (handlers.get(type) === handler) handlers.delete(type)},
     appendChild(child){return this.insertBefore(child, null)},append(...children){children.forEach(child=>this.appendChild(child))},
     insertBefore(child, reference){
       if (child.parentNode) child.remove();
@@ -236,7 +241,6 @@ assert.equal(sent.target,'192.168.1.10');
 
 
 @pytest.mark.parametrize("target,outcome,message,requests", [
-    ("   ", {}, "Please enter a target.", 0),
     ("bad;target", {"body": {"error": "Invalid target"}}, "Invalid target", 1),
     ("192.0.2.1", {"body": {}}, "Failed to start scan.", 1),
     ("192.0.2.1", {"unreachable": "offline"}, "Cannot reach server: offline", 1),
@@ -369,7 +373,7 @@ assert.match(term.children[MAX_TERM_LINES-1].innerHTML,new RegExp('line '+(MAX_T
 """)
 
 
-def test_missing_profile_name_is_reported_as_an_error_toast_without_saving():
+def test_missing_profile_name_is_reported_without_saving():
     run_js("""
 const shown=[];
 toast=(...args)=>{shown.push(args)};
@@ -377,8 +381,90 @@ let requests=0;
 fetch=async()=>{requests++;return {ok:true,json:async()=>({})}};
 document.getElementById('pf-name').value='   ';
 await saveProfile();
-assert.deepEqual(shown,[['Profile name is required',false]]);
+assert.equal(document.getElementById('pf-name').next.textContent,'Profile name is required');
+assert.deepEqual(shown,[]);
 assert.equal(requests,0);
+""")
+
+
+@pytest.mark.parametrize("action,form,values,refused,message", [
+    ("startScan", "f", {"f-target": "  "}, "f-target", "Please enter a target."),
+    ("startScan", "f", {"f-target": "bad;target"}, "f-target", "Invalid target."),
+    ("startScan", "f", {"f-target": "192.0.2.1", "f-ports": "90-10"}, "f-ports", "Ports must be port numbers"),
+    ("startScan", "f", {"f-target": "192.0.2.1", "f-web-limit-timeout": "0"}, "f-web-limit-timeout", "Timeout must be"),
+    ("saveScanFormAsProfile", "f", {"f-ports": "90-10"}, "f-ports", "Ports must be port numbers"),
+    ("saveProfile", "pf", {"pf-name": ""}, "pf-name", "Profile name is required"),
+    ("saveProfile", "pf", {"pf-name": "LAN", "pf-ports": "90-10"}, "pf-ports", "Ports must be port numbers"),
+    ("saveProfile", "pf", {"pf-name": "LAN", "pf-web-limit-timeout": "0"}, "pf-web-limit-timeout", "Timeout must be"),
+    ("saveSchedule", "sf", {"sf-target": ""}, "sf-target", "Target is required."),
+    ("saveSchedule", "sf", {"sf-target": "192.0.2.1", "sf-profile": ""}, "sf-profile", "Please select a profile"),
+])
+def test_a_refused_value_is_reported_at_its_field_until_it_changes(action, form, values, refused, message):
+    run_js(f"const action={action}, values={json.dumps(values)}, refused={json.dumps(refused)}, message={json.dumps(message)};"
+           f"const limit={json.dumps(form + '-web-limit-timeout')};" + """
+const shown=[];
+toast=(...args)=>{shown.push(args)};
+fetch=async()=>({ok:false,status:400,json:async()=>({code:'invalid_target',error:'Invalid target'})});
+window.webSecurity={readControls:()=>({}),
+  validateControls:()=>limit in values ? {field:limit,message:'Timeout must be 1–30.'} : null};
+for (const [id,value] of Object.entries(values)) document.getElementById(id).value=value;
+const field=document.getElementById(refused);
+field.setAttribute('aria-describedby','a-hint');  // what described the field before stays
+for (let attempt=0; attempt<2; attempt++) {
+  document.activeElement=null;
+  const before=field.next;
+  await action();
+  assert.notEqual(field.next,before);             // a new alert, so the second time is announced too
+  assert.ok(field.next.textContent.startsWith(message),field.next.textContent);
+  assert.equal(field.next.getAttribute('role'),'alert');
+  assert.equal(field.next.id,refused+'-error');
+  assert.equal(field.getAttribute('aria-invalid'),'true');
+  assert.equal(field.getAttribute('aria-describedby'),'a-hint '+refused+'-error');
+  assert.equal(document.activeElement,field);
+}
+assert.deepEqual(shown,[]);
+let removed=0;
+field.next.remove=()=>{removed++};
+field.emit('input');
+assert.equal(removed,1);
+assert.equal(field.getAttribute('aria-invalid'),null);
+assert.equal(field.getAttribute('aria-describedby'),'a-hint');
+""")
+
+
+def test_a_field_error_opens_all_options_and_goes_with_the_values_it_was_about():
+    run_js("""
+const shown=[], enlarged=[];
+toast=(...args)=>{shown.push(args)};
+zoomPane=pane=>{enlarged.push(pane)};
+const ports=document.getElementById('f-ports'), pane=document.getElementById('p-new');
+let websiteScan=false;
+ports.getClientRects=()=>[];  // the short form does not show the ports
+ports.closest=selector=>selector==='.p' ? pane : selector==='[hidden]' && websiteScan ? {} : null;
+document.getElementById('f-target').value='192.0.2.1';
+ports.value='90-10';
+await startScan();
+assert.deepEqual(enlarged,[pane]);
+assert.equal(ports.getAttribute('aria-invalid'),'true');
+fillScanForm({ports:'22'});
+assert.equal(ports.getAttribute('aria-invalid'),null);
+// A website scan hides the Nmap fields, enlarged or not, so there is no field to point to.
+websiteScan=true;
+ports.value='90-10';
+await startScan();
+assert.equal(ports.getAttribute('aria-invalid'),null);
+assert.equal(enlarged.length,1);
+assert.equal(shown.length,1);
+assert.match(shown[0][0],/Ports must be port numbers/);
+// The operator opened another tab before the server answered.
+websiteScan=false;
+ports.value='';
+const target=document.getElementById('f-target');
+target.closest=selector=>selector==='.p' ? pane : null;
+fetch=async()=>{ pane.getClientRects=()=>[]; return {ok:false,status:400,json:async()=>({code:'invalid_target',error:'Invalid target'})}; };
+await startScan();
+assert.equal(target.getAttribute('aria-invalid'),null);
+assert.match(shown[1][0],/Invalid target/);
 """)
 
 
@@ -481,8 +567,8 @@ document.getElementById('pf-name').value='Profile';
 document.getElementById('pf-ports').value=ports;
 await saveProfile();
 assert.equal(requests,0);
-assert.equal(shown.length,2);
-for (const [message,ok] of shown) { assert.match(message,/Ports must be port numbers from 1 to 65535/); assert.equal(ok,false); }
+assert.deepEqual(shown,[]);
+for (const id of ['f-ports','pf-ports']) assert.match(document.getElementById(id).next.textContent,/Ports must be port numbers from 1 to 65535/);
 assert.equal(nodes.get('f-target').value,'192.0.2.1');   // the form keeps what was typed
 """)
 

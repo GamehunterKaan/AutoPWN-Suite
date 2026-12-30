@@ -501,6 +501,36 @@ function toast(msg, ok=true){
   _toastTimer = setTimeout(()=>{ el.style.opacity='0'; }, 3000);
 }
 
+// ── Refused form values ───────────────────────────────────────────────────────
+// The message stands below its field and belongs to it (aria-describedby) until the value changes. A message without
+// a field that can be shown (the ports of a website scan, a form on a tab that was left meanwhile) is a toast.
+const fieldErrors = new Map();  // field id → takes its message away
+function clearFieldErrors(form){ for(const [id, clear] of [...fieldErrors]) if(id.startsWith(form + '-')) clear(); }
+function showFieldError(id, message){
+  const field = id ? document.getElementById(id) : null, pane = field?.closest('.p');
+  if(!field || field.closest('[hidden]') || (pane && isHidden(pane))){ toast(message, false); return; }
+  fieldErrors.get(id)?.();
+  if(isHidden(field) && pane) zoomPane(pane);  // one of "All options"
+  const error = document.createElement('p'), described = field.getAttribute('aria-describedby');
+  error.id = id + '-error';
+  error.className = 'field-error';
+  error.setAttribute('role', 'alert');
+  (field.closest('label') || field).after(error);  // inside the label it would become part of the field's name
+  error.textContent = message;
+  field.setAttribute('aria-invalid', 'true');
+  field.setAttribute('aria-describedby', described ? described + ' ' + error.id : error.id);
+  const clear = ()=>{
+    fieldErrors.delete(id);
+    field.removeEventListener('input', clear);
+    error.remove();
+    field.removeAttribute('aria-invalid');
+    if(described) field.setAttribute('aria-describedby', described); else field.removeAttribute('aria-describedby');
+  };
+  field.addEventListener('input', clear);
+  fieldErrors.set(id, clear);
+  field.focus();
+}
+
 // ── Tabs and panes ────────────────────────────────────────────────────────────
 // A log that was left scrolled up is found again where it was; the others show their newest line.
 const following = {term: true, dock: true};
@@ -644,6 +674,7 @@ function loadProfile(){
   if(hasLegacyOptions(config)) toast(window.i18n.t('profile.legacy_loaded'), false);
 }
 function fillScanForm(c){
+  clearFieldErrors('f');
   if(c.mode)       document.getElementById('f-mode').value    = c.mode;
   if(c.speed != null) document.getElementById('f-speed').value = String(c.speed);
   if(c.scan_type !== undefined) document.getElementById('f-scantype').value = c.scan_type || '';
@@ -670,17 +701,19 @@ function refreshProfileSelects(){
 // ── Start scan ────────────────────────────────────────────────────────────────
 // The Terminal tab is rarely the one in view, so a failed start or stop is toasted as well as logged.
 function reportScanError(message){ addLog(null,message,'error'); toast(message,false); }
+function reportTargetError(message){ addLog(null,message,'error'); showFieldError('f-target',message); }
 function reportUnreachable(e){ reportScanError(window.i18n.t('toast.cannot_reach_server',{detail:e.message})); }
 
 let startingScan = false;
 async function startScan(){
   if(startingScan) return;  // the form is only cleared once the server answers, so a second click would start a second scan
   const target = document.getElementById('f-target').value.trim();
-  if(!target){ reportScanError(window.i18n.t('toast.please_enter_target')); return; }
+  clearFieldErrors('f');
+  if(!target){ reportTargetError(window.i18n.t('toast.please_enter_target')); return; }
   const webError = window.webSecurity?.validateControls('f');
-  if(webError){ toast(webError, false); return; }
+  if(webError){ showFieldError(webError.field, webError.message); return; }
   const portsProblem = portsError(document.getElementById('f-ports').value.trim());
-  if(portsProblem){ toast(portsProblem, false); return; }
+  if(portsProblem){ showFieldError('f-ports', portsProblem); return; }
 
   const body = {target, ...scanFormConfig()};
   startingScan = true;
@@ -691,6 +724,7 @@ async function startScan(){
     const r = await fetch('/api/scan/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     // A proxy or crash can answer with an HTML page; that is a server answer, not an unreachable server.
     const d = await r.json().catch(()=>null);
+    if(d?.code === 'invalid_target'){ reportTargetError(window.i18n.tErrorCode(d.code, d.error)); return; }
     if(!r.ok || !d){ reportScanError(d ? window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_to_start_scan')) : window.i18n.t('toast.failed_to_start_scan_http', {status: r.status})); return; }
     document.getElementById('f-target').value='';
     updateNmapPreview();
@@ -738,8 +772,9 @@ function rescanHost(ip){
   toast(window.i18n.t(redacted ? 'toast.rescan_redacted' : 'toast.rescan_ready', {host: ip}), !redacted);
 }
 function saveScanFormAsProfile(){
+  clearFieldErrors('f');
   const portsProblem = portsError(document.getElementById('f-ports').value.trim());
-  if(portsProblem){ toast(portsProblem, false); return; }
+  if(portsProblem){ showFieldError('f-ports', portsProblem); return; }
   const config = scanFormConfig();
   openSettings('profiles');
   showProfileForm();
@@ -1879,6 +1914,7 @@ function renderProfiles(){
     </div>`).join('');
 }
 function showProfileForm(){
+  clearFieldErrors('pf');
   document.getElementById('profile-form').style.display='flex';
   document.getElementById('pf-id').value='';
   document.getElementById('profile-form-title').textContent=window.i18n.t('settings.new_profile');
@@ -1903,6 +1939,7 @@ function showProfileForm(){
 function hideProfileForm(){ document.getElementById('profile-form').style.display='none'; keepFocus('new-profile'); }
 function editProfile(pid){
   const p=profiles[pid]; if(!p) return;
+  clearFieldErrors('pf');
   document.getElementById('profile-form').style.display='flex';
   document.getElementById('profile-form-title').textContent=window.i18n.t('settings.edit_profile');
   document.getElementById('pf-id').value=pid;
@@ -1931,11 +1968,12 @@ function fillProfileForm(c){
 async function saveProfile(){
   const pid=document.getElementById('pf-id').value;
   const name=document.getElementById('pf-name').value.trim();
-  if(!name){ toast(window.i18n.t('toast.profile_name_required'),false); return; }
+  clearFieldErrors('pf');
+  if(!name){ showFieldError('pf-name',window.i18n.t('toast.profile_name_required')); return; }
   const webError = window.webSecurity?.validateControls('pf');
-  if(webError){ toast(webError, false); return; }
+  if(webError){ showFieldError(webError.field, webError.message); return; }
   const portsProblem = portsError(document.getElementById('pf-ports').value.trim());
-  if(portsProblem){ toast(portsProblem, false); return; }
+  if(portsProblem){ showFieldError('pf-ports', portsProblem); return; }
   const body={
     name, description:document.getElementById('pf-desc').value,
     mode:    document.getElementById('pf-mode').value,
@@ -2016,6 +2054,7 @@ function updateScheduleTypeUI(){
   document.getElementById('sf-weekday-wrap').style.display  = t==='weekly'?'':'none';
 }
 function showScheduleForm(){
+  clearFieldErrors('sf');
   document.getElementById('schedule-form').style.display='flex';
   document.getElementById('sf-id').value='';
   document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.new_schedule');
@@ -2034,6 +2073,7 @@ function showScheduleForm(){
 function hideScheduleForm(){ document.getElementById('schedule-form').style.display='none'; keepFocus('new-schedule'); }
 function editSchedule(sid){
   const s=schedules[sid]; if(!s) return;
+  clearFieldErrors('sf');
   document.getElementById('schedule-form').style.display='flex';
   document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.edit_schedule');
   document.getElementById('sf-id').value=sid;
@@ -2052,8 +2092,9 @@ function editSchedule(sid){
 async function saveSchedule(){
   const sid=document.getElementById('sf-id').value;
   const target=document.getElementById('sf-target').value.trim();
-  if(!target){ toast(window.i18n.t('toast.schedule_target_required'),false); return; }
-  if(!document.getElementById('sf-profile').value){ toast(window.i18n.t('toast.schedule_profile_required'),false); return; }
+  clearFieldErrors('sf');
+  if(!target){ showFieldError('sf-target',window.i18n.t('toast.schedule_target_required')); return; }
+  if(!document.getElementById('sf-profile').value){ showFieldError('sf-profile',window.i18n.t('toast.schedule_profile_required')); return; }
   const body={
     name:            document.getElementById('sf-name').value,
     target,
