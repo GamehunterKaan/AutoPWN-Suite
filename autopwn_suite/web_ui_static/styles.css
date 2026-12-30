@@ -157,6 +157,8 @@ select option{background:var(--bg3)}
 .fr{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:0 6px;min-height:36px;color:var(--text2)}
 .fr select{min-height:30px;padding:0 4px;border-color:transparent;border-radius:3px}
 .fr select:hover{border-color:var(--line)}
+:is(input,select)[aria-invalid=true]{border-color:var(--red)}
+.field-error{margin:4px 0 6px;color:var(--red);font:13px/1.55 var(--ui);overflow-wrap:anywhere}
 .ck{display:flex;align-items:flex-start;gap:8px;width:fit-content;padding:4px 0;cursor:pointer}
 .ck:hover{color:var(--accent)}
 .ck>span{min-width:0;overflow-wrap:anywhere}

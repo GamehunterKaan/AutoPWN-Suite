@@ -74,11 +74,11 @@ let saved=window.webSecurity.readControls('f');
 assert.equal(saved.scan_web,true);assert.equal(saved.scan_ports,false);assert.equal(saved.scan_vulns,false);
 assert.equal(nodes.get('f-network-controls').hidden,true);
 assert.equal(saved.web_options.checks.sqli,false);assert.equal(saved.web_options.checks.cors,true);assert.equal(saved.web_options.timeout,7);
-assert.equal(window.webSecurity.validateControls('f'),'');
+assert.equal(window.webSecurity.validateControls('f'),null);
 window.webSecurity.setOffline(true);
 assert.equal(window.webSecurity.readControls('f').scan_web,false);
 assert.equal(nodes.get('f-web-enabled').disabled,true);
-assert.match(window.webSecurity.validateControls('f'),/online source/);
+assert.match(window.webSecurity.validateControls('f').message,/online source/);
 window.webSecurity.setOffline(false);assert.equal(window.webSecurity.readControls('f').scan_web,true);
 nodes.get('f-vuln-source').value='offline';await emit('change','f-vuln-source');
 assert.equal(window.webSecurity.readControls('f').scan_web,false);
@@ -92,7 +92,7 @@ assert.equal(window.webSecurity.readControls('f').web_options.speed,1);
 assert.equal(window.webSecurity.readControls('f').web_options.request_delay_ms,2500);
 window.webSecurity.setControls('pf',{scan_web:true,web_options:{speed:5,request_delay_ms:0}});
 assert.equal(window.webSecurity.readControls('pf').web_options.speed,5);
-assert.equal(window.webSecurity.validateControls('pf'),'');
+assert.equal(window.webSecurity.validateControls('pf'),null);
 assert.match(nodes.get('f-web-controls').innerHTML,/Web speed/);
 assert.match(nodes.get('f-web-controls').innerHTML,/No added delay/);
 """)
@@ -145,13 +145,13 @@ def test_presets_and_limits_reject_empty_or_unbounded_scans():
     run_js("""
 window.webSecurity.setControls('f',{scan_web:true});
 await emit('click','', {webAction:'preset',prefix:'f',preset:'none'});
-assert.match(window.webSecurity.validateControls('f'),/at least one/);
+assert.match(window.webSecurity.validateControls('f').message,/at least one/);
 await emit('click','', {webAction:'preset',prefix:'f',preset:'light'});
 const saved=window.webSecurity.readControls('f');assert.equal(Object.values(saved.web_options.checks).filter(Boolean).length,2);
 assert.equal(saved.web_options.checks.headers,true);assert.equal(saved.web_options.checks.tls,true);
 const [,minimum,maximum]=catalog.limits.request_budget;
-nodes.get('f-web-limit-request_budget').value=String(maximum+1);assert.ok(window.webSecurity.validateControls('f').includes(`${minimum}–${maximum}`));
-nodes.get('f-web-limit-request_budget').value='20.5';assert.ok(window.webSecurity.validateControls('f').includes(`${minimum}–${maximum}`));
+nodes.get('f-web-limit-request_budget').value=String(maximum+1);assert.ok(window.webSecurity.validateControls('f').message.includes(`${minimum}–${maximum}`));
+nodes.get('f-web-limit-request_budget').value='20.5';assert.ok(window.webSecurity.validateControls('f').message.includes(`${minimum}–${maximum}`));
 """)
 
 
@@ -163,14 +163,14 @@ const maximum=catalog.limits.request_budget[2];
 window.webSecurity.setControls(prefix,{scan_web:false,web_options:{timeout:7}});
 for (const wrong of ['',String(maximum+1),'20.5']) {
   nodes.get(prefix+'-web-limit-request_budget').value=wrong;
-  assert.equal(window.webSecurity.validateControls(prefix),'');
+  assert.equal(window.webSecurity.validateControls(prefix),null);
   assert.equal(sent().request_budget,catalog.defaults.request_budget);
 }
 assert.equal(sent().timeout,7);  // a valid limit is kept for the next web scan
 // With web checks on, the wrong limit is still sent as typed and named in the message.
 nodes.get(prefix+'-web-enabled').checked=true;
 assert.equal(sent().request_budget,'20.5');
-assert.notEqual(window.webSecurity.validateControls(prefix),'');
+assert.equal(window.webSecurity.validateControls(prefix).field,prefix+'-web-limit-request_budget');
 """)
 
 
@@ -241,7 +241,7 @@ assert.equal(calls.slice(before).filter(([url])=>url.includes('/poc?')).length,0
 
 def test_scan_and_profile_forms_send_selected_controls_to_backend():
     run_app_js("""
-window.webSecurity={validateControls:()=>'',readControls:()=>({scan_web:true,scan_ports:false,scan_vulns:false,web_options:{timeout:7}}),setControls:(prefix,c)=>{window.loaded=c}};
+window.webSecurity={validateControls:()=>null,readControls:()=>({scan_web:true,scan_ports:false,scan_vulns:false,web_options:{timeout:7}}),setControls:(prefix,c)=>{window.loaded=c}};
 document.getElementById('f-target').value='https://example.test/';let posted;
 fetch=async(url,opts)=>{posted=JSON.parse(opts.body);return {ok:true,json:async()=>({scan_id:'job'})}};
 await startScan();assert.equal(posted.scan_ports,false);assert.equal(posted.scan_vulns,false);assert.equal(posted.web_options.timeout,7);
