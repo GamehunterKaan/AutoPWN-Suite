@@ -32,6 +32,7 @@ from autopwn_suite.credential_files import (
     WEBHOOK_URL,
     CredentialFileError,
     credential_from_environment,
+    read_credential_file,
 )
 from autopwn_suite.report import ReportMail, ReportType
 from autopwn_suite.sarif_report import sarif_log
@@ -876,6 +877,7 @@ def InitArgsConf(args, log) -> None:
                 ("nmapflags", "nmap_flags", "text"),
                 ("speed", "speed", "int"),
                 ("apikey", "api", "text"),
+                ("apikey_file", "api", "credential"),
                 ("auto", "yes_please", "bool"),
                 ("skip_exploit_download", "skip_exploit_download", "bool"),
                 ("skip_discovery", "skip_discovery", "bool"),
@@ -896,11 +898,13 @@ def InitArgsConf(args, log) -> None:
                 ("method", "report", "lower"),
                 ("email", "report_email", "text"),
                 ("email_password", "report_email_password", "text"),
+                ("email_password_file", "report_email_password", "credential"),
                 ("email_to", "report_email_to", "text"),
                 ("email_from", "report_email_from", "text"),
                 ("email_server", "report_email_server", "text"),
                 ("email_port", "report_email_server_port", "int"),
                 ("webhook", "report_webhook", "text"),
+                ("webhook_file", "report_webhook", "credential"),
             ],
             "WEBUI": [
                 ("enabled", "web", "bool"),
@@ -920,6 +924,15 @@ def InitArgsConf(args, log) -> None:
                     value = config.get(section, option)
                     if kind == "lower":
                         value = value.strip().lower()
+                    elif kind == "credential":
+                        if not value.strip():
+                            continue
+                        plain = option.removesuffix("_file")
+                        if config.get(section, plain, fallback="").strip():
+                            raise ValueError(_("Set only one of {option} and {file_option}").format(option=plain, file_option=option))
+                        if attribute in typed_flags:
+                            continue
+                        value = read_credential_file(value.strip())
                 if attribute == "speed" and value not in range(6):
                     raise ValueError(_("speed must be between 0 and 5"))
                 if attribute in ("scan_interval", "host_timeout", "noise_timeout") and value < 0:

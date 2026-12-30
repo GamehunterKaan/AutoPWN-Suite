@@ -10,12 +10,14 @@ import subprocess
 import sys
 from configparser import ConfigParser
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from platform import system
 
 from rich.markup import escape
 
 from autopwn_suite.banners import print_banner
+from autopwn_suite.credential_files import CredentialFileError, read_credential_file
 from autopwn_suite.i18n import resolve_language
 from autopwn_suite.subprocess_env import child_environment
 from autopwn_suite.utils import is_root, read_host_file
@@ -92,6 +94,21 @@ def _get_non_empty_input(console, prompt: str) -> str:
             return user_input
         console.print(_("[red]This field cannot be empty.[/red]"))
 
+def _get_secret(console, prompt: str, allow_empty: bool = False) -> tuple:
+    """Gets a secret, or with "file:" the credential file that holds it, as (option suffix, value). The file is read
+    here once, because the loader exits on one it cannot use, and the service would then restart forever. The path is
+    stored absolute, because the service runs in the install directory."""
+    while True:
+        answer = (console.input if allow_empty else partial(_get_non_empty_input, console))(prompt)
+        if not answer.strip().lower().startswith("file:"):
+            return "", answer
+        path = Path(answer.strip()[len("file:"):].strip()).absolute()
+        try:
+            read_credential_file(path)
+            return "_file", str(path)
+        except CredentialFileError as error:
+            console.print(f"[red]{escape(str(error))}[/red]")
+
 def _get_host_file(console, target: str, daemon: bool) -> str:
     """Gets the host file. The service runs in the install directory and not where the wizard runs, so its
     configuration needs an absolute path. Without a target, a file that is missing, cannot be read or has no targets
@@ -157,7 +174,7 @@ def CreateConfig(console, config_filename="", *, daemon=False):
     if report_choice == "1":
         report_method = 'email'
         report_email = _get_validated_email(console, _("Enter your [cyan]email address[/cyan]: "))
-        report_email_password = _get_non_empty_input(console, _("Enter your [cyan]email password[/cyan]: "))
+        password_suffix, report_email_password = _get_secret(console, _("Enter your [cyan]email password[/cyan], or file:PATH to read it from a credential file: "))
         report_email_to = _get_validated_email(console, _("Enter the email address to [cyan]send the report to[/cyan]: "))
         report_email_from = _get_validated_email(console, _("Enter the email address to [cyan]send from[/cyan] (leave empty to use login email): "), allow_empty=True)
         report_email_server = _get_non_empty_input(console, _("Enter the [cyan]email server[/cyan] to send the report from: "))
@@ -165,7 +182,7 @@ def CreateConfig(console, config_filename="", *, daemon=False):
         console.print(_("[green]Email notifications enabled.[/green]"))
     elif report_choice == "2":
         report_method = 'webhook'
-        report_webhook = _get_non_empty_input(console, _("Enter your [cyan]webhook URL[/cyan]: "))
+        webhook_suffix, report_webhook = _get_secret(console, _("Enter your [cyan]webhook URL[/cyan], or file:PATH to read it from a credential file: "))
         console.print(_("[green]Webhook notifications enabled.[/green]"))
     else: # choice == "3"
         report_method = 'none'
@@ -180,7 +197,7 @@ def CreateConfig(console, config_filename="", *, daemon=False):
         skip_discovery_input = console.input(_("Would you like to [cyan]skip discovery[/cyan]? (y/n) "))
         skip_discovery = skip_discovery_input.lower() == "y"
 
-    api_key = console.input(_("Enter [cyan]API key[/cyan] (Leave empty for none): "))
+    api_key_suffix, api_key = _get_secret(console, _("Enter [cyan]API key[/cyan], or file:PATH to read it from a credential file (Leave empty for none): "), allow_empty=True)
     nmap_flags = console.input(_("Enter [cyan]nmap flags[/cyan] (Leave empty for none): "))
     speed = _get_validated_int(console, _("Enter [cyan]speed[/cyan] (0-5, Leave empty for default): "), default=3, minimum=0, maximum=5)
 
@@ -220,7 +237,7 @@ def CreateConfig(console, config_filename="", *, daemon=False):
         'scan_interval': str(scan_interval),
         'target': target,
         'hostfile': host_file,
-        'apikey': api_key,
+        f'apikey{api_key_suffix}': api_key,
         'scan_type': scan_type,
         'nmapflags': nmap_flags,
         'speed': str(speed),
@@ -236,7 +253,7 @@ def CreateConfig(console, config_filename="", *, daemon=False):
         config['REPORT'] = {
             'method': report_method,
             'email': report_email,
-            'email_password': report_email_password,
+            f'email_password{password_suffix}': report_email_password,
             'email_to': report_email_to,
             'email_from': report_email_from or report_email,
             'email_server': report_email_server,
@@ -245,7 +262,7 @@ def CreateConfig(console, config_filename="", *, daemon=False):
     elif report_method == 'webhook':
         config['REPORT'] = {
             'method': report_method,
-            'webhook': report_webhook
+            f'webhook{webhook_suffix}': report_webhook
         }
 
 
