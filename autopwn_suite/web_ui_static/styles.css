@@ -477,6 +477,11 @@ dialog .prose{margin:10px 0}
 @media(max-width:480px){
   #bar #bar-data,.zm[aria-pressed=false]{display:none}
   .ph .q{padding:0 4px}
+  /* The target of a scan can be a long address. Its title keeps its place in the border, but takes more lines, and the
+     buttons go below it when they do not fit beside it. */
+  #p-scan>.ph{position:relative;top:0;left:0;right:0;flex-wrap:wrap;flex:none;height:auto;min-height:30px;margin:-34px -5px 4px}
+  #p-scan>.ph>h2{overflow:visible;word-break:break-all;white-space:normal}
+  #p-scan>.ph>.x{margin-left:auto}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
