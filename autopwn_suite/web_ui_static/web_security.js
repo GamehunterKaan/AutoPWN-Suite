@@ -266,8 +266,9 @@
     try {
       [rows,jobs] = await Promise.all([json('/api/web/findings'),json('/api/scans')]);
       const filter = $('web-scan-filter'), previous = filter.value;
-      filter.innerHTML = `<option value="">${escape(window.i18n.t('web.all_scans'))}</option>` + jobs.filter(job => job.config?.scan_web || job.web_finding_count).map(job => `<option value="${escape(job.id)}">${escape(job.target)} #${escape(job.id.slice(0,8))}</option>`).join('');
-      filter.value = jobs.some(job => job.id === previous) ? previous : '';
+      draw('web-scan-filter', `<option value="">${escape(window.i18n.t('web.all_scans'))}</option>` + jobs.filter(job => job.config?.scan_web || job.web_finding_count).map(job => `<option value="${escape(job.id)}">${escape(job.target)} #${escape(job.id.slice(0,8))}</option>`).join(''));
+      const kept = jobs.some(job => job.id === previous) ? previous : '';
+      if (filter.value !== kept) filter.value = kept;
       render();
       const updated = selected && rows.find(row => row.id === selected.id && row.scan_id === selected.scan_id);
       if (selected && !detailBusy
@@ -445,8 +446,9 @@
       catalog = await json('/api/web/catalog');
       ['f','pf'].forEach(mount); setOffline(catalog.offline); await refresh();
     } catch (error) { $('web-result-count').textContent = window.i18n.t('toast.could_not_load_web_controls', {detail: error.message}); }
-    setInterval(refresh,5000);
+    setInterval(() => { if (!document.hidden) refresh(); },5000);
   });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && catalog) refresh(); });
   // What the host detail shows about a host, and how it opens one of these findings ("scan id/finding id").
   const findingsFor = (host, scanId) => rows.filter(row => row.host === host && (!scanId || row.scan_id === scanId)).sort(worstFirst)
     .map(row => ({id: row.id, scan_id: row.scan_id, title: row.title || row.type, tone: severity(row.severity), label: severityText(row.severity)}));
