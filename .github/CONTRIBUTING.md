@@ -135,11 +135,9 @@ maintainers label starter issues `good first issue` and `help wanted`.
 
 | Task | Where to start | Skills |
 | --- | --- | --- |
-| Add real `<label>` elements for the scan-form fields that only have a caption `<div>` | `autopwn_suite/web_ui_static/index.html`, gap list in [ACCESSIBILITY.md](../docs/ACCESSIBILITY.md) | HTML |
-| Add a "skip to main content" link and check keyboard tab order | `autopwn_suite/web_ui_static/index.html` | HTML, CSS |
-| Honor `prefers-reduced-motion` for dashboard animations | `autopwn_suite/web_ui_static/styles.css` | CSS |
-| Raise the contrast of the muted `--text3` text color to at least 4.5:1 | `autopwn_suite/web_ui_static/styles.css` | CSS |
-| Announce scan progress and completion to screen readers with a polite live region (not every terminal line) | `autopwn_suite/web_ui_static/app.js` (scan cards), gap list in [ACCESSIBILITY.md](../docs/ACCESSIBILITY.md) | JavaScript |
+| Say in the accessible name of links that open a new window that they do | `index.html`, `app.js` and `web_security.js` in `autopwn_suite/web_ui_static/`, gap list in [ACCESSIBILITY.md](../docs/ACCESSIBILITY.md) | HTML |
+| Mark up the dates of the dashboard with `<time>` elements | `autopwn_suite/web_ui_static/app.js`, gap list in [ACCESSIBILITY.md](../docs/ACCESSIBILITY.md) | JavaScript |
+| Test the dashboard with a screen reader or at 200% zoom and record the results | [ACCESSIBILITY.md](../docs/ACCESSIBILITY.md) | A screen reader |
 | Add tests for the uncovered lines of `autopwn_suite/random_user_agent.py` (error and empty-file paths) | `tests/unit/`, `python -m pytest --cov=autopwn_suite.random_user_agent` | Python, pytest |
 | Add tests for the uncovered branches of `autopwn_suite/nist_search.py` | `tests/unit/test_nist_search.py` | Python, pytest |
 | Improve an unclear error message or help text in `autopwn_suite/utils.py` (`cli()`), keeping the existing wording style | `autopwn_suite/utils.py` | Python |

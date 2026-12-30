@@ -9,6 +9,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 from requests import get
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.random_user_agent import random_user_agent
 from autopwn_suite.web.content import inspect_content
 from autopwn_suite.web.findings import emit, finding
@@ -57,7 +58,7 @@ def dirbust(target_url, console, log):
                 dirs = [path for path in dirs if (enabled("exposed_files") and any(part in path for part in sensitive[:7]))
                         or (enabled("errors") and any(part in path for part in sensitive[7:]))]
     except OSError:
-        log.logger("error", "Web discovery database not found.")
+        log.logger("error", N_("Web discovery database not found."))
         return []
     dirs = [path for path in dirs if not task_done("directory", f"{target_url}{path}")]
     if not dirs:
@@ -69,11 +70,11 @@ def dirbust(target_url, console, log):
             url = f"{target_url}__autopwn_missing_{token_hex(12)}{suffix}"
             controls.append((url, bounded_request(get, url, headers=headers, timeout=10, allow_redirects=False)))
     except RequestException:
-        log.logger("error", "Directory baseline request failed.")
-        log.logger("warning", "Directory discovery skipped: unable to establish a missing-path baseline.")
+        log.logger("error", N_("Directory baseline request failed."))
+        log.logger("warning", N_("Directory discovery skipped: unable to establish a missing-path baseline."))
         return []
     if any(response.autopwn_truncated for _, response in controls):
-        log.logger("warning", "Directory baseline incomplete: response size limit reached.")
+        log.logger("warning", N_("Directory baseline incomplete: response size limit reached."))
         return []
     found = []
     # Missing paths can reveal a detailed framework error even without a hit.
@@ -83,7 +84,7 @@ def dirbust(target_url, console, log):
         try:
             response = bounded_request(get, test_url, headers=headers, timeout=10, allow_redirects=False)
         except RequestException:
-            log.logger("error", f"Directory discovery request failed on {test_url}.")
+            log.logger("error", N_("Directory discovery request failed on {url}.").format(url=test_url))
             return found
         if response.status_code >= 500:
             found.extend(inspect_content(test_url, response, console))
@@ -107,7 +108,7 @@ def dirbust(target_url, console, log):
                     canonical = bounded_request(get, destination, headers=headers, timeout=10, allow_redirects=False)
                     found.extend(inspect_content(destination, canonical, console))
             except (RequestException, ValueError):
-                log.logger("warning", f"Directory content check incomplete on {test_url}.")
+                log.logger("warning", N_("Directory content check incomplete on {url}.").format(url=test_url))
         return found
 
     for directory in dirs:

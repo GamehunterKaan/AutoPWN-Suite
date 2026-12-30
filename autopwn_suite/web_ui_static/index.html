@@ -7,549 +7,672 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>AutoPWN Suite</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+<link rel="preload" href="/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-zoom" viewBox="0 0 13 13"><path d="M8 1.5h3.5V5M5 11.5H1.5V8M11.5 1.5 7.8 5.2M1.5 11.5l3.7-3.7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+</svg>
+<a class="skip" href="#main" data-i18n="nav.skip">Skip to main content</a>
 <div id="app">
 
 <!-- ── Header ── -->
 <header id="hdr">
-  <div class="logo">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-    </svg>
-    AutoPWN <span class="logo-sub">SUITE</span>
-  </div>
-  <div class="sp"></div>
-  <div id="scan-counter"><span data-i18n="hdr.scan_counter">Active scans:</span> <span id="active-count">0</span></div>
-  <span id="auth-username"></span>
-  <button class="btn btn-ghost btn-sm" id="auth-logout" type="button" data-i18n="hdr.sign_out">Sign out</button>
+  <h1 class="logo">
+    <img src="/favicon.ico" width="44" height="44" alt="">
+    AutoPWN Suite
+  </h1>
+  <nav id="tabs" aria-label="Sections" data-i18n-aria-label="nav.sections">
+    <button type="button" class="tab active" data-tab="scans" aria-current="page" onclick="switchTab('scans')"><span data-i18n="nav.active_scans">Active scans</span> <span class="tab-badge" id="badge-scans">0</span></button>
+    <button type="button" class="tab" data-tab="hosts" onclick="switchTab('hosts')"><span data-i18n="nav.hosts">Hosts</span> <span class="tab-badge" id="badge-hosts">0</span></button>
+    <button type="button" class="tab" data-tab="vulns" onclick="switchTab('vulns')"><span data-i18n="nav.vulns">Vulnerabilities</span> <span class="tab-badge" id="badge-vulns">0</span></button>
+    <button type="button" class="tab" data-tab="web" id="web-tab-button" onclick="switchTab('web')"><span data-i18n="nav.web">Web security</span> <span class="tab-badge" id="badge-web">0</span></button>
+    <button type="button" class="tab" data-tab="term" onclick="switchTab('term')"><span data-i18n="nav.terminal">Terminal</span></button>
+    <button type="button" class="tab" data-tab="settings" onclick="switchTab('settings')"><span data-i18n="nav.settings">Settings</span> <span class="tab-badge dot" id="badge-settings"><span class="sr-only" data-i18n="nav.update_badge">Update</span></span></button>
+  </nav>
+  <span class="xs">
+    <span id="auth-username" class="mu"></span>
+    <button class="tab" id="auth-logout" type="button" data-i18n="hdr.sign_out">Sign out</button>
+  </span>
 </header>
 
-<!-- ── Left panel ── -->
-<aside id="left">
-  <div class="phdr">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-    <span class="hl" data-i18n="scan.new">New Scan</span>
-  </div>
-  <div id="scan-form">
-    <div>
-      <div class="fl" data-i18n="scan.target">Target</div>
-      <input type="text" id="f-target" placeholder="192.168.1.0/24 or 10.0.0.1" data-i18n-placeholder="scan.target_placeholder_network" oninput="updateNmapPreview()"/>
-    </div>
-    <div>
-      <div class="fl" data-i18n="scan.profile">Profile</div>
-      <select id="f-profile" onchange="loadProfile()">
-        <option value="" data-i18n="settings.no_profile_placeholder">— No profile —</option>
-      </select>
-    </div>
-    <div id="f-web-controls" class="web-control-mount"></div>
-    <div>
-      <div class="fl" data-i18n="scan.vuln_source">Vulnerability data</div>
-      <select id="f-vuln-source">
-        <option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option>
-        <option value="online" data-i18n="scan.vuln_online">Online NIST only</option>
-        <option value="offline" data-i18n="scan.vuln_offline">Offline local database</option>
-      </select>
-    </div>
-    <div id="f-network-controls" class="web-network-controls">
-    <div class="row2">
-      <div><div class="fl" data-i18n="scan.mode">Mode</div>
-        <select id="f-mode" onchange="updateNmapPreview()">
-          <option value="normal" data-i18n="scan.mode_normal">Normal</option>
-          <option value="evade" data-i18n="scan.mode_evade">Evasion</option>
-          <option value="noise" data-i18n="scan.mode_noise">Noise</option>
-        </select>
-      </div>
-      <div><div class="fl" data-i18n="scan.speed">Speed</div>
-        <select id="f-speed" aria-describedby="f-timeout-hint" onchange="adjustTimeout('f');updateNmapPreview()">
-          <option value="0" data-i18n="scan.speed_0">0 – Paranoid</option>
-          <option value="1" data-i18n="scan.speed_1">1 – Sneaky</option>
-          <option value="2" data-i18n="scan.speed_2">2 – Polite</option>
-          <option value="3" selected data-i18n="scan.speed_3">3 – Normal</option>
-          <option value="4" data-i18n="scan.speed_4">4 – Aggressive</option>
-          <option value="5" data-i18n="scan.speed_5">5 – Insane</option>
-        </select>
-      </div>
-    </div>
-    <div id="f-timeout-hint" class="s-row-hint timeout-hint" role="status"><span id="f-timeout-hint-text" hidden></span></div>
-    <div id="adv-toggle" onclick="toggleAdv()">
-      <svg id="adv-arr" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-      <span data-i18n="scan.advanced">Advanced Options</span>
-    </div>
-    <div id="adv-body">
-      <div class="row2">
-        <div><div class="fl" data-i18n="scan.scan_type">Scan Type</div>
-          <select id="f-scantype" onchange="updateNmapPreview()">
-            <option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option>
-          </select>
-        </div>
-        <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div>
-          <input type="number" id="f-timeout" placeholder="240" min="1" aria-describedby="f-timeout-hint" oninput="updateNmapPreview()"/>
-        </div>
-      </div>
-      <div class="row2">
-        <div><div class="fl" data-i18n="scan.scan_technique">Scan Technique</div>
-          <select id="f-scantech" onchange="updateNmapPreview()">
-            <option value="-sS" selected data-i18n="scan.tech_syn">TCP SYN (-sS)</option>
-            <option value="-sT" data-i18n="scan.tech_connect">TCP Connect (-sT)</option>
-            <option value="-sA" data-i18n="scan.tech_ack">TCP ACK (-sA)</option>
-            <option value="-sW" data-i18n="scan.tech_window">TCP Window (-sW)</option>
-            <option value="-sM" data-i18n="scan.tech_maimon">TCP Maimon (-sM)</option>
-            <option value="-sU" data-i18n="scan.tech_udp">UDP Scan (-sU)</option>
-            <option value="-sN" data-i18n="scan.tech_null">TCP Null (-sN)</option>
-            <option value="-sF" data-i18n="scan.tech_fin">TCP FIN (-sF)</option>
-            <option value="-sX" data-i18n="scan.tech_xmas">TCP Xmas (-sX)</option>
-          </select>
-        </div>
-        <div><div class="fl" data-i18n="scan.ports">Ports</div>
-          <input type="text" id="f-ports" placeholder="e.g. 22,80,1-1000" oninput="adjustTimeout('f');updateNmapPreview()"/>
-        </div>
-      </div>
-      <div class="row2">
-        <div><div class="fl" data-i18n="scan.version_intensity">Version Intensity</div>
-          <input type="number" id="f-vint" min="0" max="9" placeholder="0-9" oninput="updateNmapPreview()"/>
-        </div>
-        <div style="display:flex;align-items:flex-end;padding-bottom:7px;">
-          <div class="chk-row"><input type="checkbox" id="f-os" onchange="updateNmapPreview()"/><label for="f-os" data-i18n="scan.os_detection">OS Detection</label></div>
-        </div>
-      </div>
-      <div class="chk-row"><input type="checkbox" id="f-skipd"/><label for="f-skipd" data-i18n="scan.skip_discovery">Skip host discovery</label></div>
-      <div class="chk-row"><input type="checkbox" id="f-vulns" checked/><label for="f-vulns" data-i18n="scan.search_vulns">Search vulnerabilities (NIST)</label></div>
-      <div><div class="fl" data-i18n="scan.nmap_preview">Nmap Command Preview</div>
-        <textarea id="f-nmap-preview" readonly rows="3" style="background:var(--bg3);color:var(--accent);cursor:not-allowed;resize:vertical;" title="Generated Nmap Command"></textarea>
-      </div>
-    </div>
-    </div>
-    <button class="btn btn-primary" id="start-scan" onclick="startScan()" style="width:100%">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      <span data-i18n="scan.start">Start Scan</span>
-    </button>
-  </div>
-  <div class="left-footer">
-    <div class="left-footer-links">
-      <a href="https://github.com/GamehunterKaan/AutoPWN-Suite" target="_blank" title="GitHub">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
-      </a>
-      <a href="https://kaangultekin.net/projects/autopwn-suite/" target="_blank" title="Wiki">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-      </a>
-      <a href="https://kaangultekin.net/" target="_blank" title="Website">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-      </a>
-    </div>
-    <div class="version" id="app-version"></div>
-  </div>
-</aside>
+<main id="main" tabindex="-1">
 
-<!-- ── Main ── -->
-<main id="main">
-  <div id="tabs">
-    <div class="tab active" onclick="switchTab('scans',this)"><span data-i18n="nav.active_scans">Active Scans</span> <span class="tab-badge" id="badge-scans">0</span></div>
-    <div class="tab" onclick="switchTab('hosts',this)"><span data-i18n="nav.hosts">Discovered Hosts</span> <span class="tab-badge" id="badge-hosts">0</span></div>
-    <div class="tab" onclick="switchTab('vulns',this)"><span data-i18n="nav.vulns">Vulnerabilities</span> <span class="tab-badge" id="badge-vulns">0</span></div>
-    <button class="tab" id="web-tab-button" onclick="switchTab('web',this)"><span data-i18n="nav.web">Web Security</span> <span class="tab-badge" id="badge-web">0</span></button>
-    <div class="tab" onclick="switchTab('term',this)" data-i18n="nav.terminal">Terminal</div>
-    <div class="tab" onclick="switchTab('settings',this)"><span data-i18n="nav.settings">Settings</span> <span class="tab-badge" id="badge-settings" data-i18n="nav.update_badge">Update</span></div>
-  </div>
-
-  <!-- Active Scans -->
+  <!-- ── Active scans ── -->
   <div id="tc-scans" class="tc active">
-    <div class="empty-state" id="scans-empty">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-      <span data-i18n="scans.empty">No scans yet.</span><br><span data-i18n="scans.empty_hint">Configure a target on the left and click Start Scan.</span>
-    </div>
-  </div>
-
-  <!-- Discovered Hosts -->
-  <div id="tc-hosts" class="tc">
-    <div class="filter-bar" id="hosts-action-bar" style="display:none; justify-content:flex-end; padding-bottom:14px; border-bottom:1px solid var(--border); background:var(--bg2);">
-      <button class="btn btn-ghost" style="flex:0 0 auto; min-width:auto; padding:7px 14px;" onclick="printAllHosts()" title="Export all hosts to PDF" data-i18n-title="host.export_all_pdf">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        <span data-i18n="host.export_all_pdf_btn">Export All PDF</span>
-      </button>
-    </div>
-    <div id="hosts-grid"></div>
-    <div class="empty-state" id="hosts-empty">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-      <span data-i18n="host.empty">No hosts discovered yet.</span>
-    </div>
-  </div>
-
-  <!-- Vulnerabilities -->
-  <div id="tc-vulns" class="tc">
-    <div class="filter-bar">
-      <input type="text" id="vuln-search" placeholder="Search CVE, desc, keyword..." data-i18n-placeholder="vuln.search_placeholder" oninput="renderVulnTable()"/>
-      <select id="vuln-host" onchange="renderVulnTable()"><option value="" data-i18n="vuln.all_hosts">All Hosts</option></select>
-      <select id="vuln-scanid" onchange="renderVulnTable()"><option value="" data-i18n="vuln.all_scans">All Scans</option></select>
-      <select id="vuln-sev" onchange="renderVulnTable()">
-        <option value="" data-i18n="vuln.all_severities">All Severities</option>
-        <option value="critical" data-i18n="vuln.critical">Critical</option>
-        <option value="high" data-i18n="vuln.high">High</option>
-        <option value="medium" data-i18n="vuln.medium">Medium</option>
-        <option value="low" data-i18n="vuln.low">Low</option>
-        <option value="unknown" data-i18n="vuln.unknown">Unknown</option>
-      </select>
-      <button class="btn btn-ghost" style="flex:0 0 auto; min-width:auto; padding:7px 14px;" onclick="printAllVulns()" title="Export filtered vulnerabilities to PDF" data-i18n-title="vuln.export_pdf_title">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        <span data-i18n="vuln.export_pdf">Export PDF</span>
-      </button>
-    </div>
-    <div id="vuln-cats" class="cat-bar" role="group" aria-label="Vulnerability categories" data-i18n-aria-label="vuln.categories_label" onclick="pickVulnCategory(event)" hidden></div>
-    <div id="vuln-cat-status" class="sr-only" role="status" aria-live="polite"></div>
-    <div id="vtw">
-      <table>
-        <thead><tr><th data-i18n="vuln.col_cve">CVE</th><th data-i18n="vuln.col_severity">Severity</th><th data-i18n="vuln.col_cvss">CVSS</th><th data-i18n="vuln.col_host">Host</th><th data-i18n="vuln.col_keyword">Keyword</th><th data-i18n="vuln.col_category">Category</th><th data-i18n="vuln.col_description">Description</th></tr></thead>
-        <tbody id="vtb"><tr><td colspan="7" style="text-align:center;color:var(--text3);padding:40px;font-family:var(--mono);font-size:12px" data-i18n="vuln.empty">No vulnerabilities found yet.</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Terminal -->
-  <section id="tc-web" class="tc" aria-label="Web security findings">
-    <div class="web-page">
-      <div class="web-page-heading"><div><div class="web-eyebrow" data-i18n="web.eyebrow">Application security</div><h1 data-i18n="web.title">Web Security</h1><p data-i18n="web.subtitle">Findings, evidence and verification in one place.</p></div>
-        <button class="btn btn-ghost btn-sm" data-web-action="export" data-i18n="web.export_report">Export report</button></div>
-      <div id="web-offline-note" class="web-notice" hidden data-i18n="web.offline_note">Offline mode: web scans and verification are disabled. Existing reports and PoCs remain available.</div>
-      <div id="web-summary" class="web-summary"></div>
-      <div class="web-filter-bar">
-        <label class="web-search"><span class="sr-only" data-i18n="web.search_label">Search web findings</span><input id="web-search" type="text" placeholder="Search finding, endpoint or parameter…" data-i18n-placeholder="web.search_placeholder"></label>
-        <label><span class="sr-only" data-i18n="web.filter_confidence">Filter confidence</span><select id="web-confidence"><option value="" data-i18n="web.all_findings">All findings</option><option value="candidate" data-i18n="web.candidates">Candidates</option><option value="advisory" data-i18n="web.advisories">Advisories</option><option value="observation" data-i18n="web.observations">Observations</option></select></label>
-        <label><span class="sr-only" data-i18n="web.filter_severity">Filter severity</span><select id="web-severity"><option value="" data-i18n="web.all_severities">All severities</option><option value="high" data-i18n="web.high">High</option><option value="medium" data-i18n="web.medium">Medium</option><option value="low" data-i18n="web.low">Low</option><option value="info" data-i18n="web.info">Info</option></select></label>
-        <label><span class="sr-only" data-i18n="web.filter_scan">Filter scan</span><select id="web-scan-filter"><option value="" data-i18n="web.all_scans">All scans</option></select></label>
-      </div>
-      <div id="web-coverage" class="web-coverage"></div>
-      <div class="web-list-heading"><span id="web-result-count">0 findings</span><span data-i18n="web.select_to_inspect">Select a finding to inspect its evidence</span></div>
-      <div id="web-findings-list" class="web-findings-list"></div>
-      <div id="web-empty" class="web-empty"><div class="web-empty-icon">&lt;/&gt;</div><h2 data-i18n="web.empty_title">Start with a website.</h2><p data-i18n="web.empty_hint">Enable web checks and scan an application to see its findings here.</p><button class="btn btn-primary" data-web-action="configure" data-i18n="web.configure">Configure web scan</button></div>
-    </div>
-  </section>
-
-  <!-- Terminal -->
-  <div id="tc-term" class="tc">
-    <div id="term-toolbar">
-      <span class="term-filter-label" data-i18n="term.filter_label">Filter:</span>
-      <select id="term-filter"><option value="" data-i18n="term.all_scans">All scans</option></select>
-    </div>
-    <div id="term"></div>
-  </div>
-
-  <!-- Settings -->
-  <div id="tc-settings" class="tc">
-    <div class="settings-body">
-      <div id="settings-unavailable" class="web-notice" role="alert" hidden data-i18n="settings.unavailable">Settings could not be loaded, so saving them is disabled. Refresh the page to retry.</div>
-      <div class="s-section">
-        <div class="s-section-title" data-i18n="settings.account_title">Dashboard account</div>
-        <form id="account-form" class="s-form" method="post" action="/api/auth/account">
-          <div><div class="fl"><label for="account-username" data-i18n="settings.username">Username</label></div>
-            <input type="text" id="account-username" autocomplete="username" maxlength="64" required></div>
-          <div><div class="fl"><label for="account-current-password" data-i18n="settings.current_password">Current password</label></div>
-            <input id="account-current-password" type="password" autocomplete="current-password" maxlength="128" required></div>
-          <div class="row2">
-            <div><div class="fl"><label for="account-password" data-i18n="settings.new_password">New password</label></div>
-              <input id="account-password" type="password" autocomplete="new-password" minlength="15" maxlength="128" placeholder="Leave blank to keep current password" data-i18n-placeholder="settings.blank_password_hint"></div>
-            <div><div class="fl"><label for="account-confirm-password" data-i18n="settings.confirm_new_password">Confirm new password</label></div>
-              <input id="account-confirm-password" type="password" autocomplete="new-password" minlength="15" maxlength="128"></div>
-          </div>
-          <div class="s-actions">
-            <button class="btn btn-primary btn-sm" id="account-save" type="submit" data-i18n="settings.update_account">Update account</button>
-            <p id="account-message" role="status" aria-live="polite"></p>
-          </div>
-        </form>
-      </div>
-
-      <div class="s-section" id="updates-section">
-        <div class="s-section-title" data-i18n="settings.updates_title">AutoPWN Suite updates</div>
-        <div class="toggle-row">
-          <label class="toggle-label" for="s-update-auto" data-i18n="settings.update_auto_check">Check for updates automatically</label>
-          <label class="toggle"><input type="checkbox" id="s-update-auto" role="switch" checked onchange="saveUpdateAutoCheck()"/><span class="toggle-slider"></span></label>
+    <div class="col">
+      <section class="p" id="p-new" tabindex="-1" aria-labelledby="h-new">
+        <div class="ph">
+          <h2 id="h-new"><kbd>1</kbd> <span data-i18n="scan.new">new scan</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-new" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
         </div>
-        <div class="s-row">
-          <div class="s-row-label"><label for="s-update-channel" data-i18n="settings.update_channel">Update channel</label></div>
-          <select id="s-update-channel" onchange="checkForUpdates(true)">
-            <option value="release" data-i18n="settings.update_channel_release">Latest release</option>
-            <option value="commit" id="s-update-channel-commit" data-i18n="settings.update_channel_commit">Latest commit on main</option>
-          </select>
-          <div class="s-row-hint" data-i18n="settings.update_hint">With automatic checks on, the dashboard asks GitHub for a newer version when it opens and every 6 hours, never in offline mode. Applying an update fast-forwards this git checkout; restart the dashboard afterwards to run the new version.</div>
-        </div>
-        <div id="update-status" role="status" aria-live="polite" data-i18n="settings.update_not_checked">Not checked yet.</div>
-        <div id="update-restart" class="web-notice" role="alert" hidden data-i18n="settings.update_restart_required">The code on disk changed since the dashboard started. Restart the dashboard, then reload this page. New scans and verifications wait until then.</div>
-        <div id="update-dependencies" class="web-notice" role="alert" hidden data-i18n="settings.update_dependencies_changed">This update changes the dependencies: install them again as the README's "From source" installation describes, then restart.</div>
-        <div class="s-actions">
-          <button id="update-check" class="btn btn-ghost btn-sm" onclick="checkForUpdates(true)" data-i18n="settings.check_updates">Check for updates</button>
-          <button id="update-apply" class="btn btn-primary btn-sm" onclick="applyUpdate()" disabled data-i18n="settings.apply_update">Apply update</button>
-          <a id="update-link" class="btn btn-ghost btn-sm" href="https://github.com/" target="_blank" rel="noopener noreferrer" hidden data-i18n="settings.view_on_github">View on GitHub</a>
-        </div>
-      </div>
-
-      <!-- NIST API Key -->
-      <div class="s-section">
-        <div class="s-section-title" data-i18n="settings.offline_db_title">Offline vulnerability database</div>
-        <div class="toggle-row">
-          <label class="toggle-label" for="s-offline-mode" data-i18n="settings.offline_whole_dashboard">Offline mode — whole dashboard</label>
-          <label class="toggle"><input type="checkbox" id="s-offline-mode" role="switch" onchange="saveOfflineMode()"/><span class="toggle-slider"></span></label>
-        </div>
-        <div class="s-row-hint" data-i18n="settings.offline_hint_1">Saved for all new and scheduled scans. Uses local vulnerability data and disables downloads and notifications. Finish or stop active online scans and let pending notifications finish before enabling.</div>
-        <div class="s-row-hint" data-i18n="settings.offline_hint_2">Download NIST CVE records while connected, then scan without internet. Auto scans search a database updated within the last 7 days instead of NVD. With automatic updates on, the dashboard refreshes it once it is a day old, never in offline mode or while scans run. The first download covers every year since 2002 and needs time and disk space. Exploit files are separate.</div>
-        <div class="toggle-row">
-          <label class="toggle-label" for="s-db-auto-update" data-i18n="settings.db_auto_update">Keep the local database up to date automatically</label>
-          <label class="toggle"><input type="checkbox" id="s-db-auto-update" role="switch" checked onchange="saveDatabaseAutoUpdate()"/><span class="toggle-slider"></span></label>
-        </div>
-        <div id="database-status" role="status" aria-live="polite" data-i18n="settings.checking_db">Checking local database…</div>
-        <div class="s-actions">
-          <button id="database-update" class="btn btn-primary btn-sm" onclick="updateVulnerabilityDatabase()" data-i18n="settings.download_db">Download database</button>
-          <a id="database-export" class="btn btn-ghost btn-sm" href="/api/vulnerability-database/download" hidden data-i18n="settings.export_airgapped">Export for airgapped system</a>
-        </div>
-      </div>
-      <div class="s-section">
-        <div class="s-section-title" data-i18n="settings.nist_key_title">NIST API Key</div>
-        <div class="s-row">
-          <div class="s-row-label" data-i18n="settings.api_key">API Key</div>
-          <input type="text" id="s-nist-key" placeholder="Get a free key at nvd.nist.gov/developers/request-an-api-key" data-i18n-placeholder="settings.nist_key_placeholder"/>
-          <div class="s-row-hint" data-i18n="settings.nist_key_hint">Without an API key, vulnerability lookups are rate-limited to ~5 requests/30s.</div>
-        </div>
-        <div class="s-actions">
-          <button class="btn btn-primary btn-sm" id="s-nist-save" onclick="saveNistKey()" disabled data-i18n="settings.save_key">Save Key</button>
-        </div>
-      </div>
-
-      <!-- Scan Profiles -->
-      <div class="s-section">
-        <div class="s-section-title">
-          <span data-i18n="settings.profiles_title">Scan Profiles</span>
-          <button class="btn btn-ghost btn-sm" onclick="showProfileForm()">+ <span data-i18n="settings.new_profile">New Profile</span></button>
-        </div>
-        <div id="profile-form" class="inline-form" style="display:none">
-          <div class="inline-form-title" id="profile-form-title" data-i18n="settings.new_profile">New Profile</div>
-          <input type="hidden" id="pf-id"/>
-          <div id="pf-web-controls" class="web-control-mount"></div>
-          <div class="row2">
-            <div><div class="fl" data-i18n="settings.name">Name</div><input type="text" id="pf-name" placeholder="e.g. Quick Scan"/></div>
-            <div><div class="fl" data-i18n="settings.description">Description</div><input type="text" id="pf-desc" placeholder="Optional description"/></div>
-          </div>
-          <div><div class="fl" data-i18n="scan.vuln_source">Vulnerability data</div>
-            <select id="pf-vuln-source"><option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option><option value="online" data-i18n="scan.vuln_online">Online NIST only</option><option value="offline" data-i18n="scan.vuln_offline">Offline local database</option></select>
-          </div>
-          <div id="pf-network-controls" class="web-network-controls">
-          <div class="form-grid">
-            <div><div class="fl" data-i18n="scan.mode">Mode</div>
-              <select id="pf-mode" onchange="updateProfilePreview()"><option value="normal" data-i18n="scan.mode_normal">Normal</option><option value="evade" data-i18n="scan.mode_evade">Evasion</option><option value="noise" data-i18n="scan.mode_noise">Noise</option></select>
+        <div id="scan-form">
+          <div class="pb sf">
+            <div class="fg">
+              <h3 class="opt" data-i18n="scan.target">Target</h3>
+              <label class="sr-only" for="f-target" data-i18n="scan.target">Target</label>
+              <input type="text" id="f-target" placeholder="192.168.1.0/24 or hostname" data-i18n-placeholder="scan.target_placeholder_network" oninput="updateNmapPreview()"/>
+              <label class="fr"><span data-i18n="scan.profile">Profile</span>
+                <select id="f-profile" onchange="loadProfile()"><option value="" data-i18n="settings.no_profile_placeholder">none</option></select></label>
+              <label class="fr opt"><span data-i18n="scan.vuln_source">CVE data</span>
+                <select id="f-vuln-source">
+                  <option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option>
+                  <option value="online" data-i18n="scan.vuln_online">Online NIST only</option>
+                  <option value="offline" data-i18n="scan.vuln_offline">Offline local database</option>
+                </select></label>
             </div>
-            <div><div class="fl" data-i18n="scan.speed">Speed</div>
-              <select id="pf-speed" aria-describedby="pf-timeout-hint" onchange="adjustTimeout('pf');updateProfilePreview()"><option value="0" data-i18n="scan.speed_0">0 – Paranoid</option><option value="1" data-i18n="scan.speed_1">1 – Sneaky</option><option value="2" data-i18n="scan.speed_2">2 – Polite</option><option value="3" selected data-i18n="scan.speed_3">3 – Normal</option><option value="4" data-i18n="scan.speed_4">4 – Aggressive</option><option value="5" data-i18n="scan.speed_5">5 – Insane</option></select>
-            </div>
-            <div><div class="fl" data-i18n="scan.scan_type">Scan Type</div>
-              <select id="pf-scantype"><option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option></select>
-            </div>
-            <div><div class="fl" data-i18n="scan.timeout">Timeout (s)</div><input type="number" id="pf-timeout" value="240" min="1" aria-describedby="pf-timeout-hint" oninput="updateProfilePreview()"/></div>
-          </div>
-          <div id="pf-timeout-hint" class="s-row-hint timeout-hint" role="status"><span id="pf-timeout-hint-text" hidden></span></div>
-          <div class="form-grid">
-            <div><div class="fl" data-i18n="scan.scan_technique">Scan Technique</div>
-              <select id="pf-scantech" onchange="updateProfilePreview()">
-                <option value="-sS" selected data-i18n="scan.tech_syn">TCP SYN (-sS)</option>
-                <option value="-sT" data-i18n="scan.tech_connect">TCP Connect (-sT)</option>
-                <option value="-sA" data-i18n="scan.tech_ack">TCP ACK (-sA)</option>
-                <option value="-sW" data-i18n="scan.tech_window">TCP Window (-sW)</option>
-                <option value="-sM" data-i18n="scan.tech_maimon">TCP Maimon (-sM)</option>
-                <option value="-sU" data-i18n="scan.tech_udp">UDP Scan (-sU)</option>
-                <option value="-sN" data-i18n="scan.tech_null">TCP Null (-sN)</option>
-                <option value="-sF" data-i18n="scan.tech_fin">TCP FIN (-sF)</option>
-                <option value="-sX" data-i18n="scan.tech_xmas">TCP Xmas (-sX)</option>
-              </select>
-            </div>
-            <div><div class="fl" data-i18n="scan.ports">Ports</div><input type="text" id="pf-ports" placeholder="e.g. 22,80,1-1000" oninput="adjustTimeout('pf');updateProfilePreview()"/></div>
-            <div><div class="fl" data-i18n="scan.version_intensity">Version Intensity</div><input type="number" id="pf-vint" min="0" max="9" placeholder="0-9" oninput="updateProfilePreview()"/></div>
-            <div style="display:flex;align-items:flex-end;padding-bottom:7px;">
-              <div class="chk-row"><input type="checkbox" id="pf-os" onchange="updateProfilePreview()"/><label for="pf-os" data-i18n="scan.os_detection">OS Detection</label></div>
-            </div>
-          </div>
-          <div class="row2">
-            <div class="chk-row"><input type="checkbox" id="pf-skipd"/><label for="pf-skipd" data-i18n="scan.skip_discovery">Skip host discovery</label></div>
-            <div class="chk-row"><input type="checkbox" id="pf-vulns" checked/><label for="pf-vulns" data-i18n="scan.search_vulns">Search vulnerabilities</label></div>
-          </div>
-          <div><div class="fl" data-i18n="scan.nmap_preview">Nmap Command Preview</div>
-            <textarea id="pf-nmap-preview" readonly rows="3" style="background:var(--bg3);color:var(--accent);cursor:not-allowed;resize:vertical;" title="Generated Nmap Command"></textarea>
-          </div>
-          </div>
-          <div class="inline-form-actions">
-            <button class="btn btn-ghost btn-sm" onclick="hideProfileForm()" data-i18n="settings.cancel">Cancel</button>
-            <button class="btn btn-primary btn-sm" onclick="saveProfile()" data-i18n="settings.save_profile">Save Profile</button>
-          </div>
-        </div>
-        <div id="profiles-list"><div class="empty-list" data-i18n="settings.profiles_empty">No profiles yet.</div></div>
-      </div>
-
-      <!-- Scheduled Scans -->
-      <div class="s-section">
-        <div class="s-section-title">
-          <span data-i18n="settings.schedules_title">Scheduled Scans</span>
-          <button class="btn btn-ghost btn-sm" onclick="showScheduleForm()">+ <span data-i18n="settings.new_schedule">New Schedule</span></button>
-        </div>
-        <div id="schedule-form" class="inline-form" style="display:none">
-          <div class="inline-form-title" id="schedule-form-title" data-i18n="settings.new_schedule">New Schedule</div>
-          <input type="hidden" id="sf-id"/>
-          <div class="row2">
-            <div><div class="fl" data-i18n="settings.name">Name</div><input type="text" id="sf-name" placeholder="e.g. Nightly LAN scan"/></div>
-            <div><div class="fl" data-i18n="settings.schedule_target">Target</div><input type="text" id="sf-target" placeholder="192.168.1.0/24"/></div>
-          </div>
-          <div class="row2">
-            <div><div class="fl" data-i18n="settings.schedule_profile">Profile</div>
-              <select id="sf-profile"><option value="" data-i18n="settings.select_profile_placeholder">— Select a profile —</option></select>
-            </div>
-            <div class="chk-row" style="align-self:flex-end;padding-bottom:7px">
-              <input type="checkbox" id="sf-enabled" checked/><label for="sf-enabled" data-i18n="settings.enabled">Enabled</label>
-            </div>
-          </div>
-          <div class="row2">
-            <div><div class="fl" data-i18n="settings.schedule_type">Schedule Type</div>
-              <select id="sf-type" onchange="updateScheduleTypeUI()">
-                <option value="interval" data-i18n="settings.repeating_interval">Repeating Interval</option>
-                <option value="daily" data-i18n="settings.daily">Daily</option>
-                <option value="weekly" data-i18n="settings.weekly">Weekly</option>
-              </select>
-            </div>
-            <div id="sf-interval-wrap">
-              <div class="fl" data-i18n="settings.interval_value">Interval</div>
-              <div class="row2">
-                <input type="number" id="sf-interval-value" value="24" min="1"/>
-                <select id="sf-interval-unit">
-                  <option value="minutes" data-i18n="settings.minutes">Minutes</option>
-                  <option value="hours" selected data-i18n="settings.hours">Hours</option>
-                  <option value="days" data-i18n="settings.days">Days</option>
+            <div id="f-network-controls" class="fg">
+              <h3 class="opt">Nmap</h3>
+              <label class="fr"><span data-i18n="scan.mode">Mode</span>
+                <select id="f-mode" onchange="updateNmapPreview()">
+                  <option value="normal" data-i18n="scan.mode_normal">Normal</option>
+                  <option value="evade" data-i18n="scan.mode_evade">Evasion</option>
+                  <option value="noise" data-i18n="scan.mode_noise">Noise</option>
+                </select></label>
+              <div class="fr"><span id="f-speed-label" data-i18n="scan.speed">Speed</span>
+                <!-- The select holds the value for scripts and profiles; the radio buttons are its visible form. -->
+                <select id="f-speed" hidden aria-describedby="f-timeout-hint" onchange="adjustTimeout('f');updateNmapPreview()">
+                  <option value="0" data-i18n="scan.speed_0">0 – Paranoid</option>
+                  <option value="1" data-i18n="scan.speed_1">1 – Sneaky</option>
+                  <option value="2" data-i18n="scan.speed_2">2 – Polite</option>
+                  <option value="3" selected data-i18n="scan.speed_3">3 – Normal</option>
+                  <option value="4" data-i18n="scan.speed_4">4 – Aggressive</option>
+                  <option value="5" data-i18n="scan.speed_5">5 – Insane</option>
                 </select>
+                <span class="sg" id="f-speed-pick" role="radiogroup" aria-labelledby="f-speed-label" aria-describedby="f-timeout-hint">
+                  <label data-i18n-title="scan.speed_0" title="0 – Paranoid"><input type="radio" name="f-speed-pick" value="0" data-i18n-aria-label="scan.speed_0" aria-label="0 – Paranoid" onchange="pickSpeed(this.value)"><span aria-hidden="true">0</span></label>
+                  <label data-i18n-title="scan.speed_1" title="1 – Sneaky"><input type="radio" name="f-speed-pick" value="1" data-i18n-aria-label="scan.speed_1" aria-label="1 – Sneaky" onchange="pickSpeed(this.value)"><span aria-hidden="true">1</span></label>
+                  <label data-i18n-title="scan.speed_2" title="2 – Polite"><input type="radio" name="f-speed-pick" value="2" data-i18n-aria-label="scan.speed_2" aria-label="2 – Polite" onchange="pickSpeed(this.value)"><span aria-hidden="true">2</span></label>
+                  <label data-i18n-title="scan.speed_3" title="3 – Normal"><input type="radio" name="f-speed-pick" value="3" checked data-i18n-aria-label="scan.speed_3" aria-label="3 – Normal" onchange="pickSpeed(this.value)"><span aria-hidden="true">3</span></label>
+                  <label data-i18n-title="scan.speed_4" title="4 – Aggressive"><input type="radio" name="f-speed-pick" value="4" data-i18n-aria-label="scan.speed_4" aria-label="4 – Aggressive" onchange="pickSpeed(this.value)"><span aria-hidden="true">4</span></label>
+                  <label data-i18n-title="scan.speed_5" title="5 – Insane"><input type="radio" name="f-speed-pick" value="5" data-i18n-aria-label="scan.speed_5" aria-label="5 – Insane" onchange="pickSpeed(this.value)"><span aria-hidden="true">5</span></label>
+                </span></div>
+              <div id="f-timeout-hint" class="s-row-hint timeout-hint" role="status"><span id="f-timeout-hint-text" hidden></span></div>
+              <div id="adv-body" class="opt">
+                <label class="fr"><span data-i18n="scan.scan_type">Discovery</span>
+                  <select id="f-scantype" onchange="updateNmapPreview()">
+                    <option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option>
+                  </select></label>
+                <label class="fr"><span data-i18n="scan.scan_technique">Technique</span>
+                  <select id="f-scantech" onchange="updateNmapPreview()">
+                    <option value="-sS" selected data-i18n="scan.tech_syn">TCP SYN (-sS)</option>
+                    <option value="-sT" data-i18n="scan.tech_connect">TCP Connect (-sT)</option>
+                    <option value="-sA" data-i18n="scan.tech_ack">TCP ACK (-sA)</option>
+                    <option value="-sW" data-i18n="scan.tech_window">TCP Window (-sW)</option>
+                    <option value="-sM" data-i18n="scan.tech_maimon">TCP Maimon (-sM)</option>
+                    <option value="-sU" data-i18n="scan.tech_udp">UDP Scan (-sU)</option>
+                    <option value="-sN" data-i18n="scan.tech_null">TCP Null (-sN)</option>
+                    <option value="-sF" data-i18n="scan.tech_fin">TCP FIN (-sF)</option>
+                    <option value="-sX" data-i18n="scan.tech_xmas">TCP Xmas (-sX)</option>
+                  </select></label>
+                <label class="fr"><span data-i18n="scan.ports">Ports</span>
+                  <input type="text" id="f-ports" placeholder="top 1000, or 22,80-90" data-i18n-placeholder="scan.ports_placeholder" oninput="adjustTimeout('f');updateNmapPreview()"/></label>
+                <label class="fr"><span data-i18n="scan.version_intensity">Version intensity</span>
+                  <input type="number" id="f-vint" min="0" max="9" placeholder="0-9" oninput="updateNmapPreview()"/></label>
+                <label class="fr"><span data-i18n="scan.timeout">Timeout (s)</span>
+                  <input type="number" id="f-timeout" placeholder="240" min="1" aria-describedby="f-timeout-hint" oninput="updateNmapPreview()"/></label>
+              </div>
+              <label class="ck"><input type="checkbox" id="f-vulns" checked/><span data-i18n="scan.search_vulns">CVE lookup</span></label>
+              <label class="ck"><input type="checkbox" id="f-os" onchange="updateNmapPreview()"/><span data-i18n="scan.os_detection">OS detection</span></label>
+              <label class="ck opt"><input type="checkbox" id="f-skipd"/><span data-i18n="scan.skip_discovery">Skip host discovery</span></label>
+            </div>
+            <div id="f-web-controls" class="web-control-mount"></div>
+          </div>
+          <div class="sf-foot">
+            <button type="button" class="q lead" data-action="options"><span class="opt-off" data-i18n="scan.advanced">All options</span><span class="opt" data-i18n="scan.fewer_options">Fewer options</span></button>
+            <p class="cmd" id="f-command"><span class="cy" aria-hidden="true">❯</span> <span class="sr-only" data-i18n="scan.nmap_preview">Nmap command</span> <output id="f-nmap-preview" aria-live="off"></output></p>
+            <button type="button" class="btn opt" data-action="save-as-profile" data-i18n="scan.save_as_profile">Save as profile</button>
+            <button type="button" class="btn btn-primary" id="start-scan" onclick="startScan()" data-i18n="scan.start">Start scan</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="p" id="p-scans" tabindex="-1" aria-labelledby="h-scans">
+        <div class="ph">
+          <h2 id="h-scans"><kbd>2</kbd> <span data-i18n="scans.title">scans</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-scans" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+          <p id="scans-empty" class="mu" data-i18n="scans.empty">No scans yet.</p>
+          <div id="scan-list"></div>
+        </div>
+      </section>
+
+      <section class="p" id="p-sched" tabindex="-1" aria-labelledby="h-sched">
+        <div class="ph">
+          <h2 id="h-sched"><kbd>3</kbd> <span data-i18n="schedule.title">schedules</span></h2>
+          <div class="x"><button type="button" class="q" data-action="open-settings" data-id="schedules" data-i18n="schedule.manage">Manage</button><button type="button" class="q zm" aria-describedby="h-sched" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+          <p id="schedule-dock-empty" class="mu" data-i18n="settings.schedules_empty">No schedules yet.</p>
+          <div id="schedule-dock"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="p act" id="p-scan" tabindex="-1" aria-labelledby="h-scan">
+        <div class="ph">
+          <h2 id="h-scan"><kbd>4</kbd> <span id="scan-title" data-i18n="scans.current">current scan</span></h2>
+          <div class="x"><span id="scan-actions" class="xs"></span><button type="button" class="q zm" aria-describedby="h-scan" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div id="scan-none" class="empty-state"><p data-i18n="scans.empty">No scans yet.</p><p class="prose" data-i18n="scans.empty_hint">Type a target under “new scan” and press Start scan. Its hosts appear here.</p></div>
+        <div id="scan-body" class="stack" hidden>
+          <div id="scan-top"></div>
+          <div id="scan-more"></div>
+          <div class="fbar">
+            <label class="find"><span class="cy" aria-hidden="true">/</span><span class="sr-only" data-i18n="host.filter_label">Filter hosts</span><input type="text" id="scans-filter" data-filter placeholder="filter by host, port or CVE" data-i18n-placeholder="host.filter_placeholder" oninput="renderHostViews()"></label>
+            <span id="scans-chips" class="chips" role="group" data-i18n-aria-label="host.filter_label" aria-label="Filter hosts"></span>
+          </div>
+          <div class="pb">
+            <div class="r rh"><span></span><button type="button" class="q" data-action="sort" data-id="ip"><span data-i18n="host.col_host">host</span></button><span class="sy" data-i18n="host.col_system">system</span><span data-i18n="host.col_ports">open ports</span><button type="button" class="q" data-action="sort" data-id="sev"><span data-i18n="scans.cves">CVEs</span></button><span></span></div>
+            <div id="scans-rows"></div>
+            <p id="scans-none" class="mu none" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="p" id="p-out" tabindex="-1" aria-labelledby="h-out">
+        <div class="ph">
+          <h2 id="h-out"><kbd>5</kbd> <span data-i18n="term.output">output</span></h2>
+          <div class="x"><button type="button" class="q" id="dock-only" data-action="dock-only" aria-pressed="false" hidden></button><button type="button" class="q zm" aria-describedby="h-out" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <p class="mu log-none" data-i18n="term.empty">No lines to show. A running scan writes its steps here.</p>
+        <div id="dock" class="pb log" role="log" aria-live="off" tabindex="0" aria-labelledby="h-out"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── Hosts ── -->
+  <div id="tc-hosts" class="tc">
+    <div class="col">
+      <section class="p" id="p-hosts" tabindex="-1" aria-labelledby="h-hosts">
+        <div class="ph">
+          <h2 id="h-hosts"><kbd>1</kbd> <span data-i18n="host.all_title">all hosts</span></h2>
+          <div class="x"><button type="button" class="q" id="hosts-export" onclick="printAllHosts()" title="Export all hosts to PDF" data-i18n-title="host.export_all_pdf" data-i18n="host.export_all_pdf_btn">PDF</button><button type="button" class="q zm" aria-describedby="h-hosts" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div id="hosts-empty" class="empty-state"><p data-i18n="host.empty">No hosts discovered yet.</p><p class="prose" data-i18n="host.empty_hint">Every host a scan finds is listed here with its latest results.</p></div>
+        <div id="hosts-body" class="stack" hidden>
+          <div class="fbar">
+            <label class="find"><span class="cy" aria-hidden="true">/</span><span class="sr-only" data-i18n="host.filter_label">Filter hosts</span><input type="text" id="hosts-filter" data-filter placeholder="filter by host, port or CVE" data-i18n-placeholder="host.filter_placeholder" oninput="renderHostViews()"></label>
+            <span id="hosts-chips" class="chips" role="group" data-i18n-aria-label="host.filter_label" aria-label="Filter hosts"></span>
+          </div>
+          <div class="pb">
+            <div class="r rh seen"><span></span><button type="button" class="q" data-action="sort" data-id="ip"><span data-i18n="host.col_host">host</span></button><span class="sy" data-i18n="host.col_system">system</span><span data-i18n="host.col_ports">open ports</span><button type="button" class="q" data-action="sort" data-id="sev"><span data-i18n="scans.cves">CVEs</span></button><span></span><button type="button" class="q" data-action="sort" data-id="seen"><span data-i18n="host.col_seen">seen</span></button></div>
+            <div id="hosts-rows"></div>
+            <p id="hosts-none" class="mu none" hidden></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── Vulnerabilities ── -->
+  <div id="tc-vulns" class="tc">
+    <div class="col">
+      <section class="p" id="p-vfilter" tabindex="-1" aria-labelledby="h-vfilter">
+        <div class="ph">
+          <h2 id="h-vfilter"><kbd>1</kbd> <span data-i18n="vuln.filter">filter</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-vfilter" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+          <label class="sr-only" for="vuln-search" data-i18n="vuln.search_label">Search vulnerabilities</label>
+          <input type="text" id="vuln-search" data-filter placeholder="CVE, service or word" data-i18n-placeholder="vuln.search_placeholder" oninput="renderVulnTable()"/>
+          <label class="fr"><span data-i18n="vuln.col_severity">Severity</span>
+            <select id="vuln-sev" onchange="renderVulnTable()">
+              <option value="" data-i18n="vuln.all_severities">All</option>
+              <option value="critical" data-i18n="vuln.critical">critical</option>
+              <option value="high" data-i18n="vuln.high">high</option>
+              <option value="medium" data-i18n="vuln.medium">medium</option>
+              <option value="low" data-i18n="vuln.low">low</option>
+              <option value="unknown" data-i18n="vuln.unknown">unknown</option>
+            </select></label>
+          <label class="fr"><span data-i18n="vuln.col_host">Host</span><select id="vuln-host" onchange="renderVulnTable()"><option value="" data-i18n="vuln.all_hosts">All</option></select></label>
+          <label class="fr"><span data-i18n="vuln.col_scan">Scan</span><select id="vuln-scanid" onchange="pickVulnScan()"><option value="" data-i18n="vuln.all_scans">Latest per host</option></select></label>
+        </div>
+      </section>
+      <section class="p grow" id="p-vcats" tabindex="-1" aria-labelledby="h-vcats">
+        <div class="ph">
+          <h2 id="h-vcats"><kbd>2</kbd> <span data-i18n="vuln.categories">categories</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-vcats" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+          <div id="vuln-cats" role="group" aria-label="Vulnerability categories" data-i18n-aria-label="vuln.categories_label" onclick="pickVulnCategory(event)"></div>
+          <p id="vuln-cat-note" class="mu prose" data-i18n="vuln.cat_note">A CVE can be in more than one category.</p>
+          <div id="vuln-cat-status" class="sr-only" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="p grow" id="p-vulns" tabindex="-1" aria-labelledby="h-vulns">
+        <div class="ph">
+          <h2 id="h-vulns"><kbd>3</kbd> <span data-i18n="vuln.title">vulnerabilities</span></h2>
+          <div class="x"><span id="vuln-count" class="mu"></span><button type="button" class="q" id="vuln-export" onclick="printAllVulns()" title="Export filtered vulnerabilities to PDF" data-i18n-title="vuln.export_pdf_title" data-i18n="vuln.export_pdf">PDF</button><button type="button" class="q zm" aria-describedby="h-vulns" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+          <div class="r rh v"><span data-i18n="vuln.col_cvss">CVSS</span><span data-i18n="vuln.col_cve">CVE</span><span data-i18n="host.col_host">host</span><span class="sy" data-i18n="vuln.col_keyword">service</span><span class="ca" data-i18n="vuln.category">category</span></div>
+          <div id="vtb"></div>
+          <p id="vuln-none" class="mu none" data-i18n="vuln.empty">No vulnerabilities found yet.</p>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="p grow" id="p-vuln" tabindex="-1" aria-labelledby="h-vuln">
+        <div class="ph">
+          <h2 id="h-vuln"><kbd>4</kbd> <span id="vuln-title" data-i18n="vuln.detail">details</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-vuln" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb" id="vuln-detail"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── Web security ── -->
+  <div id="tc-web" class="tc">
+    <div class="col">
+      <section class="p" id="p-web" tabindex="-1" aria-labelledby="h-web">
+        <div class="ph">
+          <h2 id="h-web"><kbd>1</kbd> <span data-i18n="web.title">findings</span></h2>
+          <div class="x"><span id="web-result-count" class="mu"></span><button type="button" class="q" id="web-export" data-web-action="export" title="Export report" data-i18n-title="web.export_report">JSON</button><button type="button" class="q zm" aria-describedby="h-web" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div id="web-offline-note" class="web-notice" hidden data-i18n="web.offline_note">Offline mode: web scans and verification are disabled. Existing reports and PoCs remain available.</div>
+        <div class="fbar">
+          <label class="find"><span class="cy" aria-hidden="true">/</span><span class="sr-only" data-i18n="web.search_label">Search web findings</span><input id="web-search" data-filter type="text" placeholder="search findings" data-i18n-placeholder="web.search_placeholder"></label>
+          <span id="web-chips" class="chips" role="group" data-i18n-aria-label="web.filter_severity" aria-label="Filter by severity"></span>
+          <label><span class="sr-only" data-i18n="web.filter_confidence">Filter by confidence</span><select id="web-confidence"><option value="" data-i18n="web.all_findings">any confidence</option><option value="candidate" data-i18n="web.candidates">candidates</option><option value="advisory" data-i18n="web.advisories">advisories</option><option value="observation" data-i18n="web.observations">observations</option></select></label>
+          <label><span class="sr-only" data-i18n="web.filter_scan">Filter by scan</span><select id="web-scan-filter"><option value="" data-i18n="web.all_scans">all scans</option></select></label>
+        </div>
+        <div class="pb">
+          <div id="web-findings-list"></div>
+          <div id="web-empty" class="empty-state"><p id="web-empty-title" data-i18n="web.empty_title">Start with a website.</p><p id="web-empty-hint" class="prose" data-i18n="web.empty_hint">Enable web checks and scan an application to see its findings here.</p><button type="button" class="btn" data-web-action="configure" data-i18n="web.configure">Set up a website scan</button></div>
+        </div>
+      </section>
+      <section class="p" id="p-cov" tabindex="-1" aria-labelledby="h-cov">
+        <div class="ph">
+          <h2 id="h-cov"><kbd>2</kbd> <span data-i18n="web.coverage_title">coverage</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-cov" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+          <div id="web-coverage"></div>
+          <p id="web-coverage-none" class="mu" data-i18n="web.coverage_none">No web checks have run yet.</p>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="p grow" id="p-finding" tabindex="-1" aria-labelledby="h-finding">
+        <div class="ph">
+          <h2 id="h-finding"><kbd>3</kbd> <span data-i18n="web.dialog_eyebrow">finding</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-finding" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <p id="web-detail-none" class="empty-state mu" data-i18n="web.select_to_inspect">Select a finding to see its evidence.</p>
+        <div id="web-detail" class="stack" hidden>
+          <div class="pb">
+            <h3 id="web-detail-title" class="big"></h3>
+            <p id="web-detail-url" class="mu wrap"></p>
+            <p id="web-detail-badges" class="badges"></p>
+            <div class="subtabs" role="group" aria-label="Finding sections" data-i18n-aria-label="dialog.finding_sections">
+              <button type="button" class="q" id="web-tab-overview" aria-controls="web-panel-overview" aria-pressed="true" data-web-action="detail-tab" data-panel="overview" data-i18n="web.tab_overview">overview</button>
+              <button type="button" class="q" id="web-tab-evidence" aria-controls="web-panel-evidence" aria-pressed="false" data-web-action="detail-tab" data-panel="evidence" data-i18n="web.tab_evidence">evidence</button>
+              <button type="button" class="q" id="web-tab-poc" aria-controls="web-panel-poc" aria-pressed="false" data-web-action="detail-tab" data-panel="poc" data-i18n="web.tab_poc">reproduce</button>
+            </div>
+            <div id="web-panel-overview" class="web-detail-panel" role="group" aria-labelledby="web-tab-overview"></div>
+            <div id="web-panel-evidence" class="web-detail-panel" role="group" aria-labelledby="web-tab-evidence" hidden></div>
+            <div id="web-panel-poc" class="web-detail-panel" role="group" aria-labelledby="web-tab-poc" hidden>
+              <div class="fbar"><label class="fr"><span data-i18n="web.poc_format_label">Format</span><select id="web-poc-format"><option value="python" data-i18n="web.poc_python">Python</option><option value="curl" data-i18n="web.poc_curl">curl</option><option value="html" data-i18n="web.poc_browser">Browser page</option><option value="json" data-i18n="web.poc_json">Request plan</option></select></label>
+                <button type="button" class="btn btn-sm" data-web-action="copy-poc" data-i18n="web.copy">Copy</button><a id="web-poc-download" class="btn btn-sm" download data-i18n="web.download">Download</a></div>
+              <pre class="web-code" tabindex="0" aria-labelledby="web-tab-poc"><code id="web-poc-code" data-i18n="web.loading_poc">Loading PoC…</code></pre>
+              <p id="web-poc-help" class="mu prose"></p>
+            </div>
+          </div>
+          <div class="web-verify">
+            <button type="button" id="web-verify-button" class="btn btn-primary" data-web-action="verify" data-i18n="web.verify_button">Verify evidence</button>
+            <div id="web-verification-result" class="web-verification-result" role="status"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── Terminal ── -->
+  <div id="tc-term" class="tc">
+    <div class="col">
+      <section class="p grow" id="p-term" tabindex="-1" aria-labelledby="h-term">
+        <div class="ph">
+          <h2 id="h-term"><kbd>1</kbd> <span data-i18n="term.output">output</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-term" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="fbar">
+          <label class="find"><span class="cy" aria-hidden="true">/</span><span class="sr-only" data-i18n="term.search_label">Search the output</span><input type="text" id="term-search" data-filter placeholder="show lines with this text" data-i18n-placeholder="term.search_placeholder"></label>
+          <label class="fr"><span data-i18n="term.filter_label">Scan</span><select id="term-filter"><option value="" data-i18n="term.all_scans">all scans</option></select></label>
+        </div>
+        <p class="mu log-none" data-i18n="term.empty">No lines to show. A running scan writes its steps here.</p>
+        <div id="term" class="pb log" role="log" aria-live="off" tabindex="0" aria-labelledby="h-term"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── Settings ── -->
+  <div id="tc-settings" class="tc">
+    <div class="col">
+      <section class="p grow" id="p-nav" tabindex="-1" aria-labelledby="h-nav">
+        <h2 id="h-nav"><kbd>1</kbd> <span data-i18n="settings.sections">sections</span></h2>
+        <div class="pb nav-pb">
+          <div id="settings-nav" role="group" aria-labelledby="h-nav">
+            <button type="button" class="tr" data-action="open-settings" data-id="account" aria-pressed="true" data-i18n="settings.account_title">Dashboard account</button>
+            <button type="button" class="tr" data-action="open-settings" data-id="language" aria-pressed="false" data-i18n="settings.language">Language</button>
+            <button type="button" class="tr" data-action="open-settings" data-id="updates" aria-pressed="false"><span data-i18n="settings.updates_title">AutoPWN Suite updates</span><span class="tab-badge dot" id="nav-dot-updates"><span class="sr-only" data-i18n="nav.update_badge">Update</span></span></button>
+            <button type="button" class="tr" data-action="open-settings" data-id="data" aria-pressed="false"><span data-i18n="settings.data_title">CVE data</span><span class="tab-badge dot" id="nav-dot-data"><span class="sr-only" data-i18n="nav.update_badge">Update</span></span></button>
+            <button type="button" class="tr" data-action="open-settings" data-id="profiles" aria-pressed="false" data-i18n="settings.profiles_title">Scan profiles</button>
+            <button type="button" class="tr" data-action="open-settings" data-id="schedules" aria-pressed="false" data-i18n="settings.schedules_title">Scheduled scans</button>
+            <button type="button" class="tr" data-action="open-settings" data-id="email" aria-pressed="false" data-i18n="settings.email_title">Email notifications</button>
+            <button type="button" class="tr" data-action="open-settings" data-id="webhook" aria-pressed="false" data-i18n="settings.webhook_title">Webhook notifications</button>
+          </div>
+          <div class="about mu"><p>AutoPWN Suite <span id="app-version"></span></p>
+            <p><a href="https://github.com/GamehunterKaan/AutoPWN-Suite" target="_blank" rel="noopener noreferrer" data-i18n="hdr.github">GitHub</a> <a href="https://kaangultekin.net/projects/autopwn-suite/" target="_blank" rel="noopener noreferrer" data-i18n="hdr.wiki">Wiki</a> <a href="https://kaangultekin.net/" target="_blank" rel="noopener noreferrer" data-i18n="hdr.website">Website</a></p></div>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="p grow" id="p-settings" tabindex="-1" aria-labelledby="h-settings">
+        <div class="ph">
+          <h2 id="h-settings"><kbd>2</kbd> <span id="settings-title" data-i18n="settings.account_title">Dashboard account</span></h2>
+          <div class="x"><button type="button" class="q zm" aria-describedby="h-settings" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+        </div>
+        <div class="pb">
+        <div class="settings-body">
+          <div id="settings-unavailable" class="web-notice" role="alert" hidden data-i18n="settings.unavailable">Settings could not be loaded, so saving them is disabled. Refresh the page to retry.</div>
+
+          <div class="s-section" data-section="account">
+            <form id="account-form" class="s-form" method="post" action="/api/auth/account">
+              <div><div class="fl"><label for="account-username" data-i18n="settings.username">Username</label></div>
+                <input type="text" id="account-username" autocomplete="username" maxlength="64" required></div>
+              <div><div class="fl"><label for="account-current-password" data-i18n="settings.current_password">Current password</label></div>
+                <input id="account-current-password" type="password" autocomplete="current-password" maxlength="128" required></div>
+              <div class="row2">
+                <div><div class="fl"><label for="account-password" data-i18n="settings.new_password">New password</label></div>
+                  <input id="account-password" type="password" autocomplete="new-password" minlength="15" maxlength="128" placeholder="Leave blank to keep current password" data-i18n-placeholder="settings.blank_password_hint"></div>
+                <div><div class="fl"><label for="account-confirm-password" data-i18n="settings.confirm_new_password">Confirm new password</label></div>
+                  <input id="account-confirm-password" type="password" autocomplete="new-password" minlength="15" maxlength="128"></div>
+              </div>
+              <div class="s-actions">
+                <button class="btn btn-primary btn-sm" id="account-save" type="submit" data-i18n="settings.update_account">Update account</button>
+                <p id="account-message" role="status" aria-live="polite"></p>
+              </div>
+            </form>
+          </div>
+
+          <div class="s-section" data-section="language" hidden>
+            <div><div class="fl"><label for="s-language" data-i18n="settings.language">Language</label></div>
+              <select id="s-language" data-i18n-lang-select>
+                <option value="en" data-i18n="lang.english">English</option>
+                <option value="tr" data-i18n="lang.turkish">Türkçe</option>
+              </select></div>
+          </div>
+
+          <div class="s-section" id="updates-section" data-section="updates" hidden>
+            <label class="ck"><input type="checkbox" id="s-update-auto" checked onchange="saveUpdateAutoCheck()"/><span data-i18n="settings.update_auto_check">Check for updates automatically</span></label>
+            <div><div class="fl"><label for="s-update-channel" data-i18n="settings.update_channel">Update channel</label></div>
+              <select id="s-update-channel" onchange="checkForUpdates(true)">
+                <option value="release" data-i18n="settings.update_channel_release">Latest release</option>
+                <option value="commit" id="s-update-channel-commit" data-i18n="settings.update_channel_commit">Latest commit on main</option>
+              </select></div>
+            <p class="s-row-hint" data-i18n="settings.update_hint">With automatic checks on, the dashboard asks GitHub for a newer version when it opens and every 6 hours, never in offline mode. Applying an update fast-forwards this git checkout, or updates a pipx, uv or pip installation from PyPI; restart the dashboard afterwards to run the new version.</p>
+            <div id="update-status" class="s-status" role="status" aria-live="polite" data-i18n="settings.update_not_checked">Not checked yet.</div>
+            <div id="update-restart" class="web-notice" role="alert" hidden data-i18n="settings.update_restart_required">The code on disk changed since the dashboard started. Restart the dashboard, then reload this page. New scans and verifications wait until then.</div>
+            <div id="update-dependencies" class="web-notice" role="alert" hidden data-i18n="settings.update_dependencies_changed">This update changes the dependencies: install them again as the README's "From source" installation describes, then restart.</div>
+            <div class="s-actions">
+              <button type="button" id="update-check" class="btn btn-sm" onclick="checkForUpdates(true)" data-i18n="settings.check_updates">Check for updates</button>
+              <button type="button" id="update-apply" class="btn btn-primary btn-sm" onclick="applyUpdate()" disabled data-i18n="settings.apply_update">Apply update</button>
+              <a id="update-link" class="btn btn-sm" href="https://github.com/" target="_blank" rel="noopener noreferrer" hidden data-i18n="settings.view_on_github">View on GitHub</a>
+            </div>
+          </div>
+
+          <div class="s-section" data-section="data" hidden>
+            <h3 data-i18n="settings.offline_db_title">Offline vulnerability database</h3>
+            <div id="database-status" class="s-status" role="status" aria-live="polite" data-i18n="settings.checking_db">Checking local database…</div>
+            <div class="s-actions">
+              <button type="button" id="database-update" class="btn btn-primary btn-sm" onclick="updateVulnerabilityDatabase()" data-i18n="settings.download_db">Download database</button>
+              <a id="database-export" class="btn btn-sm" href="/api/vulnerability-database/download" hidden data-i18n="settings.export_airgapped">Export for airgapped system</a>
+            </div>
+            <label class="ck"><input type="checkbox" id="s-db-auto-update" checked onchange="saveDatabaseAutoUpdate()"/><span data-i18n="settings.db_auto_update">Keep the local database up to date automatically</span></label>
+            <p class="s-row-hint" data-i18n="settings.offline_hint_2">Download NIST CVE records while connected, then scan without internet. Auto scans search a database updated within the last 7 days instead of NVD. With automatic updates on, the dashboard refreshes it once it is a day old, never in offline mode or while scans run. The first download covers every year since 2002 and needs time and disk space. Exploit files are separate.</p>
+            <label class="ck"><input type="checkbox" id="s-offline-mode" onchange="saveOfflineMode()"/><span data-i18n="settings.offline_whole_dashboard">Offline mode for the whole dashboard</span></label>
+            <p class="s-row-hint" data-i18n="settings.offline_hint_1">Saved for all new and scheduled scans. Uses local vulnerability data and disables downloads and notifications. Finish or stop active online scans and let pending notifications finish before enabling.</p>
+            <h3 data-i18n="settings.nist_key_title">NIST API key</h3>
+            <div><div class="fl"><label for="s-nist-key" data-i18n="settings.api_key">API key</label></div>
+              <input type="text" id="s-nist-key" placeholder="Get a free key at nvd.nist.gov/developers/request-an-api-key" data-i18n-placeholder="settings.nist_key_placeholder"/></div>
+            <p class="s-row-hint" data-i18n="settings.nist_key_hint">Without an API key, vulnerability lookups are rate-limited to ~5 requests/30s.</p>
+            <div class="s-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="s-nist-save" onclick="saveNistKey()" disabled data-i18n="settings.save_key">Save key</button>
+            </div>
+          </div>
+
+          <div class="s-section" data-section="profiles" hidden>
+            <div class="s-actions"><button type="button" class="btn btn-sm" id="new-profile" onclick="showProfileForm()" data-i18n="settings.new_profile">New profile</button></div>
+            <div id="profile-form" class="inline-form" style="display:none">
+              <h3 id="profile-form-title" data-i18n="settings.new_profile">New profile</h3>
+              <input type="hidden" id="pf-id"/>
+              <div class="row2">
+                <div><div class="fl"><label for="pf-name" data-i18n="settings.name">Name</label></div><input type="text" id="pf-name" placeholder="Quick scan" data-i18n-placeholder="settings.profile_name_placeholder"/></div>
+                <div><div class="fl"><label for="pf-desc" data-i18n="settings.description">Description</label></div><input type="text" id="pf-desc"/></div>
+              </div>
+              <div><div class="fl"><label for="pf-vuln-source" data-i18n="scan.vuln_source">CVE data</label></div>
+                <select id="pf-vuln-source"><option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option><option value="online" data-i18n="scan.vuln_online">Online NIST only</option><option value="offline" data-i18n="scan.vuln_offline">Offline local database</option></select>
+              </div>
+              <div id="pf-network-controls" class="stacked">
+                <div class="row2">
+                  <div><div class="fl"><label for="pf-mode" data-i18n="scan.mode">Mode</label></div>
+                    <select id="pf-mode" onchange="updateProfilePreview()"><option value="normal" data-i18n="scan.mode_normal">Normal</option><option value="evade" data-i18n="scan.mode_evade">Evasion</option><option value="noise" data-i18n="scan.mode_noise">Noise</option></select>
+                  </div>
+                  <div><div class="fl"><label for="pf-speed" data-i18n="scan.speed">Speed</label></div>
+                    <select id="pf-speed" aria-describedby="pf-timeout-hint" onchange="adjustTimeout('pf');updateProfilePreview()"><option value="0" data-i18n="scan.speed_0">0 – Paranoid</option><option value="1" data-i18n="scan.speed_1">1 – Sneaky</option><option value="2" data-i18n="scan.speed_2">2 – Polite</option><option value="3" selected data-i18n="scan.speed_3">3 – Normal</option><option value="4" data-i18n="scan.speed_4">4 – Aggressive</option><option value="5" data-i18n="scan.speed_5">5 – Insane</option></select>
+                  </div>
+                  <div><div class="fl"><label for="pf-scantype" data-i18n="scan.scan_type">Discovery</label></div>
+                    <select id="pf-scantype"><option value="" data-i18n="scan.scantype_auto">Auto</option><option value="arp" data-i18n="scan.scantype_arp">ARP</option><option value="ping" data-i18n="scan.scantype_ping">Ping</option></select>
+                  </div>
+                  <div><div class="fl"><label for="pf-timeout" data-i18n="scan.timeout">Timeout (s)</label></div><input type="number" id="pf-timeout" value="240" min="1" aria-describedby="pf-timeout-hint" oninput="updateProfilePreview()"/></div>
+                </div>
+                <div id="pf-timeout-hint" class="s-row-hint timeout-hint" role="status"><span id="pf-timeout-hint-text" hidden></span></div>
+                <div class="row2">
+                  <div><div class="fl"><label for="pf-scantech" data-i18n="scan.scan_technique">Technique</label></div>
+                    <select id="pf-scantech" onchange="updateProfilePreview()">
+                      <option value="-sS" selected data-i18n="scan.tech_syn">TCP SYN (-sS)</option>
+                      <option value="-sT" data-i18n="scan.tech_connect">TCP Connect (-sT)</option>
+                      <option value="-sA" data-i18n="scan.tech_ack">TCP ACK (-sA)</option>
+                      <option value="-sW" data-i18n="scan.tech_window">TCP Window (-sW)</option>
+                      <option value="-sM" data-i18n="scan.tech_maimon">TCP Maimon (-sM)</option>
+                      <option value="-sU" data-i18n="scan.tech_udp">UDP Scan (-sU)</option>
+                      <option value="-sN" data-i18n="scan.tech_null">TCP Null (-sN)</option>
+                      <option value="-sF" data-i18n="scan.tech_fin">TCP FIN (-sF)</option>
+                      <option value="-sX" data-i18n="scan.tech_xmas">TCP Xmas (-sX)</option>
+                    </select>
+                  </div>
+                  <div><div class="fl"><label for="pf-ports" data-i18n="scan.ports">Ports</label></div><input type="text" id="pf-ports" placeholder="top 1000, or 22,80-90" data-i18n-placeholder="scan.ports_placeholder" oninput="adjustTimeout('pf');updateProfilePreview()"/></div>
+                  <div><div class="fl"><label for="pf-vint" data-i18n="scan.version_intensity">Version intensity</label></div><input type="number" id="pf-vint" min="0" max="9" placeholder="0-9" oninput="updateProfilePreview()"/></div>
+                </div>
+                <div class="checks">
+                  <label class="ck"><input type="checkbox" id="pf-vulns" checked/><span data-i18n="scan.search_vulns">CVE lookup</span></label>
+                  <label class="ck"><input type="checkbox" id="pf-os" onchange="updateProfilePreview()"/><span data-i18n="scan.os_detection">OS detection</span></label>
+                  <label class="ck"><input type="checkbox" id="pf-skipd"/><span data-i18n="scan.skip_discovery">Skip host discovery</span></label>
+                </div>
+                <p class="cmd"><span class="cy" aria-hidden="true">❯</span> <span class="sr-only" data-i18n="scan.nmap_preview">Nmap command</span> <output id="pf-nmap-preview" aria-live="off"></output></p>
+              </div>
+              <div id="pf-web-controls" class="web-control-mount"></div>
+              <div class="s-actions">
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveProfile()" data-i18n="settings.save_profile">Save profile</button>
+                <button type="button" class="btn btn-sm" onclick="hideProfileForm()" data-i18n="settings.cancel">Cancel</button>
               </div>
             </div>
-            <div id="sf-time-wrap" style="display:none">
-              <div class="fl" data-i18n="settings.time_utc">Time (UTC)</div>
-              <input type="text" id="sf-time" value="02:00" placeholder="HH:MM"/>
+            <div id="profiles-list"><p class="mu" data-i18n="settings.profiles_empty">No profiles yet.</p></div>
+          </div>
+
+          <div class="s-section" data-section="schedules" hidden>
+            <div class="s-actions"><button type="button" class="btn btn-sm" id="new-schedule" onclick="showScheduleForm()" data-i18n="settings.new_schedule">New schedule</button></div>
+            <div id="schedule-form" class="inline-form" style="display:none">
+              <h3 id="schedule-form-title" data-i18n="settings.new_schedule">New schedule</h3>
+              <input type="hidden" id="sf-id"/>
+              <div class="row2">
+                <div><div class="fl"><label for="sf-name" data-i18n="settings.name">Name</label></div><input type="text" id="sf-name" placeholder="Nightly LAN scan" data-i18n-placeholder="settings.schedule_name_placeholder"/></div>
+                <div><div class="fl"><label for="sf-target" data-i18n="settings.schedule_target">Target</label></div><input type="text" id="sf-target" placeholder="192.168.1.0/24"/></div>
+              </div>
+              <div><div class="fl"><label for="sf-profile" data-i18n="settings.schedule_profile">Profile</label></div>
+                <select id="sf-profile"><option value="" data-i18n="settings.select_profile_placeholder">Select a profile</option></select>
+              </div>
+              <div class="row2">
+                <div><div class="fl"><label for="sf-type" data-i18n="settings.schedule_type">Repeats</label></div>
+                  <select id="sf-type" onchange="updateScheduleTypeUI()">
+                    <option value="interval" data-i18n="settings.repeating_interval">At an interval</option>
+                    <option value="daily" data-i18n="settings.daily">Daily</option>
+                    <option value="weekly" data-i18n="settings.weekly">Weekly</option>
+                  </select>
+                </div>
+                <div id="sf-interval-wrap">
+                  <div class="fl"><label for="sf-interval-value" data-i18n="settings.interval_value">Every</label></div>
+                  <div class="pair">
+                    <input type="number" id="sf-interval-value" value="24" min="1"/>
+                    <select id="sf-interval-unit" aria-label="Unit" data-i18n-aria-label="settings.interval_unit">
+                      <option value="minutes" data-i18n="settings.minutes">minutes</option>
+                      <option value="hours" selected data-i18n="settings.hours">hours</option>
+                      <option value="days" data-i18n="settings.days">days</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="sf-time-wrap" style="display:none">
+                  <div class="fl"><label for="sf-time" data-i18n="settings.time_utc">Time (UTC)</label></div>
+                  <input type="text" id="sf-time" value="02:00" placeholder="HH:MM"/>
+                </div>
+                <div id="sf-weekday-wrap" style="display:none">
+                  <div class="fl"><label for="sf-weekday" data-i18n="settings.day_of_week">Day of the week</label></div>
+                  <select id="sf-weekday">
+                    <option value="0" data-i18n="settings.monday">Monday</option><option value="1" data-i18n="settings.tuesday">Tuesday</option>
+                    <option value="2" data-i18n="settings.wednesday">Wednesday</option><option value="3" data-i18n="settings.thursday">Thursday</option>
+                    <option value="4" data-i18n="settings.friday">Friday</option><option value="5" data-i18n="settings.saturday">Saturday</option><option value="6" data-i18n="settings.sunday">Sunday</option>
+                  </select>
+                </div>
+              </div>
+              <label class="ck"><input type="checkbox" id="sf-enabled" checked/><span data-i18n="settings.enabled">On</span></label>
+              <div class="s-actions">
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveSchedule()" data-i18n="settings.save_schedule">Save schedule</button>
+                <button type="button" class="btn btn-sm" onclick="hideScheduleForm()" data-i18n="settings.cancel">Cancel</button>
+              </div>
+            </div>
+            <div id="schedules-list"><p class="mu" data-i18n="settings.schedules_empty">No schedules yet.</p></div>
+          </div>
+
+          <div class="s-section" data-section="email" hidden>
+            <label class="ck"><input type="checkbox" id="s-email-enabled" onchange="toggleEmailSection()"/><span data-i18n="settings.enable_email">Send email notifications</span></label>
+            <div id="email-section" class="stacked" style="display:none">
+              <div class="row2">
+                <div><div class="fl"><label for="s-smtp-host" data-i18n="settings.smtp_host">SMTP host</label></div><input type="text" id="s-smtp-host" placeholder="smtp.example.com"/></div>
+                <div><div class="fl"><label for="s-smtp-port" data-i18n="settings.smtp_port">SMTP port</label></div><input type="number" id="s-smtp-port" value="587"/></div>
+                <div><div class="fl"><label for="s-smtp-user" data-i18n="settings.smtp_username">Username</label></div><input type="text" id="s-smtp-user" placeholder="user@example.com"/></div>
+                <div><div class="fl"><label for="s-smtp-pass" data-i18n="settings.smtp_password">Password</label></div><input type="password" id="s-smtp-pass" placeholder="••••••••"/></div>
+                <div><div class="fl"><label for="s-email-from" data-i18n="settings.from_address">From</label></div><input type="email" id="s-email-from" placeholder="autopwn@example.com"/></div>
+                <div><div class="fl"><label for="s-email-to" data-i18n="settings.to_address">To</label></div><input type="email" id="s-email-to" placeholder="admin@example.com"/></div>
+              </div>
+              <div class="checks">
+                <label class="ck"><input type="checkbox" id="s-email-oncomplete" checked/><span data-i18n="settings.on_scan_complete">When a scan completes</span></label>
+                <label class="ck"><input type="checkbox" id="s-email-onerror" checked/><span data-i18n="settings.on_scan_error">When a scan fails</span></label>
+                <label class="ck"><input type="checkbox" id="s-email-onvuln" checked/><span data-i18n="settings.on_vulns_found">When vulnerabilities are found</span></label>
+              </div>
+            </div>
+            <div class="s-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="s-email-save" onclick="saveEmailSettings()" disabled data-i18n="settings.save_email">Save email settings</button>
+              <button type="button" class="btn btn-sm" onclick="testEmail()" data-i18n="settings.send_test_email">Send test email</button>
             </div>
           </div>
-          <div id="sf-weekday-wrap" style="display:none">
-            <div class="fl" data-i18n="settings.day_of_week">Day of Week</div>
-            <select id="sf-weekday">
-              <option value="0" data-i18n="settings.monday">Monday</option><option value="1" data-i18n="settings.tuesday">Tuesday</option>
-              <option value="2" data-i18n="settings.wednesday">Wednesday</option><option value="3" data-i18n="settings.thursday">Thursday</option>
-              <option value="4" data-i18n="settings.friday">Friday</option><option value="5" data-i18n="settings.saturday">Saturday</option><option value="6" data-i18n="settings.sunday">Sunday</option>
-            </select>
-          </div>
-          <div class="inline-form-actions">
-            <button class="btn btn-ghost btn-sm" onclick="hideScheduleForm()" data-i18n="settings.cancel">Cancel</button>
-            <button class="btn btn-primary btn-sm" onclick="saveSchedule()" data-i18n="settings.save_schedule">Save Schedule</button>
-          </div>
-        </div>
-        <div id="schedules-list"><div class="empty-list" data-i18n="settings.schedules_empty">No schedules yet.</div></div>
-      </div>
 
-      <!-- Email Notifications -->
-      <div class="s-section">
-        <div class="s-section-title" data-i18n="settings.email_title">Email Notifications</div>
-        <div class="toggle-row">
-          <span class="toggle-label" data-i18n="settings.enable_email">Enable email notifications</span>
-          <label class="toggle"><input type="checkbox" id="s-email-enabled" onchange="toggleEmailSection()"/><span class="toggle-slider"></span></label>
-        </div>
-        <div id="email-section" style="display:none;flex-direction:column;gap:12px">
-          <div class="form-grid">
-            <div><div class="fl" data-i18n="settings.smtp_host">SMTP Host</div><input type="text" id="s-smtp-host" placeholder="smtp.example.com"/></div>
-            <div><div class="fl" data-i18n="settings.smtp_port">SMTP Port</div><input type="number" id="s-smtp-port" value="587"/></div>
-            <div><div class="fl" data-i18n="settings.smtp_username">Username</div><input type="text" id="s-smtp-user" placeholder="user@example.com"/></div>
-            <div><div class="fl" data-i18n="settings.smtp_password">Password</div><input type="password" id="s-smtp-pass" placeholder="••••••••"/></div>
-          </div>
-          <div class="row2">
-            <div><div class="fl" data-i18n="settings.from_address">From Address</div><input type="email" id="s-email-from" placeholder="autopwn@example.com"/></div>
-            <div><div class="fl" data-i18n="settings.to_address">To Address</div><input type="email" id="s-email-to" placeholder="admin@example.com"/></div>
-          </div>
-          <div style="display:flex;gap:20px;flex-wrap:wrap">
-            <div class="chk-row"><input type="checkbox" id="s-email-oncomplete" checked/><label for="s-email-oncomplete" data-i18n="settings.on_scan_complete">On scan complete</label></div>
-            <div class="chk-row"><input type="checkbox" id="s-email-onerror" checked/><label for="s-email-onerror" data-i18n="settings.on_scan_error">On scan error</label></div>
-            <div class="chk-row"><input type="checkbox" id="s-email-onvuln" checked/><label for="s-email-onvuln" data-i18n="settings.on_vulns_found">On vulnerabilities found</label></div>
+          <div class="s-section" data-section="webhook" hidden>
+            <label class="ck"><input type="checkbox" id="s-webhook-enabled" onchange="changeWebhookEnabled()"/><span data-i18n="settings.enable_webhook">Send webhook notifications</span></label>
+            <div id="webhook-section" class="stacked" style="display:none">
+              <div><div class="fl"><label for="s-webhook-url" data-i18n="settings.webhook_url">Webhook URL</label></div>
+                <input type="text" id="s-webhook-url" placeholder="https://hooks.slack.com/... or https://discord.com/api/webhooks/..."/>
+              </div>
+              <div class="checks">
+                <label class="ck"><input type="checkbox" id="s-wh-oncomplete" checked/><span data-i18n="settings.on_scan_complete">When a scan completes</span></label>
+                <label class="ck"><input type="checkbox" id="s-wh-onerror" checked/><span data-i18n="settings.on_scan_error">When a scan fails</span></label>
+                <label class="ck"><input type="checkbox" id="s-wh-onvuln" checked/><span data-i18n="settings.on_vulns_found">When vulnerabilities are found</span></label>
+              </div>
+            </div>
+            <div class="s-actions">
+              <button type="button" id="s-webhook-save" class="btn btn-primary btn-sm" onclick="saveWebhookSettings()" disabled data-i18n="settings.save_webhook">Save webhook settings</button>
+              <button type="button" id="s-webhook-test" class="btn btn-sm" onclick="testWebhook()" disabled data-i18n="settings.send_test_ping">Send test ping</button>
+            </div>
           </div>
         </div>
-        <div class="s-actions">
-          <button class="btn btn-primary btn-sm" id="s-email-save" onclick="saveEmailSettings()" disabled data-i18n="settings.save_email">Save Email Settings</button>
-          <button class="btn btn-ghost btn-sm" onclick="testEmail()" data-i18n="settings.send_test_email">Send Test Email</button>
         </div>
-      </div>
-
-      <!-- Webhook Notifications -->
-      <div class="s-section">
-        <div class="s-section-title" data-i18n="settings.webhook_title">Webhook Notifications</div>
-        <div class="toggle-row">
-          <span class="toggle-label" data-i18n="settings.enable_webhook">Enable webhook notifications</span>
-          <label class="toggle"><input type="checkbox" id="s-webhook-enabled" onchange="changeWebhookEnabled()"/><span class="toggle-slider"></span></label>
-        </div>
-        <div id="webhook-section" style="display:none;flex-direction:column;gap:12px">
-          <div><div class="fl" data-i18n="settings.webhook_url">Webhook URL</div>
-            <input type="text" id="s-webhook-url" placeholder="https://hooks.slack.com/... or https://discord.com/api/webhooks/..."/>
-          </div>
-          <div style="display:flex;gap:20px;flex-wrap:wrap">
-            <div class="chk-row"><input type="checkbox" id="s-wh-oncomplete" checked/><label for="s-wh-oncomplete" data-i18n="settings.on_scan_complete">On scan complete</label></div>
-            <div class="chk-row"><input type="checkbox" id="s-wh-onerror" checked/><label for="s-wh-onerror" data-i18n="settings.on_scan_error">On scan error</label></div>
-            <div class="chk-row"><input type="checkbox" id="s-wh-onvuln" checked/><label for="s-wh-onvuln" data-i18n="settings.on_vulns_found">On vulnerabilities found</label></div>
-          </div>
-        </div>
-        <div class="s-actions">
-          <button id="s-webhook-save" class="btn btn-primary btn-sm" onclick="saveWebhookSettings()" disabled data-i18n="settings.save_webhook">Save Webhook Settings</button>
-          <button id="s-webhook-test" class="btn btn-ghost btn-sm" onclick="testWebhook()" disabled data-i18n="settings.send_test_ping">Send Test Ping</button>
-        </div>
-      </div>
-
-      <!-- Language -->
-      <div class="s-section">
-        <div class="s-section-title" data-i18n="settings.language">Language</div>
-        <div class="s-row">
-          <select id="s-language" data-i18n-lang-select aria-label="Language" data-i18n-aria-label="settings.language">
-            <option value="en" data-i18n="lang.english">English</option>
-            <option value="tr" data-i18n="lang.turkish">Türkçe</option>
-          </select>
-        </div>
-      </div>
-
-    </div><!-- .settings-body -->
-  </div><!-- #tc-settings -->
+      </section>
+    </div>
+  </div>
 </main>
 
-<!-- ── Right: Host detail ── -->
-<aside id="right">
-  <div class="phdr">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-    <span class="hl" data-i18n="host.detail_heading">Host Detail</span>
-  </div>
-  <div id="det">
-    <div class="no-sel" id="no-sel">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-      <span data-i18n="host.no_sel">Select a host to view details</span>
+<!-- ── Host detail and exposure: beside Active scans and Hosts ── -->
+<aside id="right" aria-label="Host details" data-i18n-aria-label="host.detail_heading">
+  <section class="p" id="p-host" tabindex="-1" aria-labelledby="h-host">
+    <div class="ph">
+      <h2 id="h-host"><kbd>6</kbd> <span id="host-title" data-i18n="host.detail_title">host</span></h2>
+      <div class="x"><span id="host-actions" class="xs"></span><button type="button" class="q zm" aria-describedby="h-host" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
     </div>
-    <div id="det-content" style="display:none"></div>
-  </div>
+    <div class="pb" id="det">
+      <p class="empty-state mu" id="no-sel" data-i18n="host.no_sel">Select a host to see its ports and CVEs.</p>
+      <div id="det-content" style="display:none"></div>
+    </div>
+  </section>
+  <section class="p" id="p-expo" tabindex="-1" aria-labelledby="h-expo">
+    <div class="ph">
+      <h2 id="h-expo"><kbd>7</kbd> <span data-i18n="expo.title">exposure</span></h2>
+      <div class="x"><button type="button" class="q zm" aria-describedby="h-expo" data-action="zoom" aria-pressed="false" aria-label="Enlarge this pane" title="Enlarge this pane" data-i18n-aria-label="pane.zoom" data-i18n-title="pane.zoom"><svg width="13" height="13" aria-hidden="true"><use href="#i-zoom"/></svg></button></div>
+    </div>
+    <div class="pb" id="expo"></div>
+  </section>
 </aside>
+
+<!-- ── Status bar ── -->
+<footer id="bar">
+  <b id="bar-state" data-i18n="bar.idle">Idle</b>
+  <span id="bar-text"></span>
+  <span class="hint"><span class="cy" id="bar-panes">1-7</span> <span data-i18n="bar.panes">jump to a pane</span></span>
+  <span class="hint" id="hint-filter"><span class="cy">/</span> <span data-i18n="bar.filter">filter</span></span>
+  <span class="hint"><span class="cy">n</span> <span data-i18n="bar.new_scan">new scan</span></span>
+  <span class="hint" id="hint-zoom"><span class="cy" id="bar-zoom">z</span> <span id="bar-zoom-text" data-i18n="bar.zoom">enlarge pane</span></span>
+  <button type="button" class="q" data-action="help"><span class="cy" aria-hidden="true">?</span> <span data-i18n="bar.keys">keys</span></button>
+  <button type="button" class="q" id="bar-data" data-action="open-settings" data-id="data"></button>
+</footer>
 </div>
 
-<dialog id="scan-resume-dialog" class="web-dialog" aria-labelledby="scan-resume-title">
-  <div class="web-dialog-header"><div><h2 id="scan-resume-title" data-i18n="dialog.resume_title">Resume scan</h2><div id="scan-resume-target" class="web-detail-url"></div></div><button class="web-close" data-web-action="resume-close" data-i18n-aria-label="dialog.close_resume" aria-label="Close resume settings">×</button></div>
-  <div class="web-dialog-body">
-    <p data-i18n="dialog.resume_body">Keep findings and completed work, and continue unfinished checks. Each attempt gets a fresh request budget. Limits that blocked discovery are increased in the suggested settings below.</p>
+<dialog id="help-dialog" class="p dlg" aria-labelledby="help-title">
+  <h2 id="help-title" data-i18n="help.title">keyboard shortcuts</h2>
+  <dl class="keys">
+    <dt id="help-panes">1-7</dt><dd data-i18n="help.panes">jump to a pane</dd>
+    <dt>z</dt><dd data-i18n="help.zoom">enlarge the current pane, or shrink it</dd>
+    <dt>/</dt><dd data-i18n="help.filter">filter the list</dd>
+    <dt>n</dt><dd data-i18n="help.new_scan">type a new target</dd>
+    <dt>Esc</dt><dd data-i18n="help.back">close or go back</dd>
+    <dt>?</dt><dd data-i18n="help.toggle">show or hide this list</dd>
+  </dl>
+  <div class="dlg-foot">
+    <label class="ck"><input type="checkbox" id="keys-on" checked onchange="setShortcuts(this.checked)"/><span data-i18n="help.use">Use shortcuts</span></label>
+    <button type="button" class="btn" data-action="help" data-i18n="help.close">Close</button>
+  </div>
+</dialog>
+
+<dialog id="scan-resume-dialog" class="p dlg wide" aria-labelledby="scan-resume-title">
+  <h2 id="scan-resume-title" data-i18n="dialog.resume_title">Resume scan</h2>
+  <div class="pb">
+    <p id="scan-resume-target" class="big wrap"></p>
+    <p class="prose" data-i18n="dialog.resume_body">Keep findings and completed work, and continue unfinished checks. Each attempt gets a fresh request budget. Limits that blocked discovery are increased in the suggested settings below.</p>
     <div id="scan-resume-limits" class="web-limit-grid"></div>
-    <p class="web-small-note" data-i18n="dialog.resume_note">Checkpoints are available while this dashboard process is running. Failed requests or unsupported checks may still leave coverage incomplete.</p>
-    <button id="scan-resume-submit" class="btn btn-primary" data-web-action="resume-submit" data-i18n="dialog.resume_submit">Resume scan</button>
+    <p class="mu prose" data-i18n="dialog.resume_note">Checkpoints are available while this dashboard process is running. Failed requests or unsupported checks may still leave coverage incomplete.</p>
+  </div>
+  <p id="scan-resume-error" class="scan-error" role="status"></p>
+  <div class="dlg-foot">
+    <button type="button" class="btn" data-web-action="resume-close" data-i18n="settings.cancel">Cancel</button>
+    <button type="button" id="scan-resume-submit" class="btn btn-primary" autofocus data-web-action="resume-submit" data-i18n="dialog.resume_submit">Resume scan</button>
   </div>
 </dialog>
 
-<dialog id="web-finding-dialog" class="web-dialog" aria-labelledby="web-detail-title">
-  <div class="web-dialog-header"><div><div class="web-eyebrow" id="web-detail-kind" data-i18n="web.dialog_eyebrow">Finding</div><h2 id="web-detail-title" data-i18n="web.dialog_title">Finding details</h2><div id="web-detail-badges" class="web-badges"></div></div><button class="web-close" data-web-action="close" data-i18n-aria-label="dialog.close_finding" aria-label="Close finding details">×</button></div>
-  <div id="web-detail-url" class="web-detail-url"></div>
-  <nav class="web-detail-tabs" data-i18n-aria-label="dialog.finding_sections" aria-label="Finding sections"><button class="active" data-web-action="detail-tab" data-panel="overview" data-i18n="web.tab_overview">Overview</button><button data-web-action="detail-tab" data-panel="evidence" data-i18n="web.tab_evidence">Evidence</button><button data-web-action="detail-tab" data-panel="poc" data-i18n="web.tab_poc">PoC &amp; Verify</button></nav>
-  <div class="web-dialog-body"><div id="web-panel-overview" class="web-detail-panel"></div><div id="web-panel-evidence" class="web-detail-panel" hidden></div>
-    <div id="web-panel-poc" class="web-detail-panel" hidden>
-      <div class="web-verification-card"><div><h3 data-i18n="web.replay_heading">Reproduce the recorded evidence</h3><p data-i18n="web.replay_hint">Replay the same requests. Browser PoCs can help assess XSS and CORS impact.</p></div><button id="web-verify-button" class="btn btn-primary" data-web-action="verify" data-i18n="web.verify_button">Verify evidence</button></div>
-      <div id="web-verification-result" class="web-verification-result"></div>
-      <div class="web-code-toolbar"><label><span class="sr-only" data-i18n="web.poc_format_label">PoC format</span><select id="web-poc-format"><option value="python" data-i18n="web.poc_python">Python PoC</option><option value="curl" data-i18n="web.poc_curl">curl requests</option><option value="html" data-i18n="web.poc_browser">Browser PoC</option><option value="json" data-i18n="web.poc_json">Request plan</option></select></label><div><button class="btn btn-ghost btn-sm" data-web-action="copy-poc" data-i18n="web.copy">Copy</button><a id="web-poc-download" class="btn btn-ghost btn-sm" download data-i18n="web.download">Download</a></div></div>
-      <pre class="web-code"><code id="web-poc-code" data-i18n="web.loading_poc">Loading PoC…</code></pre>
-      <p id="web-poc-help" class="web-small-note"></p>
-    </div>
-  </div>
-</dialog>
-
+<div id="scan-announce" class="sr-only" role="status" aria-live="polite"></div>
 <div id="toast-el" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/i18n.js" defer></script>

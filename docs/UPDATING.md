@@ -54,8 +54,8 @@ restarting.
 
 The dashboard offers the same check and update under **Settings → AutoPWN Suite updates**. With
 **Check for updates automatically** on (the default), it asks GitHub when a dashboard page opens and then at
-most every 6 hours, never in offline mode; turn the switch off to check only when you click
-**Check for updates**. When a newer version exists it shows an **Update** badge on the Settings tab. It
+most every 6 hours, never in offline mode; clear the checkbox to check only when you click
+**Check for updates**. When a newer version exists it marks the Settings tab with a dot. It
 applies the update only when you click **Apply update** and confirm. Only the channel can be chosen there: the
 repository is `AUTOPWN_UPDATE_REPO` (or the default), and the commit channel always follows `main`. Applying
 updates a git checkout, or a pipx, uv or pip installation that the dashboard's account may change, except on

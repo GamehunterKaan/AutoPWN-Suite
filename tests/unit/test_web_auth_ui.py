@@ -326,6 +326,30 @@ assert.equal(calls.at(-1)[1].headers['X-CSRF-Token'],'c'.repeat(43));
 """)
 
 
+def test_a_sign_in_error_is_shown_in_the_chosen_language_and_follows_a_change_of_it():
+    # #189: the sign-in page showed the server's English text whatever language was chosen.
+    run_js("login.js", r"""
+const choose=lang=>{nodes.get('login-lang').value=lang;handlers['login-lang:change']()}, shown=()=>nodes.get('login-message').textContent;
+choose('tr');
+setResponse(async()=>reply(401,{error:'Incorrect username or password.',code:'login_incorrect'}));
+await handlers['login-form:submit']({preventDefault(){}});
+assert.equal(shown(),'Kullanıcı adı veya şifre yanlış.');
+choose('en');assert.equal(shown(),'Incorrect username or password.');
+setResponse(async()=>reply(500,{}));await handlers['login-form:submit']({preventDefault(){}});
+assert.equal(shown(),'Could not sign in.');
+""")
+
+
+def test_an_account_error_is_shown_in_the_language_of_the_dashboard():
+    run_js("auth.js", r"""
+await dashboardAuth.ready;
+window.i18n.setLang('tr');
+setResponse(async()=>reply(403,{error:'Current password is incorrect or the account changed.',code:'current_password_incorrect'}));
+await handlers['account-form:submit']({preventDefault(){}});
+assert.equal(nodes.get('account-message').textContent,'Mevcut şifre yanlış veya hesap değişti.');
+""")
+
+
 def test_auth_script_loads_before_both_dashboard_clients_and_forms_have_password_autocomplete():
     page = BeautifulSoup((ROOT / "index.html").read_text(encoding="utf-8"), "html.parser")
     scripts = [item["src"] for item in page.find_all("script", src=True)]

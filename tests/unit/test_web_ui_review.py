@@ -97,6 +97,9 @@ class _EndScheduler(BaseException):
 
 
 def _one_scheduler_tick(module):
+    """One pass of the scheduler, long enough after every schedule was made or changed for its interval to be over."""
+    for schedule in module._schedules.values():
+        schedule["created_at"] = schedule["armed_at"] = "2026-01-01T00:00:00Z"
     with patch.object(module.time, "sleep", side_effect=[None, _EndScheduler()]):
         with pytest.raises(_EndScheduler):
             module._scheduler_loop()
@@ -169,7 +172,8 @@ def test_missing_saved_profile_does_not_fall_back_to_default_scan(client_review,
     wu_review._launch_scan.assert_not_called()
 
 
-REFUSED = {"error": "Nmap options are not accepted; use the scan technique, ports and detection settings"}
+REFUSED = {"error": "Nmap options are not accepted; use the scan technique, ports and detection settings",
+           "code": "nmap_options_refused"}
 # What an earlier release accepted and stored: free-text options, among them file and NSE options.
 STORED_OPTIONS = ["-sV -oN refused.txt", "--script banner", "--script http-put --script-args http-put.url=/x,http-put.file=/etc/passwd",
                   "-sS", "-p 22", " -T5 "]

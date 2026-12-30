@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup, ParserRejectedMarkup
 from requests import request
 from requests.exceptions import RequestException, SSLError, TooManyRedirects
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.options import LIMITS
 from autopwn_suite.web.transport import AnonymousAuth, RequestCancelled, read_response
 
@@ -72,7 +73,7 @@ class ProbeClient:
             raise RequestException("Probe is outside the permitted origin or methods")
         if self.requests >= self.max_requests:
             if not self.exhausted:
-                self.log.logger("warning", "Additional web probe budget reached; coverage is limited.")
+                self.log.logger("warning", N_("Additional web probe budget reached; coverage is limited."))
                 self.exhausted = True
             raise ProbeLimitReached("Additional web probe budget reached")
         self.requests += 1
@@ -86,7 +87,8 @@ class ProbeClient:
         if response.autopwn_truncated and url not in self.truncated_urls:
             self.truncated_urls.add(url)
             from autopwn_suite.web.runtime import options
-            self.log.logger("warning", f"Web response exceeded {options()['max_response_kb']} KiB on {url}; content coverage is limited.")
+            self.log.logger("warning", N_("Web response exceeded {limit} KiB on {url}; content coverage is limited.").format(
+                limit=options()["max_response_kb"], url=url))
         return response
 
     def baseline(self, url):

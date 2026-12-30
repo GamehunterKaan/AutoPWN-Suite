@@ -127,20 +127,20 @@ are JSON except static files, SSE and downloads. Errors normally use
 `{"error":"message"}` with 400 (invalid input), 401 (not signed in), 403
 (CSRF/origin/HTTPS/credential refusal), 404 (missing resource), 409
 (state/offline conflict), 429 (too many sign-in attempts) or 500 (operation
-failure). A missing or mismatched CSRF token additionally carries
+failure). A missing or mismatched CSRF token carries
 `"code":"csrf_invalid"`; the bundled dashboard uses that code to refresh
 `/api/auth/session` and retry non-account mutations once. `PUT /api/auth/account`
 is not replayed automatically because its form body may contain stale account
 fields; the refreshed form is shown and the user resubmits it. A request body larger than 1 MiB (4,096 bytes for `/api/auth/login` and
 `/api/auth/account`) is answered 413 before it is parsed, with the server's default
 error page, not a JSON object. POST creation returns 201 where noted; asynchronous verification/database
-updates return 202. Responses the dashboard can localize also carry a stable
-machine-readable `"code"` (for example `{"error":"...","code":"invalid_scan_config"}`);
+updates return 202. Every JSON error, the sign-in and account ones included, also carries a stable
+machine-readable `"code"` that the dashboard localizes (for example `{"error":"...","code":"invalid_scan_config"}`);
 the English `"error"` or `"message"` text is unchanged.
 
 | Method and path | Input | Output / effect |
 | --- | --- | --- |
-| `GET /`, `/favicon.ico`, static assets | Asset path | HTML, JavaScript, CSS or icon; static assets are served from the application static directory. |
+| `GET /`, `/favicon.ico`, static assets | Asset path | HTML, JavaScript, CSS, font or icon; static assets are served from the application static directory. |
 | `GET /api/version` | None | `{version}`. |
 | `GET /login`, `/login.js`, `/login.css` | None | Since v2.6.1. Sign-in page assets, public. |
 | `GET /api/auth/login` | None | Since v2.6.1. Starts a sign-in challenge: `{csrf_token}` and a 5-minute `autopwn_login` cookie (`HttpOnly`, `SameSite=Strict`). Since v2.7.0 the challenge is stateless: the cookie holds an expiry and an HMAC-SHA256 signature over the expiry, the CSRF token and the account revision, made with a random key that lives only in the running dashboard process, and the server stores nothing. No number of these requests, from any number of addresses (or one shared proxy or Docker bridge address), can evict another client's pending challenge or use memory; a flood costs only the work of answering it. A restart of the dashboard (a new key) or a change or reset of the account ends the challenges that are open, and the sign-in page then asks for a new one. v2.6.1 kept 128 pending challenges on the server, and a flood could evict the operator's (AUTOPWN-SA-2026-021). |
@@ -148,8 +148,9 @@ the English `"error"` or `"message"` text is unchanged.
 | `GET /api/auth/session` | None | Since v2.6.1. `{username,csrf_token}` for the current session. |
 | `POST /api/auth/logout` | None | Since v2.6.1. `{ok}`; revokes the session. |
 | `PUT /api/auth/account` | `{username,current_password,new_password}` (new password optional, 15-128 characters) | Since v2.6.1. Changes the username/password after verifying the current password; returns a fresh session and signs out others; 403 for a wrong current password. |
-| `GET /api/scans` | None | Array of job summaries including config, status, timestamps, counts, hosts, progress, web findings/coverage. The `target` and `config.target` of a URL target show every query value as `REDACTED` and no userinfo or fragment (see Redaction under Scan and web controls); the target the scan runs and resumes with is stored as typed. |
+| `GET /api/scans` | None | Array of job summaries including config, status, timestamps, counts, progress and web coverage. `waiting` lists the targets a running scan has not reached yet, in scan order, redacted like `target` and at most 250 of them; it is empty for a scan that is not running or still discovers its targets. The `target` and `config.target` of a URL target show every query value as `REDACTED` and no userinfo or fragment (see Redaction under Scan and web controls); the target the scan runs and resumes with is stored as typed. |
 | `GET /api/scans/<scan_id>` | Job ID | One job summary, with the target redacted as above; 404 if absent. |
+| `GET /api/scans/<scan_id>/hosts` | Job ID | The hosts as this scan saw them, with the fields of `GET /api/hosts` but without `latest_attempt`: that route keeps only the latest observation of an address, which another scan may have made. 404 `scan_not_found` if absent. |
 | `GET /api/scans/<scan_id>/download` | Job ID | JSON attachment with complete serializable job/results, with the target redacted as above. Private resume checkpoints are excluded. |
 | `POST /api/scan/start` | `target`, scan configuration, optional `api_key` | `{ok,scan_id,message}`; launches background work. 400 for a non-empty `nmap_flags` or a technique or ports outside the structured fields (see Scan and web controls). The message shows the target redacted as above. 409 `update_in_progress` while an update is applied and `update_restart_required` once the checkout's commit differs from the one the dashboard started with, until it is restarted. |
 | `POST /api/scan/stop` | `{scan_id}` | `{ok}`; requests cancellation of a running/stopping job. A body that is valid JSON but neither an object nor `null` is 400 `invalid_json_body`, whatever its content type. |
@@ -159,15 +160,15 @@ the English `"error"` or `"message"` text is unchanged.
 | `GET /api/web/findings/<scan_id>/<finding_id>` | IDs | Full finding, evidence and verification history. |
 | `GET /api/web/findings/<scan_id>/<finding_id>/poc` | `format=python|curl|html|json` | Attachment; browser HTML only for supported XSS/CORS findings. No replay occurs. |
 | `POST /api/web/findings/<scan_id>/<finding_id>/verify` | Empty object `{}` | 202 `{ok,status}`; replay only the stored validated plan. No custom request plan/code is accepted. 409 `update_in_progress` while an update is applied and `update_restart_required` once the checkout's commit differs from the one the dashboard started with, until it is restarted. |
-| `GET /api/vulnerability-database` | None | Readiness, path, record count, update timestamp/size/error, `fresh`, `refresh_due`, update progress, offline lock/preference and `auto_update` (the `vulnerability_db_auto_update` setting); since v2.9.0 also `update_recommended` and `update_reason` (`missing_cpe_index` for a mirror built before v2.9.0, which Settings reports with the **Update** badge). |
+| `GET /api/vulnerability-database` | None | Readiness, path, record count, update timestamp/size/error (with its `error_code`), `fresh`, `refresh_due`, update progress, offline lock/preference and `auto_update` (the `vulnerability_db_auto_update` setting); since v2.9.0 also `update_recommended` and `update_reason` (`missing_cpe_index` for a mirror built before v2.9.0, which the Settings tab marks with a dot). |
 | `POST /api/vulnerability-database/update` | Empty object | 202 `{ok}`; starts an online feed update, or 409 when offline/already updating. The dashboard also starts one on its own, at most once an hour, for a ready database whose `refresh_due` is set while `vulnerability_db_auto_update` is on, it is not offline and no scan runs; it never downloads a first database on its own. |
 | `GET /api/vulnerability-database/download` | None | SQLite attachment when ready; otherwise 409. |
 | `GET /api/update` | None | Since v2.8.1. The saved update channel (`release` or `commit`), the update repository, the running version, whether this copy is a git checkout (`checkout`), whether automatic checks are on (`auto_check`) and one is due (`check_due`: on, and the last check is 6 hours old by the server's clock), the offline state, the last check (`checked_at`, `status`, or a fixed `error` with `error_code`), the last applied `result` and `restart_required`, which is true when the checkout's commit, or for an installed package its version, differs from the one the dashboard started with (an update from the dashboard, `--apply-update`, git or a package manager). Since v2.9.0 also `install_method` (`checkout`, `pipx`, `uv`, `pip`, `binary`, `docker` or `other`), `can_apply` (whether Apply update can update this copy: a checkout, or a pipx, uv or pip installation the dashboard's account may change, never on Windows and never as root) and `update_command`, the fixed command or release page that updates this installation otherwise (or null). Contacts neither GitHub nor git beyond reading the checkout's `HEAD`. The page calls it when it opens and every minute and checks when `check_due` is true. |
 | `POST /api/update/check` | Optional `{channel}`: `release` or `commit`; optional `{automatic: true}` for a check the page starts on its own | Since v2.8.1. Checks GitHub now, as `--check-update` does, and returns the `GET /api/update` object. An automatic check is refused (409) when `update_auto_check` is off (`update_auto_check_off`) or the last check is less than 6 hours old by the server's clock (`update_not_due`). An explicit channel is remembered in `update_channel.txt`. The repository is `AUTOPWN_UPDATE_REPO` or the default and the commit channel follows `main`; the request cannot name either. 400 `invalid_update_channel`; 409 `update_offline` in offline mode and `update_already_running` while another check or update runs. A check that fails (GitHub unreachable, rate limited) is 200 with `error_code` and fixed text. |
 | `POST /api/update/apply` | Optional `{channel}`: `release` or `commit` | Since v2.8.1. Updates this copy as `--apply-update` does (since v2.9.0 also a pipx, uv or pip installation; as root the dashboard refuses those with `update_needs_cli`) and returns the `GET /api/update` object with `result` (`previous`, `new`, `ref`, `changed`, `dependencies_changed`) and `restart_required`. `automatic` is refused (400). 409 `update_offline`; `update_blocked_scans`, `update_blocked_verifications` or `update_blocked_db_update` while that work runs; `update_already_running`; and, with fixed text, a refused or failed update (`update_not_checkout`, `update_dirty_worktree`, `update_diverged`, `update_detached_head`, `update_fetch_failed`, `update_unreachable`, `update_binary`, `update_docker`, `update_windows`, `update_install_failed` and the other `update_*` codes). The running dashboard keeps the code it loaded until it is restarted. |
-| `GET /api/hosts` | None | One record per host: its latest port scan, which may have found no open ports, or its latest attempt when no port scan observed it. `latest_attempt` is added when a later scan has no port results for the host: it failed, was stopped, is still running or ran no port scan. A host that no port scan observed has `lookup_status` `not_run`. |
-| `GET /api/log` | None | Retained log/event entries (the newest 5000), oldest first. Each has an `id` that increases with every entry and keeps increasing across dashboard restarts; the `id` of the last entry is the position to resume the event stream after (use 0 when the list is empty). |
-| `GET /api/events` | SSE connection; optional `after=<id>` query parameter | `text/event-stream` with JSON event data and heartbeat comments. Retained log entries carry their `id` as the SSE `id:` field; live progress events have none. Without a resume point only entries added after the connection opens are sent. With `after=<id>` (for the first connection after reading `GET /api/log`) or the `Last-Event-ID` header (sent by the browser when it reconnects; it wins over `after`), the retained entries newer than that id are sent first, then the live ones, so nothing is lost or repeated. The value must be 1 to 18 ASCII digits, otherwise it is ignored; an id this process never issued sends everything retained. The stream ends when the session is signed out. Disconnect to unsubscribe. |
+| `GET /api/hosts` | None | One record per host: its latest port scan, which may have found no open ports, or its latest attempt when no port scan observed it. `latest_attempt` is added when a later scan has no port results for the host: it failed, was stopped, is still running or ran no port scan. A host that no port scan observed has `lookup_status` `not_run`. Each port has `searched` once its CVE lookup is prepared: `false` when the product and version from Nmap give nothing to search for, for example without a version or for a product name that is never searched. |
+| `GET /api/log` | None | Retained log/event entries (the newest 5000), oldest first. Each has an `id` that increases with every entry and keeps increasing across dashboard restarts; the `id` of the last entry is the position to resume the event stream after (use 0 when the list is empty). `msg` is in the language of the `X-App-Language` header; without a supported one it is as it was logged. `host` names the host whose scan an entry starts, and `event` is `schedule_fired` or `schedule_disabled` on the entry that reports it. |
+| `GET /api/events` | SSE connection; optional `after=<id>` and `lang=<en or tr>` query parameters | `text/event-stream` with JSON event data and heartbeat comments. Retained log entries carry their `id` as the SSE `id:` field; live progress events have none. Without a resume point only entries added after the connection opens are sent. With `after=<id>` (for the first connection after reading `GET /api/log`) or the `Last-Event-ID` header (sent by the browser when it reconnects; it wins over `after`), the retained entries newer than that id are sent first, then the live ones, so nothing is lost or repeated. The value must be 1 to 18 ASCII digits, otherwise it is ignored; an id this process never issued sends everything retained. `lang` chooses the language of `msg`, since a browser cannot send `X-App-Language` with an event stream; without it the header counts, and any other value leaves the entries as they were logged. The stream ends when the session is signed out. Disconnect to unsubscribe. |
 | `GET /api/settings` | None | Stored settings object; SMTP password is masked, but this is still sensitive configuration (a stored NVD key and webhook URL are returned as saved). Values supplied by `*_FILE` credential files are not included. |
 | `PUT /api/settings` | Partial settings object | `{ok}`; merges/persists configuration. A body that is malformed JSON or not an object is refused (400 `invalid_settings_type`); an empty body changes nothing. Masked SMTP password sentinel preserves the stored password. Account or credential keys are refused (400); use `PUT /api/auth/account`. Only the keys of the stored settings are accepted (`nist_api_key`, `offline_mode`, `update_auto_check`, `vulnerability_db_auto_update`, `language`, and the `email` and `webhook` fields), each with its type: a string, a boolean, an SMTP port that is a JSON integer from 1 to 65535 (not a boolean or numeric text), or an empty or supported language. An unknown key is refused (400 `unknown_setting`) and a value of the wrong type (400 `invalid_setting_type`), and nothing from that request is stored. Turning on `offline_mode` is refused (409) while an update check or update runs (`offline_blocked_app_update`), as it is during online scans, notifications and a database download. Since v2.8.1, `update_auto_check` (boolean, default `true`) turns the page's automatic update checks on or off; any other value is refused (400 `invalid_update_auto_check_type`). |
 | `POST /api/settings/test_email` | Empty object | `{ok}` after configured test mail, or error. Disabled offline. |
@@ -216,13 +217,13 @@ the options they had, and each is enabled again by hand. Boolean fields require 
 falls back to normal in the dashboard. Job statuses are `running`, `stopping`,
 `completed`, `partial`, `stopped` or `error`; progress can have a null percentage.
 
-Each CVE finding that a dashboard scan saves (the `vulns` of a host in `/api/scans`, `/api/hosts` and the job
+Each CVE finding that a dashboard scan saves (the `vulns` of a host in `/api/hosts`, `/api/scans/<scan_id>/hosts` and the job
 download) has `categories`: a list of the fixed IDs `rce`, `privilege_escalation`, `injection`, `xss`,
 `auth_bypass`, `info_disclosure`, `dos`, `memory_corruption` and `other`, in that order. A CVE can have several
 (`other` only alone). They come from the CWE weaknesses of the NVD record, online or from the local database, and
 only when none of them maps to a category from keywords in the description
 (`autopwn_suite/vulnerability_categories.py`, rules in `autopwn_suite/data/vulnerability_categories.json`). The
-Vulnerabilities tab counts them as filter chips, shows them in a Category column and puts them in its PDF export. A
+Vulnerabilities tab counts them in its categories pane, where each one is a filter, shows them with every CVE and puts them in its PDF export. A
 scan saved before this field existed has no `categories`; its findings appear only under "All". The Python
 library's `scan()` results, the command line and the saved reports do not carry categories.
 
@@ -273,14 +274,16 @@ through Python's `SSL_CERT_FILE`/`SSL_CERT_DIR` trust configuration.
 Schedule keys are `name,target,profile_id,enabled,type,interval_value,
 interval_unit,time_utc,weekday`. Types are `interval`, `daily`, `weekly`;
 interval units are minutes/hours/days, with a positive value; time is `HH:MM`
-UTC and weekday is 0–6 (Monday–Sunday). Saved records add `id,created_at,last_run`
-and, once a schedule has been enabled again or had its type, time or weekday
+UTC and weekday is 0–6 (Monday–Sunday). Saved records add `id,created_at,last_run`,
+`language` (`en`, `tr` or null: that of the dashboard that last saved it; a value in a request is ignored)
+and, once a schedule has been enabled again or had its type, time, weekday or interval
 changed, `armed_at` (set by the dashboard; a value in a request is ignored).
 Schedules use the selected profile when firing and must satisfy offline policy: in
 offline mode a due schedule whose profile has web checks, or searches for CVEs while
 the local vulnerability database is not ready, is skipped with one log line (a manual
 start answers 409) and is tried again at its next interval or time.
-The scheduler checks once a minute. A daily or weekly schedule whose time was
+The scheduler checks once a minute. An interval counts from the latest of `last_run`, `created_at`
+and `armed_at`, so a new schedule first runs after one interval. A daily or weekly schedule whose time was
 missed (a restart, a suspend or a slow check) still runs once when the check
 comes within an hour of that time (a later check skips that day or week, without
 a log line), and never for a time that passed before the
@@ -347,9 +350,14 @@ started, with the class of the exception.
   `POST /api/update/check` and `POST /api/update/apply` do the same; it keeps the last result in memory only.
 - Localization is local and fetches nothing. `--lang` writes `language.txt` (`en` or `tr`) in the data
   directory; any other content is ignored. The dashboard keeps its language in the browser's
-  `localStorage` (`apwn_lang`) and sends it as the `X-App-Language` request header, which the server does
-  not act on. Notification e-mails and webhook texts use the `language` key of the dashboard settings
-  (`en` or `tr`; empty or any other value means the language the server resolved at start).
+  `localStorage` (`apwn_lang`) and sends it as the `X-App-Language` request header (`lang` for the event stream), which is
+  the language in which the output of every scan is returned. The language of a scan itself, which its notifications use, and that of
+  the progress of a database update is the one of the request that started them, and for a scheduled scan that
+  of the request that last saved its schedule (`language` in the schedule); without a supported one, the language
+  the server resolved at start. Notification e-mails and webhook texts use the `language` key of the dashboard settings
+  (`en` or `tr`); when it is empty or holds any other value, they use the language of the scan. `localStorage` also
+  keeps whether the keyboard shortcuts are on (`autopwn-shortcuts`), which stays in the browser, and `sessionStorage` marks a
+  language change (`apwn_lang_changed`) until the page has loaded again.
 - Web checks send bounded HTTP probes and TLS diagnostic handshakes to selected
   targets. Releases since v2.6.1 verify target certificates for the HTTP probes and
   replay unless `verify_tls` is false; diagnostic handshakes deliberately inspect

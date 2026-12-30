@@ -5,6 +5,7 @@ import re
 from requests import get
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.findings import emit, finding
 from autopwn_suite.web.http import scoped_get
 from autopwn_suite.web.query import parameter_indexes, probe_url, query_parts
@@ -44,7 +45,7 @@ class SQLIScanner:
         try:
             baseline = self._errors(scoped_get(get, original).text)
         except RequestException:
-            self.log.logger("error", f"Connection error raised on: {original}, skipping")
+            self.log.logger("error", N_("Connection error raised on: {url}, skipping").format(url=original))
             return []
         found = []
         for index in indexes:
@@ -58,7 +59,7 @@ class SQLIScanner:
                         continue
                     repeated = self._errors(scoped_get(get, test_url).text) - baseline
                 except RequestException:
-                    self.log.logger("error", f"Connection error raised on: {test_url}, skipping")
+                    self.log.logger("error", N_("Connection error raised on: {url}, skipping").format(url=test_url))
                     break
                 if new_errors & repeated:
                     result = finding("SQLI", test_url, "Repeatable database error absent from the baseline",

@@ -19,21 +19,22 @@ Turkish** as the first translated language. Localization covers:
   advisory prose without risking a misleading rewrite.
 - Two internal exceptions, by design. `web_ui._resume_web_options` reads the English text of the
   web-coverage issues "Query parameter limit reached; coverage is limited." and "Response size
-  limit reached; content coverage is limited." (and of two unwrapped messages) to decide which limits to
-  raise when a scan resumes, so those messages are not translated; a test checks they stay out of the
-  catalog. And `autopwn_suite/web/webvuln.py`'s web-scan
+  limit reached; content coverage is limited." (and of two others) to decide which limits to
+  raise when a scan resumes. And `autopwn_suite/web/webvuln.py`'s web-scan
   coverage tracker matches a few `warning`/`error` log messages against a
   hardcoded English keyword list to decide whether a scan should report
   itself as "partial" (see the comment at `ScanLog.logger` in that file).
-  Those specific messages are deliberately left untranslated so that
-  detection keeps working regardless of the active language; every other
+  Those specific messages are marked with `N_()` instead of `_()`: the scan, its record and the CLI keep the
+  English text, so that detection keeps working regardless of the active language, and only the output of the
+  dashboard shows the translation. Every other
   diagnostic message in the same files is translated normally.
 - The REST API, JSON exports and stored settings remain English-stable (human-readable text that is stored
-  with scan results, such as web-coverage issue text, uses the language the server ran in):
+  with scan results, such as web-coverage issue text, is in English or in the language of the scan):
   `jsonify()` error responses add a machine-readable `"code"` field
   alongside the existing English `"error"` text (which is unchanged, so
   existing integrations and tests keep working), and the dashboard looks up
-  `"code"` to render a localized message instead of parsing English prose.
+  `"code"` to render a localized message instead of parsing English prose. A test reads the codes from the
+  server's source and fails when an error has no code, or a code has no text in one of the languages.
 - Dashboard text in `autopwn_suite/web_ui_static/` is localized via
   `autopwn_suite/web_ui_static/i18n.js`, a dependency-free `{en, tr}` dictionary
   with `t(key, vars)`/`tErrorCode(code, fallback)` lookups, `data-i18n*`
@@ -42,10 +43,22 @@ Turkish** as the first translated language. Localization covers:
   `{en, tr}` table in `login.js` (a test keeps it equal to `i18n.js`) and the dictionary stays behind sign-in. Switching reloads the page, so text that the scripts build is
   rendered again in the new language. The choice persists in
   `localStorage` and is sent to the backend on every API call via the
-  `X-App-Language` request header (currently informational; responses still
-  carry the stable `"code"` field above for the frontend to localize).
+  `X-App-Language` request header; `i18n.use()` chooses it for the thread that answers the request or runs the scan. After a
+  switch the page opens on the Language section again. Responses still
+  carry the stable `"code"` field above for the frontend to localize.
   `index.html`/`login.html` declare a static `lang="en"` attribute that
   `i18n.js` updates to the active language at load and on every switch.
+- The output of a scan is shown in the language of the page that reads it, also the lines that were logged before a switch.
+  `_()` and `N_()` return an `i18n.Message`: a string that remembers its catalog entry and the values given to `.format()`.
+  The history keeps that message, and `/api/log` and `/api/events` translate it for each reader. So a line of the output must be
+  one catalog message, not an f-string or a concatenation (a test checks it), and the page must not read its text: an entry
+  carries `host` or `event` for that. Scanned data, and the reason why a schedule that was edited on disk is invalid, stay as they are.
+- Names that the dashboard writes in lower case, such as those of most panes, filters and states, are lower-case in the
+  dictionary itself. No script or stylesheet changes the case of a translated text, which would be wrong for the Turkish `i`
+  and `ı`.
+- The PDF exports take their titles, headings, table headers and states from the same dictionary, and name the language in
+  the `lang` attribute of the printed document. Text that a scan or a data provider supplied, such as a CVE description or
+  the evidence of a web finding, is printed as it was saved.
 - The vulnerability categories of the Vulnerabilities tab (`vuln.cat_*` in `i18n.js`) are a fixed vocabulary that
   the page translates: the server saves only category IDs, never a label, and the PDF export uses the dictionary
   of the language the page is in.
@@ -143,8 +156,8 @@ remaining work with `msgattrib --only-fuzzy autopwn_suite/locales/tr/LC_MESSAGES
   parsing, sorting or comparison. Sort by stable keys (IP address, severity rank,
   timestamp), not by localized text. Do not use locale-dependent `strftime("%b")`
   month names or `%c` for stored or exchanged values; use ISO 8601. Dashboard
-  display of dates and numbers may use the browser locale
-  (`toLocaleString`, `Intl`) for presentation only.
+  display of dates and numbers uses the chosen language (`window.i18n.dateTime`,
+  `toLocaleString(window.i18n.getLang())`) for presentation only.
 - **Plan for expansion and direction.** UI text can be much longer in other languages:
   avoid fixed-width containers and truncating labels, and do not rely on
   all-caps CSS or letter-spacing for meaning. Do not position text with
@@ -164,15 +177,16 @@ remaining work with `msgattrib --only-fuzzy autopwn_suite/locales/tr/LC_MESSAGES
   native-speaker review (see "Current status" above); the CLI side is
   tracked with `msgattrib --only-fuzzy`, the dashboard side has no equivalent
   tracked-review tooling yet since `i18n.js` has no fuzzy-marker convention.
-- `autopwn_suite/web/webvuln.py` deliberately leaves a handful of coverage-tracking
-  log messages untranslated so its English-keyword-based "scan is partial"
+- `autopwn_suite/web/webvuln.py` deliberately leaves its coverage-tracking
+  log messages in English in the CLI and in the coverage notes of a scan record, so its English-keyword-based "scan is partial"
   detection keeps working in every language; see the comment on `ScanLog`
   in that file before translating a message there.
 - Some timestamps are shown using `strftime("%b %d %Y %H:%M:%S")` (for example in
-  CLI/report timestamps) and the dashboard formats dates with `toLocaleString()`.
+  CLI/report timestamps) and the dashboard formats dates in its own language with
+  `window.i18n.dateTime()`, also in a printed report.
   Stored job and schedule timestamps use ISO 8601 UTC.
 - The generated PoC and remediation text is English-only.
-- The dashboard server's own log lines and its start-up banners (`autopwn_suite/web_ui.py`, `web_auth.py`), the task
+- The log lines and start-up banners that the dashboard server prints on its console (`autopwn_suite/web_ui.py`, `web_auth.py`), the task
   names that Nmap and the web checks report as scan progress, finding titles and the web-evidence text are shown as
   the program or the scanned target produced them. The fixed progress phrases, the web-check names and every message of
   the CLI are translated; `tests/unit/test_i18n_dictionary.py` checks that both dashboard languages have the same keys and

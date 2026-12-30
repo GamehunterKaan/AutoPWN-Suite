@@ -21,7 +21,7 @@
     const response = await nativeFetch('/api/auth/session', {credentials:'same-origin', cache:'no-store'});
     if(response.status === 401) { unauthorized = true; expired(); throw new Error(window.i18n.t('auth.sign_in_to_continue')); }
     const result = await response.json().catch(() => null);
-    if(!response.ok || !result) throw new Error(result?.error || window.i18n.t('auth.account_unavailable'));
+    if(!response.ok || !result) throw new Error(window.i18n.tErrorCode(result?.code, result?.error || window.i18n.t('auth.account_unavailable')));
     csrf = result.csrf_token;
     displayAccount(result.username, !usernameEdited);
     if(showingSessionError) {

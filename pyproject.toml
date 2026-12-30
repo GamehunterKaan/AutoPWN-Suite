@@ -1,6 +1,6 @@
 [project]
 name = "autopwn-suite"
-version = "2.13.1"
+version = "2.14.0"
 description = "AutoPWN Suite - Automated Vulnerability Scanning and Exploitation Tool"
 authors = [{ name = "AutoPWN Suite Contributors" }]
 readme = "README.md"

@@ -9,6 +9,7 @@ from bs4 import ParserRejectedMarkup, Tag
 from requests import get
 from requests.exceptions import RequestException
 
+from autopwn_suite.i18n import N_
 from autopwn_suite.web.crawler import _coverage_note
 from autopwn_suite.web.findings import emit, finding
 from autopwn_suite.web.http import is_html, parse_html, scoped_get
@@ -83,10 +84,10 @@ class XSSScanner:
                 try:
                     context = reflection_context(scoped_get(get, test_url), payload, marker)
                 except RequestException:
-                    self.log.logger("error", f"Connection error raised on: {test_url}, skipping")
+                    self.log.logger("error", N_("Connection error raised on: {url}, skipping").format(url=test_url))
                     break
                 except ParserRejectedMarkup:
-                    _coverage_note(self.log, f"Unable to parse the HTML of {original} in the reflected XSS check; coverage is incomplete.")
+                    _coverage_note(self.log, N_("Unable to parse the HTML of {url} in the reflected XSS check; coverage is incomplete.").format(url=original))
                     continue
                 if context:
                     result = finding("XSS", test_url, f"Unescaped reflection in {context}; browser execution not verified",

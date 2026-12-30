@@ -25,7 +25,8 @@ FAILED = {"name": "Wheel on macos-latest / Python 3.14", "conclusion": "failure"
 STOPPED = {"name": "Wheel on macos-latest / Python 3.14", "conclusion": "cancelled", "runner_id": 9, "steps": [{}]}
 RELEASE = 100  # the newest release run
 HARNESS = """
-const jobs = JSON.parse(process.argv[1]), ended = JSON.parse(process.argv[3]), release = JSON.parse(process.argv[4]), calls = {rerun: [], queries: []};
+const jobs = JSON.parse(process.argv[1]), ended = JSON.parse(process.argv[3]), release = JSON.parse(process.argv[4]), calls = {rerun: [], queries: [], waits: []};
+const {method, headers, after} = JSON.parse(process.argv[5]);  // the call refused once, and the jobs after the wait
 const failed = (id, event) => ({id: Number(id), event, conclusion: 'failure', html_url: `run ${id}`, run_attempt: 1, created_at: new Date().toISOString()});
 const actions = {
   listWorkflowRuns: async query => { calls.queries.push(query); return {data: {workflow_runs:
@@ -34,14 +35,22 @@ const actions = {
   listJobsForWorkflowRun: async ({run_id}) => ({data: {jobs: jobs[run_id]}}),
   reRunWorkflowFailedJobs: async ({run_id}) => { calls.rerun.push(run_id); },
 };
+if (method) {
+  const answer = actions[method];
+  actions[method] = async () => {
+    actions[method] = answer;
+    throw Object.assign(new Error('refused'), {status: 403, response: {headers}});
+  };
+}
+globalThis.setTimeout = (done, ms) => { calls.waits.push(ms); Object.assign(jobs, after); done(); };
 const AsyncFunction = (async () => {}).constructor;
 new AsyncFunction('github', 'context', 'core', process.argv[2])(
-  {rest: {actions}}, {repo: {owner: 'o', repo: 'r'}, payload: ended ? {workflow_run: ended} : {}}, {notice: () => {}}).then(() => console.log(JSON.stringify(calls)));
+  {rest: {actions}}, {repo: {owner: 'o', repo: 'r'}, payload: ended ? {workflow_run: ended} : {}}, {notice: () => {}, info: () => {}}).then(() => console.log(JSON.stringify(calls)));
 """
 
 
-def _run(jobs, ended=None, release=None):
-    result = subprocess.run(["node", "-e", HARNESS, json.dumps(jobs), SCRIPT, json.dumps(ended), json.dumps(release)], capture_output=True, text=True, check=True, timeout=30)
+def _run(jobs, ended=None, release=None, refused=None):
+    result = subprocess.run(["node", "-e", HARNESS, json.dumps(jobs), SCRIPT, json.dumps(ended), json.dumps(release), json.dumps(refused or {})], capture_output=True, text=True, check=True, timeout=30)
     return json.loads(result.stdout)
 
 
@@ -97,6 +106,46 @@ def test_only_the_newest_release_is_rerun_when_it_got_no_runner(run_id, event, j
 ])
 def test_the_schedule_also_picks_up_the_newest_release(release, rerun):
     assert _run({1: [PASSED, NO_RUNNER], RELEASE: [PASSED, NO_RUNNER, SKIPPED]}, None, release)["rerun"] == rerun
+
+
+def _limit(seconds):
+    return {"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(int(datetime.now(timezone.utc).timestamp()) + seconds)}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is needed for Actions script tests")
+@pytest.mark.parametrize("method", ["listWorkflowRuns", "listJobsForWorkflowRun", "reRunWorkflowFailedJobs"])
+def test_a_used_up_request_limit_is_waited_out(method):
+    calls = _run({1: [PASSED, NO_RUNNER]}, refused={"method": method, "headers": _limit(1500)})
+    assert calls["rerun"] == [1]
+    [wait] = calls["waits"]
+    assert 1_440_000 < wait <= 1_505_000  # until the reset and 5 seconds more, less the time Node took to start
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is needed for Actions script tests")
+def test_a_reset_that_has_passed_is_not_retried_at_once():
+    calls = _run({1: [NO_RUNNER]}, refused={"method": "listWorkflowRuns", "headers": _limit(-60)})
+    assert (calls["waits"], calls["rerun"]) == ([5000], [1])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is needed for Actions script tests")
+@pytest.mark.parametrize("job", [{**NO_RUNNER, "conclusion": None}, FAILED, PASSED])
+def test_the_jobs_are_read_again_after_the_wait(job):
+    """Somebody reran them during the wait: they are running, really failed or passed."""
+    refused = {"method": "reRunWorkflowFailedJobs", "headers": _limit(60), "after": {"1": [PASSED, job]}}
+    calls = _run({1: [PASSED, NO_RUNNER]}, refused=refused)
+    assert (len(calls["waits"]), calls["rerun"]) == (1, [])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is needed for Actions script tests")
+@pytest.mark.parametrize("headers", [{}, {"x-ratelimit-remaining": "4999", "x-ratelimit-reset": "1"}])
+def test_any_other_refusal_fails_the_retry(headers):
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        _run({1: [NO_RUNNER]}, refused={"method": "listWorkflowRuns", "headers": headers})
+    assert "refused" in failure.value.stderr
+
+
+def test_the_retry_has_time_to_wait_for_the_request_limit():
+    assert int(re.search(r"^    timeout-minutes: (\d+)", RETRY, re.MULTILINE)[1]) > 60  # the limit is per hour
 
 
 def test_the_retry_starts_when_an_install_or_release_run_ends():

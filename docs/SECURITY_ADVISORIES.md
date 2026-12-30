@@ -1139,6 +1139,68 @@ release that contains it.
   `tests/unit/test_fuzz_inputs.py`.
 - Reported by @and910805, privately and in #220.
 
+## AUTOPWN-SA-2026-027 — Upgrading without sudo hands the root daemon's files to a normal user
+
+- Assessed affected versions: **2.7.0** to **2.13.1** (the regression test fails with the script of 2.7.0,
+  2.11.1-rc.1, 2.12.0 and 2.13.1). Earlier versions not assessed.
+- Status: **fixed in v2.14.0** (2026-12-29). Fixed released version: **2.14.0**.
+- CWE-732; medium. It needs a mistake by an administrator and then a way into that account.
+- Prerequisite: the root daemon is installed, and an account that may use `sudo` runs
+  `bash install.sh` without `sudo` over the same installation.
+- Impact: the script gave `/opt/autopwn-suite` and the new virtual environment to that account, while the
+  installed service went on starting Python from there as root. Whoever controls the account can then change
+  what root runs, without the `sudo` password. `--daemon-install` refuses such an installation, but it checks
+  only when the daemon is installed.
+- Mitigation: upgrade with `sudo bash install.sh` of 2.14.0. If an earlier `install.sh` was run without `sudo` on a
+  machine with the daemon, do this too: it rebuilds the environment as root and makes the directory root's again.
+  Files that were put there in the meantime stay, and the service can load them, so remove any that you do not know from
+  `/opt/autopwn-suite`. Then run `sudo autopwn-suite --daemon-install` to write the configuration anew.
+- Source: `install.sh`.
+- Fix: run as a normal user, `install.sh` stops before it changes anything when the daemon's unit names the
+  application directory or cannot be read, and asks for `sudo bash install.sh`. Regression:
+  `test_a_normal_user_cannot_take_over_what_the_root_daemon_starts_from` in `tests/unit/test_install_scripts.py`.
+- Found while reviewing the install scripts. Shown with stand-ins for Python and `sudo`, not with a real service.
+
+## AUTOPWN-SA-2026-028 — Uninstalling from a custom prefix leaves the daemon's credentials behind
+
+- Assessed affected versions: **2.7.0** to **2.13.1** (the regression test fails with the script of 2.7.0,
+  2.11.1-rc.1, 2.12.0 and 2.13.1). Earlier versions not assessed.
+- Status: **fixed in v2.14.0** (2026-12-29). Fixed released version: **2.14.0**.
+- CWE-459; low. The file belongs to root and has mode 0600.
+- Prerequisite: AutoPWN Suite was installed with `PREFIX` or `APPDIR`, the daemon was installed, and
+  `uninstall.sh` was run with the same variables.
+- Impact: `--daemon-install` always keeps its configuration in `/opt/autopwn-suite/autopwn-daemon.conf`. The
+  script removed the service but looked only in `APPDIR`, so that file stayed without a word. It can
+  hold the SMTP password, the NVD key or the webhook URL, which then reach backups or the next owner of the disk.
+- Mitigation: delete `/opt/autopwn-suite/autopwn-daemon.conf`, or run `sudo autopwn-suite --daemon-uninstall` before
+  uninstalling. The default installation is not affected.
+- Source: `uninstall.sh`.
+- Fix: `uninstall.sh` removes the file together with the service and prints its path. Regression:
+  `test_uninstall_with_a_prefix_removes_the_daemon_config_from_its_fixed_place` in `tests/unit/test_install_scripts.py`.
+- Not changed: the daemon's reports in `/opt/autopwn-suite/outputs` and its log `/var/log/autopwn-daemon.log` stay.
+- Found while reviewing the install scripts.
+
+## AUTOPWN-SA-2026-029 — A staged install packs private files from the checkout
+
+- Assessed affected versions: **2.6.1** to **2.13.1** (the regression test fails with the script of 2.6.1, 2.7.0,
+  2.11.1-rc.1, 2.12.0 and 2.13.1). Earlier versions not assessed.
+- Status: **fixed in v2.14.0** (2026-12-29). Fixed released version: **2.14.0**.
+- CWE-538; low. It concerns people who build their own packages; the project's releases are built from
+  `git archive` or the Python package and do not use this mode.
+- Prerequisite: a packager runs `install.sh` with `DESTDIR` in a checkout that was also used for scanning.
+- Impact: the script copied the whole checkout except `.venv` and `.git`, so the package also held files that Git
+  ignores: the NVD key in `api.txt`, configurations with credentials, scan reports and downloaded exploits.
+  Everyone who receives the package can read them.
+- Mitigation: build packages from a fresh clone. If a package was built in a used checkout, look into its
+  `src` directory, withdraw it when it holds such files and replace the credentials.
+- Source: `install.sh`.
+- Fix: only the files that the build needs are staged, and from the `autopwn_suite` directory the files that
+  scans and earlier releases write under fixed names are left out. The package built from the staged source is
+  the same as before. Regression: `test_a_staged_install_leaves_out_what_scanning_left_in_the_checkout` in
+  `tests/unit/test_install_scripts.py`.
+- Not changed: a file with another name that was put into `autopwn_suite` by hand is still staged.
+- Found while reviewing the install scripts.
+
 ## Local fix validation — 2026-10-16
 
 `python -m pytest -q --tb=short`: **986 passed, 2 platform-specific skips**.
@@ -1165,7 +1227,7 @@ pass locally. These are local results, not CI or release evidence.
 
 Assessment date: **2026-10-15**; local remediation update: **2026-10-16**;
 AUTOPWN-SA-2026-006 added **2026-10-18**; AUTOPWN-SA-2026-007 through 021 added
-**2026-10-19**. Publication
+**2026-10-19**; AUTOPWN-SA-2026-027 through 029 added **2026-12-29**. Publication
 occurs when this document is merged into the public repository. Update affected
 and fixed versions, mitigations and references as validation or fixes progress.
 See [assessment scope and limitations](SECURITY_ASSESSMENT.md); this list does

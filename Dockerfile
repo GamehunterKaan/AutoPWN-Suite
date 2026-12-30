@@ -8,7 +8,7 @@
 #    generated from poetry.lock and carries artifact hashes (--require-hashes).
 #  * Pass --build-arg SOURCE_DATE_EPOCH=<unix time> together with BuildKit's
 #    rewrite-timestamp output option to make layer timestamps deterministic.
-# Pins updated: 2026-12-27
+# Pins updated: 2026-12-29
 ARG BASE_IMAGE=python:3.13-alpine3.25@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
 FROM ${BASE_IMAGE}
 

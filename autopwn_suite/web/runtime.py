@@ -13,6 +13,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
+from autopwn_suite.i18n import N_, cleaned
 from autopwn_suite.nmap_progress import ScanCancelled
 from autopwn_suite.text import printable, wire_url
 from autopwn_suite.web.options import CHECKS as CHECKS
@@ -258,10 +259,10 @@ class ScanContext:
         self.last_request = time.monotonic()
 
     def issue(self, message):
-        message = redact_text(message)
+        message = cleaned(message, redact_text)
         self.problem_revision += 1
         if message not in self.issues:
-            self.issues.append(message)
+            self.issues.append(str(message))
             self.log.logger("warning", message)
 
     def task_key(self, name, url):
@@ -300,7 +301,7 @@ class ScanContext:
                     "duration_ms": round(1000 * (time.monotonic() - started), 1)}}
         self.records.append(captured)
         if response.autopwn_truncated:
-            self.issue("Response size limit reached; content coverage is limited.")  # matched by web_ui._resume_web_options: keep English
+            self.issue(N_("Response size limit reached; content coverage is limited."))  # matched by web_ui._resume_web_options: keep English
         return captured
 
     def annotate(self, result, reproduction=None):
