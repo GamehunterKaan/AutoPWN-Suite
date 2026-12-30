@@ -20,6 +20,9 @@ class Clock:
     def __call__(self):
         return self.now
 
+    def sleep(self, seconds):
+        self.now += seconds
+
 
 def nvd_response(*cve_ids):
     response = MagicMock()
@@ -329,9 +332,45 @@ def test_a_failed_nvd_request_waits_longer_before_each_retry(mock_get, mock_slee
     """The three tries were 0.1 s apart with a key and ignored Retry-After, so a rate limit used them up at once."""
     cache.clear()
     mock_get.side_effect = answers
-    assert searchCVE("nginx", MagicMock(), key) == []
+    clock = Clock()
+    mock_sleep.side_effect = clock.sleep
+    with patch("autopwn_suite.nist_search.monotonic", clock):
+        assert searchCVE("nginx", MagicMock(), key) == []
     before = 0.1 if key else 8  # the pause before every request, as before
-    assert [call.args[0] for call in mock_sleep.call_args_list] == [before, pauses[0], before, pauses[1], before]
+    assert [call.args[0] for call in mock_sleep.call_args_list] == pytest.approx([before, pauses[0], before, pauses[1], before])
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("key, limit", [(None, 5), ("key", 50)], ids=["no-key", "key"])
+@patch("autopwn_suite.nist_search.sleep")
+@patch("autopwn_suite.nist_search.get")
+def test_concurrent_scans_together_stay_within_the_nvd_limit(mock_get, mock_sleep, key, limit):
+    """Each scan kept only its own pace, so scans that ran at once sent their requests at the same moment."""
+    cache.clear()
+    mock_get.return_value.json.return_value = {"totalResults": 0, "vulnerabilities": []}
+    with patch("autopwn_suite.nist_search.monotonic", Clock()):  # a clock that stands still: all of them ask at once
+        scans = [Thread(target=searchCVE, args=(f"product {number}", MagicMock(), key)) for number in range(2 * limit)]
+        for scan in scans:
+            scan.start()
+        for scan in scans:
+            scan.join()
+    starts = sorted(call.args[0] for call in mock_sleep.call_args_list)
+    assert mock_get.call_count == len(starts) == 2 * limit
+    assert all(later - first > 30 for first, later in zip(starts, starts[limit:], strict=False))
+    cache.clear()
+
+
+@pytest.mark.unit
+@patch("autopwn_suite.nist_search.sleep")
+@patch("autopwn_suite.nist_search.get")
+def test_a_scan_with_an_api_key_does_not_wait_for_scans_without_one(mock_get, mock_sleep):
+    cache.clear()
+    mock_get.return_value.json.return_value = {"totalResults": 0, "vulnerabilities": []}
+    with patch("autopwn_suite.nist_search.monotonic", Clock()):
+        for number, key in enumerate([None, None, "key"]):
+            searchCVE(f"product {number}", MagicMock(), key)
+    assert [call.args[0] for call in mock_sleep.call_args_list] == pytest.approx([8, 16, 0.1])
+    cache.clear()
 
 
 @pytest.mark.unit
