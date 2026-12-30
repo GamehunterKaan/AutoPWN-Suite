@@ -30,3 +30,4 @@ tests
 packaging
 scripts/fuzz
 .clusterfuzzlite
+images/autopwn-suite-in-motion.webp
