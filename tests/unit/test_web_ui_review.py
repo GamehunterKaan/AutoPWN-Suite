@@ -129,7 +129,7 @@ def test_profiles_reject_invalid_config_on_create_and_update(client_review, fiel
 
 @pytest.mark.parametrize("field,value", [
     ("interval_value", 0), ("interval_value", "bad"), ("interval_unit", "years"),
-    ("weekday", 7), ("time_utc", "25:00"), ("type", "bad"),
+    ("weekday", 7), ("time_utc", "25:00"), ("timezone", "Nowhere/City"), ("timezone", None), ("type", "bad"),
     ("profile_id", "missing"), ("target", "192.0.2.10;bad"), ("enabled", "false"),
 ])
 def test_schedule_validation_is_shared_by_create_and_update(client_review, wu_review, field, value):

@@ -1128,18 +1128,20 @@ assert.equal(nodes.get('pf-timeout-hint-text').hidden, true);
 
 
 def test_a_new_schedule_does_not_start_with_the_values_of_the_last_edited_one():
-    run_js("""
-const fields=['sf-id','sf-name','sf-target','sf-profile','sf-type','sf-interval-value','sf-interval-unit','sf-time','sf-weekday'];
+    run_js(r"""
+const fields=['sf-id','sf-name','sf-target','sf-profile','sf-type','sf-interval-value','sf-interval-unit','sf-time','sf-timezone','sf-weekday'];
 const shown=()=>fields.map(id=>document.getElementById(id).value).join();
 schedules={s1:{name:'Weekly DMZ',target:'10.0.0.0/24',profile_id:'p1',enabled:false,type:'weekly',
-  interval_value:3,interval_unit:'days',time_utc:'13:30',weekday:4}};
+  interval_value:3,interval_unit:'days',time_utc:'13:30',timezone:'Europe/Istanbul',weekday:4}};
 editSchedule('s1');
-assert.equal(shown(),'s1,Weekly DMZ,10.0.0.0/24,p1,weekly,3,days,13:30,4');
+assert.equal(shown(),'s1,Weekly DMZ,10.0.0.0/24,p1,weekly,3,days,13:30,Europe/Istanbul,4');
 hideScheduleForm();
 showScheduleForm();
-assert.equal(shown(),',,,,interval,24,hours,02:00,0');
+assert.equal(shown(),',,,,interval,24,hours,02:00,UTC,0');
 assert.equal(nodes.get('sf-enabled').checked,true);
 assert.equal(nodes.get('sf-weekday-wrap').style.display,'none');
+assert.equal(nodes.get('sf-timezone-wrap').style.display,'none');
+assert.match(nodes.get('sf-timezones').innerHTML,/<option value="UTC">.*<option value="Europe\/Istanbul">/);
 """)
 
 
@@ -2406,6 +2408,13 @@ assert.ok(row({}).includes(first('2026-10-20T08:00:00Z')));
 assert.ok(row({armed_at:'2026-10-25T09:00:00Z'}).includes(first('2026-10-26T09:00:00Z')));
 for(const change of [{enabled:false},{type:'daily',time_utc:'02:00'},{last_run:'2026-10-20T08:00:00Z'},{created_at:''}])
   assert.ok(!row(change).includes('first run'),JSON.stringify(change));
+""")
+
+
+def test_a_schedule_shows_the_time_zone_of_its_time():
+    run_js(r"""
+assert.equal(scheduleWhen({type:'daily',time_utc:'02:00'}),'daily at 02:00 (UTC)');
+assert.equal(scheduleWhen({type:'weekly',weekday:0,time_utc:'02:00',timezone:'Europe/Istanbul'}),'Monday at 02:00 (Europe/Istanbul)');
 """)
 
 

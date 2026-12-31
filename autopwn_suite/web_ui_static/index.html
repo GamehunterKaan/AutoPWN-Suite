@@ -539,8 +539,13 @@
                   </div>
                 </div>
                 <div id="sf-time-wrap" style="display:none">
-                  <div class="fl"><label for="sf-time" data-i18n="settings.time_utc">Time (UTC)</label></div>
+                  <div class="fl"><label for="sf-time" data-i18n="settings.schedule_time">Time</label></div>
                   <input type="text" id="sf-time" value="02:00" placeholder="HH:MM"/>
+                </div>
+                <div id="sf-timezone-wrap" style="display:none">
+                  <div class="fl"><label for="sf-timezone" data-i18n="settings.time_zone">Time zone</label></div>
+                  <input type="text" id="sf-timezone" value="UTC" list="sf-timezones" autocomplete="off" spellcheck="false"/>
+                  <datalist id="sf-timezones"></datalist>
                 </div>
                 <div id="sf-weekday-wrap" style="display:none">
                   <div class="fl"><label for="sf-weekday" data-i18n="settings.day_of_week">Day of the week</label></div>
