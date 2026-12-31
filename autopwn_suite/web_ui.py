@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import errno
 import gettext
+import hmac
 import html as _html
 import io
 import json
@@ -76,6 +77,7 @@ from autopwn_suite import i18n, update_checker
 from autopwn_suite.credential_files import (
     NIST_API_KEY,
     SMTP_PASSWORD,
+    WEBHOOK_SECRET,
     WEBHOOK_URL,
     CredentialFileError,
     credential_from_environment,
@@ -447,6 +449,8 @@ _DEFAULT_SETTINGS = {
     "webhook": {
         "enabled":       False,
         "url":           "",
+        "format":        "json",
+        "secret":        "",
         "on_complete":   True,
         "on_error":      True,
         "on_vuln_found": True,
@@ -458,7 +462,8 @@ _DEFAULT_SETTINGS = {
 _NOTIFICATION_FIELDS = {
     "email": {"enabled": bool, "smtp_host": str, "smtp_port": int, "username": str, "password": str,
               "from_addr": str, "to_addr": str, "on_complete": bool, "on_error": bool, "on_vuln_found": bool},
-    "webhook": {"enabled": bool, "url": str, "on_complete": bool, "on_error": bool, "on_vuln_found": bool},
+    "webhook": {"enabled": bool, "url": str, "format": ("json", "slack", "teams"), "secret": str,
+                "on_complete": bool, "on_error": bool, "on_vuln_found": bool},
 }
 _SETTINGS_ERRORS = {
     "unknown_setting": "Settings can only contain the keys the dashboard uses.",
@@ -472,7 +477,11 @@ _SETTINGS_ERRORS = {
 
 
 def _notification_field(kind, value):
-    """`value` as a notification field of type `kind`; ValueError when it is not one."""
+    """`value` as a notification field of type `kind`, or one of the texts in the tuple `kind`; ValueError when it is not."""
+    if type(kind) is tuple:
+        if type(value) is not str or value not in kind:
+            raise ValueError("Not a choice")
+        return value
     # bool is an int subclass, and integer text is not a number: the stored type is exactly the default's.
     if type(value) is not kind or (kind is int and not 1 <= value <= 65535):
         raise ValueError("Wrong type")
@@ -576,7 +585,7 @@ def _write_json(path: Path, data: dict) -> None:
     """Replace a complete JSON document; an interrupted save keeps the old one."""
     temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
-        # Owner-only like the account file: these files hold the SMTP password, NVD key and webhook URL,
+        # Owner-only like the account file: these files hold the SMTP password, NVD key, webhook URL and signing secret,
         # and an existing data directory keeps whatever mode it already had.
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
@@ -665,7 +674,7 @@ def _deep_merge(base: dict, override: dict) -> dict:
 # Credentials supplied through *_FILE variables override, and are never copied into,
 # the persisted settings, so they stay in their own owner-only files.
 _FILE_CREDENTIALS = {("nist_api_key",): NIST_API_KEY, ("email", "password"): SMTP_PASSWORD,
-                     ("webhook", "url"): WEBHOOK_URL}
+                     ("webhook", "url"): WEBHOOK_URL, ("webhook", "secret"): WEBHOOK_SECRET}
 
 
 def _file_credential(path):
@@ -1363,9 +1372,36 @@ def _vulnerabilities_found(hosts: list, web_findings: list) -> bool:
     return any(host["vulns"] for host in hosts) or any(row["severity"] in _WEB_SEVERITIES[:3] for row in web_findings)
 
 
-def _post_webhook(url, payload):
-    """POST a JSON event; a redirect is a failed delivery, since a 307/308 would re-send it to whatever host the Location names."""
-    response = _requests.post(url, json=payload, timeout=10, allow_redirects=False)
+def _webhook_body(style, event, lines):
+    """The body of a delivery: the event itself, or its `lines` in the form Slack or Teams expects of an incoming webhook.
+
+    The lines hold a target someone typed, so neither service may read markup in them: Slack takes a mention or a link
+    only from an unescaped "<", and Teams renders Markdown in a TextBlock but not in a RichTextBlock."""
+    if style == "slack":
+        text = "\n".join(lines).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return {"text": text, "mrkdwn": False}
+    if style == "teams":
+        blocks = [{"type": "RichTextBlock", "inlines": [{"type": "TextRun", "text": line, "weight": "Default" if i else "Bolder"}]}
+                  for i, line in enumerate(lines)]
+        return {"type": "message", "attachments": [{
+            "contentType": "application/vnd.microsoft.card.adaptive",
+            "content": {"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard",
+                        "version": "1.2", "body": blocks}}]}
+    return event
+
+
+def _post_webhook(cfg, event, lines):
+    """POST an event; a redirect is a failed delivery, since a 307/308 would re-send it to whatever host the Location names.
+
+    With a secret the request is signed: the HMAC covers the time and the exact bytes of the body, so a receiver can
+    refuse a forged request and an old one that is sent again."""
+    body = json.dumps(_webhook_body(cfg.get("format"), event, lines)).encode()
+    headers = {"Content-Type": "application/json"}
+    if cfg.get("secret"):
+        stamp = str(int(time.time()))
+        digest = hmac.new(cfg["secret"].encode(), stamp.encode() + b"." + body, "sha256").hexdigest()
+        headers |= {"X-AutoPWN-Timestamp": stamp, "X-AutoPWN-Signature": f"sha256={digest}"}
+    response = _requests.post(cfg["url"], data=body, headers=headers, timeout=10, allow_redirects=False)
     response.raise_for_status()
     if response.status_code // 100 == 3:
         raise _requests.HTTPError(response=response)
@@ -1411,8 +1447,15 @@ def _deliver_webhook(job: ScanJob) -> None:
         "error":      job.error,
         "timestamp":  datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    tr = _notification_gettext(job.language)
+    lines = [f"[AutoPWN] Scan {job.status.upper()} — {job.public_target}",
+             tr("Hosts Discovered ({count})").format(count=payload["host_count"]),
+             f'{tr("Vulnerabilities")}: {payload["vuln_count"]}',
+             f'{tr("Web findings")}: {payload["web_finding_count"]}']
+    if job.error:
+        lines.append(f'{tr("Error:")} {job.error}')
     try:
-        _post_webhook(cfg["url"], payload)
+        _post_webhook(cfg, payload, lines)
     except Exception as e:
         _log(job, N_("[*] Webhook delivery failed: {error}").format(error=delivery_error_summary(e)), "warning")
 
@@ -2842,10 +2885,11 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
     @app.route("/api/settings", methods=["GET"])
     def api_settings_get():
         with _settings_lock:
-            # Return a copy with password masked for display
+            # Return a copy with the password and the signing secret masked for display
             data = json.loads(json.dumps(_settings))
-        if data.get("email", {}).get("password"):
-            data["email"]["password"] = "••••••••"
+        for section, field in (("email", "password"), ("webhook", "secret")):
+            if data.get(section, {}).get(field):
+                data[section][field] = "••••••••"
         for key in ("auth", "account", "username", "password", "password_hash", "revision", "session_secret"):
             data.pop(key, None)
         return jsonify(data)
@@ -2886,8 +2930,9 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
             with _settings_lock:
                 # Persist before publishing the new setting to running requests. Publish a new dictionary:
                 # readers walk the one they took after releasing the lock, so it must never change.
-                if body.get("email", {}).get("password") == "••••••••":
-                    body["email"]["password"] = _settings.get("email", {}).get("password", "")
+                for section, field in (("email", "password"), ("webhook", "secret")):
+                    if body.get(section, {}).get(field) == "••••••••":
+                        body[section][field] = _settings.get(section, {}).get(field, "")
                 updated = _deep_merge(_settings, body)
                 _write_json(_SETTINGS_FILE, updated)
                 _settings = updated
@@ -2927,10 +2972,11 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         if not REQUESTS_AVAILABLE:
             return jsonify({"error": "requests library not installed", "code": "requests_not_installed"}), 500
         try:
-            r = _post_webhook(cfg["url"], {
-                "event": "test", "message": "AutoPWN Suite webhook test",
+            message = "AutoPWN Suite webhook test"
+            r = _post_webhook(cfg, {
+                "event": "test", "message": message,
                 "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            })
+            }, [message])
             return jsonify({"ok": True, "status_code": r.status_code})
         except Exception as error:
             logging.error("Failed to send test webhook: %s", delivery_error_summary(error))

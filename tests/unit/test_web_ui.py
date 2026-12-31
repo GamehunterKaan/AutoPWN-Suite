@@ -2,6 +2,8 @@
 # Copyright 2022-2026 Kaan Gültekin
 """Tests for the web UI module."""
 import errno
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -347,7 +349,7 @@ class TestSettings:
         ({"junk": {"a": 1}, "nist_api_key": ["x"], "email": {"smtp_port": "abc", "enabled": "yes"}}, None),  # issue #124
         ({"junk": {"a": 1}}, "unknown_setting"),
         ({"email": {"smtp_server": "mail.example.test"}}, "unknown_setting"),
-        ({"webhook": {"url": "https://example.invalid/hook", "secret": "x"}}, "unknown_setting"),
+        ({"webhook": {"url": "https://example.invalid/hook", "token": "x"}}, "unknown_setting"),
         ({"nist_api_key": ["x"]}, "invalid_setting_type"),
         ({"nist_api_key": None}, "invalid_setting_type"),
         ({"email": {"smtp_port": "abc"}}, "invalid_setting_type"),
@@ -1380,6 +1382,51 @@ class TestWebhook:
             wu._send_webhook(job)
             mock_req.post.assert_called_once()
 
+    @staticmethod
+    def _posted(wu, monkeypatch, **settings):
+        """Deliver a finished scan with these webhook settings; return the body bytes and the headers of the request."""
+        wu._load_settings()
+        wu._settings["webhook"] = {"enabled": True, "url": "https://example.invalid/hook", "on_complete": True, **settings}
+        wu._settings["language"] = "en"
+        job = wu.ScanJob("id1", "http://example.com/<!channel>&[x](http://evil.invalid)", {})
+        job.mark_done("completed")
+        post = MagicMock()
+        post.return_value.status_code = 200
+        monkeypatch.setattr(wu._requests, "post", post)
+        wu._send_webhook(job)
+        post.assert_called_once()
+        assert post.call_args.kwargs["allow_redirects"] is False
+        return post.call_args.kwargs["data"], post.call_args.kwargs["headers"]
+
+    def test_webhook_without_a_secret_is_the_plain_event_and_unsigned(self, wu, monkeypatch):
+        body, headers = self._posted(wu, monkeypatch)
+        assert json.loads(body)["event"] == "scan_completed"
+        assert headers == {"Content-Type": "application/json"}
+
+    @pytest.mark.parametrize("style", ["json", "slack", "teams"])
+    def test_webhook_signature_covers_the_time_and_the_exact_body(self, wu, monkeypatch, style):
+        monkeypatch.setattr(wu.time, "time", lambda: 1798675200.9)
+        body, headers = self._posted(wu, monkeypatch, secret="ключ", format=style)
+        assert headers["X-AutoPWN-Timestamp"] == "1798675200"
+        expected = hmac.new("ключ".encode(), b"1798675200." + body, hashlib.sha256).hexdigest()
+        assert headers["X-AutoPWN-Signature"] == f"sha256={expected}"
+
+    def test_slack_body_escapes_the_characters_slack_reads_as_markup(self, wu, monkeypatch):
+        body = json.loads(self._posted(wu, monkeypatch, format="slack")[0])
+        assert body["mrkdwn"] is False
+        assert "<" not in body["text"] and ">" not in body["text"]
+        assert "&lt;!channel&gt;&amp;" in body["text"]
+        assert body["text"].startswith("[AutoPWN] Scan COMPLETED — ")
+        assert body["text"].splitlines()[1:] == ["Hosts Discovered (0)", "Vulnerabilities: 0", "Web findings: 0"]
+
+    def test_teams_body_is_an_adaptive_card_without_markdown_blocks(self, wu, monkeypatch):
+        body = json.loads(self._posted(wu, monkeypatch, format="teams")[0])
+        attachment, = body["attachments"]
+        assert (body["type"], attachment["contentType"]) == ("message", "application/vnd.microsoft.card.adaptive")
+        blocks = attachment["content"]["body"]
+        assert {block["type"] for block in blocks} == {"RichTextBlock"}
+        assert "[x](http://evil.invalid)" in blocks[0]["inlines"][0]["text"]
+
     def test_webhook_skips_when_no_matching_condition(self, wu):
         wu._load_settings()
         wu._settings["webhook"] = {
@@ -1826,6 +1873,21 @@ class TestAPISettings:
                    content_type="application/json")
         assert wu._settings["email"]["password"] == "real-secret"
 
+    def test_webhook_secret_is_masked_and_kept_like_the_password(self, client, wu):
+        assert client.put("/api/settings", json={"webhook": {"secret": "s3cret", "format": "slack"}}).status_code == 200
+        shown = client.get("/api/settings").get_json()["webhook"]
+        assert (shown["secret"], shown["format"]) == ("••••••••", "slack")
+        client.put("/api/settings", json={"webhook": shown})
+        assert wu._settings["webhook"]["secret"] == "s3cret"
+        client.put("/api/settings", json={"webhook": {"secret": ""}})
+        assert wu._settings["webhook"]["secret"] == ""
+
+    @pytest.mark.parametrize("value", ["discord", "", None, ["slack"]])
+    def test_unknown_webhook_format_is_refused(self, client, wu, value):
+        resp = client.put("/api/settings", json={"webhook": {"format": value}})
+        assert (resp.status_code, resp.get_json()["code"]) == (400, "invalid_setting_type")
+        assert wu._settings["webhook"]["format"] == "json"
+
 
 class TestAPIProfiles:
     def test_list_empty(self, client):
@@ -2271,7 +2333,7 @@ class TestWebhookEdgeCases:
             mock_req.post = MagicMock()
             wu._send_webhook(job)
             mock_req.post.assert_called_once()
-            payload = mock_req.post.call_args[1]["json"]
+            payload = json.loads(mock_req.post.call_args[1]["data"])
             assert payload["event"] == "scan_error"
 
     def test_webhook_on_vuln_found(self, wu):

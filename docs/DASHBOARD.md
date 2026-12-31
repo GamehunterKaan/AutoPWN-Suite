@@ -75,7 +75,7 @@ The dashboard can be used from the keyboard:
 - **No free-text Nmap options** - Since v2.7.0 the dashboard builds the Nmap arguments only from its own controls (scan technique list, ports, version intensity, OS detection, speed, timeout and mode). It has no box for Nmap options, so it cannot be made to run NSE scripts or to read or write files through Nmap, and the API refuses a non-empty `nmap_flags`. The ports field takes numbers from 1 to 65535, ranges and comma lists (`22,80,1-1000`). A profile saved by an earlier release with Nmap options is kept but not used: its scheduled scans are disabled (when they next come due, or when you save the profile again, which removes the options), and you enable the schedule again by hand afterwards. Custom Nmap flags remain available to the trusted command line (`--nmap-flags`) and the Python API (`nmap_args`)
 - **Evasion mode** - Fragmented packets, spoofed source port and padded data length
 - **Email notifications** - Get notified on scan completion with inline result summaries
-- **Webhook notifications** - Post scan results to any webhook endpoint
+- **Webhook notifications** - Post scan results to any webhook endpoint, as JSON or in the format of a Slack or Microsoft Teams incoming webhook, and [signed](INTERFACES.md#webhook-signature) when you set a secret
 - **Persistent settings** - All settings, profiles and schedules are saved to disk
 - **Configurable via environment variables** - Set host, port and data directory without touching code
 

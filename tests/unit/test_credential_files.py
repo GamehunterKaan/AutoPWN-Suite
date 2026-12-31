@@ -13,6 +13,7 @@ from autopwn_suite import utils, web_ui
 from autopwn_suite.credential_files import (
     NIST_API_KEY,
     SMTP_PASSWORD,
+    WEBHOOK_SECRET,
     WEBHOOK_URL,
     CredentialFileError,
     credential_from_environment,
@@ -126,7 +127,8 @@ def test_cli_report_secrets_use_files_instead_of_prompts(tmp_path, monkeypatch):
 
 
 def test_dashboard_file_credentials_override_settings_and_are_never_persisted(tmp_path, monkeypatch):
-    for name, text in ((NIST_API_KEY, "nist-file"), (SMTP_PASSWORD, "smtp-file"), (WEBHOOK_URL, "https://hooks.example.test/f")):
+    for name, text in ((NIST_API_KEY, "nist-file"), (SMTP_PASSWORD, "smtp-file"), (WEBHOOK_URL, "https://hooks.example.test/f"),
+                       (WEBHOOK_SECRET, "hook-file")):
         path = tmp_path / name
         path.write_text(text + "\n")
         monkeypatch.setenv(name, str(path))
@@ -136,6 +138,7 @@ def test_dashboard_file_credentials_override_settings_and_are_never_persisted(tm
         assert web_ui._get_setting("email", "password") == "smtp-file"
         assert web_ui._get_setting("email") == {"password": "smtp-file", "username": "u"}
         assert web_ui._get_setting("webhook")["url"] == "https://hooks.example.test/f"
+        assert web_ui._get_setting("webhook")["secret"] == "hook-file"
         assert web_ui._settings["email"]["password"] == "stored"  # the persisted copy is untouched
 
 

@@ -1882,6 +1882,8 @@ async function saveWebhookSettings(){
   const update={
     enabled:     document.getElementById('s-webhook-enabled').checked,
     url:         document.getElementById('s-webhook-url').value,
+    format:      document.getElementById('s-wh-format').value,
+    secret:      document.getElementById('s-wh-secret').value,
     on_complete:   document.getElementById('s-wh-oncomplete').checked,
     on_error:      document.getElementById('s-wh-onerror').checked,
     on_vuln_found: document.getElementById('s-wh-onvuln').checked,
@@ -2143,6 +2145,8 @@ async function loadSettingsIntoForm(){
     persistedWebhookEnabled=!!wh.enabled;
     document.getElementById('s-webhook-enabled').checked=persistedWebhookEnabled;
     document.getElementById('s-webhook-url').value=wh.url||'';
+    document.getElementById('s-wh-format').value=wh.format||'json';
+    document.getElementById('s-wh-secret').value=wh.secret||'';
     document.getElementById('s-wh-oncomplete').checked=wh.on_complete!==false;
     document.getElementById('s-wh-onerror').checked=wh.on_error!==false;
     document.getElementById('s-wh-onvuln').checked=wh.on_vuln_found!==false;
