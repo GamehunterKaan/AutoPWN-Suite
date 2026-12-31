@@ -173,14 +173,14 @@ class PortScanner:
         self._nmap_last_output = b""
 
     def scan(self, hosts="127.0.0.1", ports=None, arguments="-sV", *,
-             progress=None, should_stop=None, timeout=None):
+             progress=None, should_stop=None, timeout=None, exclude=()):
         """Scan using an argument list (no shell); timeout applies to the whole run."""
         self.clear()
         if ports is not None:
             # Keep port selections separate from executable/target arguments.
             flags = shlex.split(arguments) if isinstance(arguments, str) else list(arguments)
             arguments = [*flags, "-p", str(ports)]
-        return scan_with_progress(self, hosts, arguments, progress, should_stop, timeout=timeout)
+        return scan_with_progress(self, hosts, arguments, progress, should_stop, timeout=timeout, exclude=exclude)
 
     def load_xml(self, xml, stderr=""):
         """Load a recorded scan without running Nmap or retaining old host results."""

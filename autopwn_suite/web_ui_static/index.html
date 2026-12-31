@@ -108,6 +108,8 @@
                   </select></label>
                 <label class="fr"><span data-i18n="scan.ports">Ports</span>
                   <input type="text" id="f-ports" placeholder="top 1000, or 22,80-90" data-i18n-placeholder="scan.ports_placeholder" oninput="adjustTimeout('f');updateNmapPreview()"/></label>
+                <label class="fr"><span data-i18n="scan.exclude">Exclude</span>
+                  <input type="text" id="f-exclude" placeholder="192.168.1.10, 192.168.1.20-30" data-i18n-placeholder="scan.exclude_placeholder" oninput="updateNmapPreview()"/></label>
                 <label class="fr"><span data-i18n="scan.version_intensity">Version intensity</span>
                   <input type="number" id="f-vint" min="0" max="9" placeholder="0-9" oninput="updateNmapPreview()"/></label>
                 <label class="fr"><span data-i18n="scan.timeout">Timeout (s)</span>
@@ -491,6 +493,7 @@
                   <div><div class="fl"><label for="pf-ports" data-i18n="scan.ports">Ports</label></div><input type="text" id="pf-ports" placeholder="top 1000, or 22,80-90" data-i18n-placeholder="scan.ports_placeholder" oninput="adjustTimeout('pf');updateProfilePreview()"/></div>
                   <div><div class="fl"><label for="pf-vint" data-i18n="scan.version_intensity">Version intensity</label></div><input type="number" id="pf-vint" min="0" max="9" placeholder="0-9" oninput="updateProfilePreview()"/></div>
                 </div>
+                <div><div class="fl"><label for="pf-exclude" data-i18n="scan.exclude">Exclude</label></div><input type="text" id="pf-exclude" placeholder="192.168.1.10, 192.168.1.20-30" data-i18n-placeholder="scan.exclude_placeholder" oninput="updateProfilePreview()"/></div>
                 <div class="checks">
                   <label class="ck"><input type="checkbox" id="pf-vulns" checked/><span data-i18n="scan.search_vulns">CVE lookup</span></label>
                   <label class="ck"><input type="checkbox" id="pf-os" onchange="updateProfilePreview()"/><span data-i18n="scan.os_detection">OS detection</span></label>
@@ -516,6 +519,7 @@
                 <div><div class="fl"><label for="sf-name" data-i18n="settings.name">Name</label></div><input type="text" id="sf-name" placeholder="Nightly LAN scan" data-i18n-placeholder="settings.schedule_name_placeholder"/></div>
                 <div><div class="fl"><label for="sf-target" data-i18n="settings.schedule_target">Target</label></div><input type="text" id="sf-target" placeholder="192.168.1.0/24"/></div>
               </div>
+              <div><div class="fl"><label for="sf-exclude" data-i18n="settings.schedule_exclude">Exclude, besides the hosts its profile leaves out</label></div><input type="text" id="sf-exclude" placeholder="192.168.1.10, 192.168.1.20-30" data-i18n-placeholder="scan.exclude_placeholder"/></div>
               <div><div class="fl"><label for="sf-profile" data-i18n="settings.schedule_profile">Profile</label></div>
                 <select id="sf-profile"><option value="" data-i18n="settings.select_profile_placeholder">Select a profile</option></select>
               </div>

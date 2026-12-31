@@ -57,6 +57,10 @@ def RequestedNames(host) -> list[str]:
     return list(dict.fromkeys(name for name in names if name))
 
 
+def _excluding(exclude) -> dict:
+    return {"exclude": exclude} if exclude else {}
+
+
 def _hosts_up(nm, names) -> list:
     """The addresses that are up. `names`, if given, receives the requested hostnames of each: the port scan runs on
     the address, so its result no longer has them."""
@@ -68,7 +72,7 @@ def _hosts_up(nm, names) -> list:
 
 
 # do a ping scan using nmap
-def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None) -> list:
+def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None, exclude=()) -> list:
     nm = PortScanner()
     if isinstance(target, list):
         target = " ".join(target)
@@ -78,15 +82,15 @@ def TestPing(target, mode=ScanMode.Normal, *, offline=False, progress=None, shou
         arguments = "-sn" + DISCOVERY_WAIT
     arguments += " -n" if offline else ""
     if progress is not None:
-        scan_with_progress(nm, target, arguments, progress, should_stop)
+        scan_with_progress(nm, target, arguments, progress, should_stop, **_excluding(exclude))
     else:
-        nm.scan(hosts=target, arguments=arguments)
+        nm.scan(hosts=target, arguments=arguments, **_excluding(exclude))
 
     return _hosts_up(nm, names)
 
 
 # do a arp scan using nmap
-def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None) -> list:
+def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None, exclude=()) -> list:
     nm = PortScanner()
     if isinstance(target, list):
         target = " ".join(target)
@@ -96,9 +100,9 @@ def TestArp(target, mode=ScanMode.Normal, *, offline=False, progress=None, shoul
         arguments = "-sn -PR" + DISCOVERY_WAIT
     arguments += " -n" if offline else ""
     if progress is not None:
-        scan_with_progress(nm, target, arguments, progress, should_stop)
+        scan_with_progress(nm, target, arguments, progress, should_stop, **_excluding(exclude))
     else:
-        nm.scan(hosts=target, arguments=arguments)
+        nm.scan(hosts=target, arguments=arguments, **_excluding(exclude))
 
     return _hosts_up(nm, names)
 
@@ -123,7 +127,7 @@ def PortScan(
     host_timeout=240,
     mode=ScanMode.Normal,
     customflags="",
-    *, os_detection=True, progress=None, should_stop=None,
+    *, os_detection=True, progress=None, should_stop=None, exclude=(),
 ) -> PortScanner:
 
     log.logger("info", _("Scanning {target} for open ports ...").format(target=target))
@@ -174,9 +178,9 @@ def PortScan(
                 ]
             )
         if progress is not None:
-            scan_with_progress(nm, target, arguments, progress, should_stop)
+            scan_with_progress(nm, target, arguments, progress, should_stop, **_excluding(exclude))
         else:
-            nm.scan(hosts=target, arguments=arguments)
+            nm.scan(hosts=target, arguments=arguments, **_excluding(exclude))
     except ScanCancelled:
         raise
     except ValueError as e:  # a target or option that validation refused: nothing was scanned
@@ -210,13 +214,14 @@ MAX_NOISE_HOSTS = 32
 NOISE_STOP_GRACE = 5
 
 
-def NoiseScan(target, log, console, scantype=ScanType.ARP, noisetimeout=None, *, offline=False) -> None:
+def NoiseScan(target, log, console, scantype=ScanType.ARP, noisetimeout=None, *, offline=False, exclude=()) -> None:
     banner(_("Creating noise..."), "green", console)
 
-    Uphosts = TestPing(target, offline=True) if offline else TestPing(target)
+    options = {**({"offline": True} if offline else {}), **_excluding(exclude)}
+    Uphosts = TestPing(target, **options)
     if scantype == ScanType.ARP:
         if is_root():
-            Uphosts = TestArp(target, offline=True) if offline else TestArp(target)
+            Uphosts = TestArp(target, **options)
 
     if not Uphosts:
         log.logger("warning", _("No hosts found for noise scan."))
@@ -259,7 +264,7 @@ def NoiseScan(target, log, console, scantype=ScanType.ARP, noisetimeout=None, *,
                 P.join(timeout=2)
 
 
-def DiscoverHosts(target, console, scantype=ScanType.ARP, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None) -> list:
+def DiscoverHosts(target, console, scantype=ScanType.ARP, mode=ScanMode.Normal, *, offline=False, progress=None, should_stop=None, names=None, exclude=()) -> list:
     if isinstance(target, list):
         banner(
             _("Scanning {count} target(s) using {scantype} scan ...").format(
@@ -278,7 +283,7 @@ def DiscoverHosts(target, console, scantype=ScanType.ARP, mode=ScanMode.Normal, 
         )
 
     scan = TestArp if scantype == ScanType.ARP else TestPing
-    return scan(target, mode, offline=offline, progress=progress, should_stop=should_stop, names=names)
+    return scan(target, mode, offline=offline, progress=progress, should_stop=should_stop, names=names, **_excluding(exclude))
 
 
 def InitHostInfo(target_key) -> TargetInfo:

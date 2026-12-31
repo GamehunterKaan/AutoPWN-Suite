@@ -91,6 +91,7 @@ function updateNmapPreview() {
   if (ports && ports.value.trim()) flags.push('-p ' + ports.value.trim());
   const vint = document.getElementById('f-vint');
   if (vint && vint.value) flags.push('--version-intensity ' + vint.value);
+  flags.push(...excludeFlag(document.getElementById('f-exclude')?.value));
 
   const previewCmd = _withNmapFlags(base, flags);
 
@@ -98,6 +99,11 @@ function updateNmapPreview() {
   if (previewEl) previewEl.value = previewCmd.trim();
   // Only a "Website only" scan takes a URL, so the short form shows that choice for one.
   document.getElementById('scan-form').classList.toggle('url', /^https?:\/\//i.test(target));
+}
+// The exclusion list as the scanner passes it to Nmap, after the other options.
+function excludeFlag(value) {
+  const hosts = (value || '').split(/[\s,]+/).filter(Boolean);
+  return hosts.length ? ['--exclude ' + hosts.join(',')] : [];
 }
 function pickSpeed(value) {
   document.getElementById('f-speed').value = value;
@@ -120,6 +126,7 @@ function updateProfilePreview() {
   if (ports && ports.value.trim()) flags.push('-p ' + ports.value.trim());
   const vint = document.getElementById('pf-vint');
   if (vint && vint.value) flags.push('--version-intensity ' + vint.value);
+  flags.push(...excludeFlag(document.getElementById('pf-exclude')?.value));
 
   const previewCmd = _withNmapFlags(base, flags);
 
@@ -680,6 +687,7 @@ function fillScanForm(c){
   if(c.scan_type !== undefined) document.getElementById('f-scantype').value = c.scan_type || '';
   document.getElementById('f-scantech').value = c.scan_technique || '-sS';  // what the scanner uses when none is given
   document.getElementById('f-ports').value = c.ports || '';
+  document.getElementById('f-exclude').value = c.exclude || '';
   document.getElementById('f-vint').value = c.version_intensity != null ? String(c.version_intensity) : '';
   document.getElementById('f-os').checked = !!c.os_detection;
   if(c.host_timeout) document.getElementById('f-timeout').value = String(c.host_timeout);
@@ -725,6 +733,7 @@ async function startScan(){
     // A proxy or crash can answer with an HTML page; that is a server answer, not an unreachable server.
     const d = await r.json().catch(()=>null);
     if(d?.code === 'invalid_target'){ reportTargetError(window.i18n.tErrorCode(d.code, d.error)); return; }
+    if(d?.code === 'invalid_exclusions'){ showFieldError('f-exclude', window.i18n.tErrorCode(d.code, d.error)); return; }
     if(!r.ok || !d){ reportScanError(d ? window.i18n.tErrorCode(d.code, d.error||window.i18n.t('toast.failed_to_start_scan')) : window.i18n.t('toast.failed_to_start_scan_http', {status: r.status})); return; }
     document.getElementById('f-target').value='';
     updateNmapPreview();
@@ -747,6 +756,7 @@ function scanFormConfig(){
     scan_type:      document.getElementById('f-scantype').value || null,
     scan_technique: document.getElementById('f-scantech').value,
     ports:          document.getElementById('f-ports').value.trim(),
+    exclude:        document.getElementById('f-exclude').value.trim(),
     version_intensity: document.getElementById('f-vint').value ? parseInt(document.getElementById('f-vint').value) : null,
     os_detection:   document.getElementById('f-os').checked,
     host_timeout:   parseInt(document.getElementById('f-timeout').value)||240,
@@ -959,7 +969,7 @@ function scanCommand(job){
   let command = _buildNmapBase(job.target, c.mode||'normal', c.speed??3, c.host_timeout||240, c.scan_technique||'', !!c.os_detection);
   if(c.ports) command += ' -p ' + c.ports;
   if(c.version_intensity != null && c.version_intensity !== '') command += ' --version-intensity ' + c.version_intensity;
-  return command;
+  return _withNmapFlags(command, excludeFlag(c.exclude));
 }
 const SCAN_MARKS = {running: ['cy on', '[*]'], stopping: ['or on', '[*]'], partial: ['or', '[!]'], error: ['re', '[!]'], stopped: ['mu', '[!]'], completed: ['gr', '[+]']};
 function markHtml([tone, mark], label){
@@ -1926,6 +1936,7 @@ function showProfileForm(){
   document.getElementById('pf-timeout').value='240';
   document.getElementById('pf-scantech').value='-sS';
   document.getElementById('pf-ports').value='';
+  document.getElementById('pf-exclude').value='';
   document.getElementById('pf-vint').value='';
   document.getElementById('pf-os').checked=false;
   document.getElementById('pf-skipd').checked=false;
@@ -1955,6 +1966,7 @@ function fillProfileForm(c){
   document.getElementById('pf-timeout').value=String(c.host_timeout||240);
   document.getElementById('pf-scantech').value=c.scan_technique||'-sS';
   document.getElementById('pf-ports').value=c.ports||'';
+  document.getElementById('pf-exclude').value=c.exclude||'';
   document.getElementById('pf-vint').value=c.version_intensity!=null?String(c.version_intensity):'';
   document.getElementById('pf-os').checked=!!c.os_detection;
   document.getElementById('pf-skipd').checked=!!c.skip_discovery;
@@ -1981,6 +1993,7 @@ async function saveProfile(){
     scan_type:      document.getElementById('pf-scantype').value||null,
     scan_technique: document.getElementById('pf-scantech').value,
     ports:          document.getElementById('pf-ports').value.trim(),
+    exclude:        document.getElementById('pf-exclude').value.trim(),
     version_intensity: document.getElementById('pf-vint').value?parseInt(document.getElementById('pf-vint').value):null,
     os_detection:   document.getElementById('pf-os').checked,
     host_timeout:parseInt(document.getElementById('pf-timeout').value)||240,
@@ -2060,6 +2073,7 @@ function showScheduleForm(){
   document.getElementById('schedule-form-title').textContent=window.i18n.t('settings.new_schedule');
   document.getElementById('sf-name').value='';
   document.getElementById('sf-target').value='';
+  document.getElementById('sf-exclude').value='';
   document.getElementById('sf-profile').value='';
   document.getElementById('sf-enabled').checked=true;
   document.getElementById('sf-type').value='interval';
@@ -2079,6 +2093,7 @@ function editSchedule(sid){
   document.getElementById('sf-id').value=sid;
   document.getElementById('sf-name').value=s.name;
   document.getElementById('sf-target').value=s.target;
+  document.getElementById('sf-exclude').value=s.exclude||'';
   document.getElementById('sf-profile').value=s.profile_id||'';
   document.getElementById('sf-enabled').checked=s.enabled!==false;
   document.getElementById('sf-type').value=s.type||'interval';
@@ -2098,6 +2113,7 @@ async function saveSchedule(){
   const body={
     name:            document.getElementById('sf-name').value,
     target,
+    exclude:         document.getElementById('sf-exclude').value.trim(),
     profile_id:      document.getElementById('sf-profile').value||null,
     enabled:         document.getElementById('sf-enabled').checked,
     type:            document.getElementById('sf-type').value,

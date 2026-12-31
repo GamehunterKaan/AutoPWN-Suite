@@ -33,9 +33,11 @@ from autopwn_suite.credential_files import (
     CredentialFileError,
     credential_from_environment,
 )
+from autopwn_suite.exclusions import parse_exclusions
 from autopwn_suite.report import ReportMail, ReportType
 from autopwn_suite.sarif_report import sarif_log
 from autopwn_suite.subprocess_env import child_environment
+from autopwn_suite.text import printable
 from autopwn_suite.web.runtime import redact_target
 
 
@@ -204,6 +206,20 @@ def cli():
         "-hf",
         "--host-file",
         help=_("File containing a list of hosts to scan."),
+        type=str,
+        required=False,
+        default=None,
+    )
+    scanargs.add_argument(
+        "--exclude",
+        help=_("Hosts to leave out of the scan: addresses, networks, ranges or hostnames, separated by commas."),
+        type=str,
+        required=False,
+        default=None,
+    )
+    scanargs.add_argument(
+        "--exclude-file",
+        help=_("File containing hosts to leave out of the scan."),
         type=str,
         required=False,
         default=None,
@@ -651,6 +667,26 @@ def InitArgsTarget(args, log):
     return target
 
 
+def InitArgsExclude(args, log) -> list:
+    """The hosts to leave out. A list that cannot be read or has an invalid entry ends the run: without it the scan
+    would reach hosts that the operator wanted to keep out."""
+    text = args.exclude or ""
+    if args.exclude_file:
+        try:
+            lines = read_host_file(args.exclude_file)
+        except (OSError, UnicodeError) as exc:
+            log.logger("error", _("The exclude file could not be read ({error_type}).").format(error_type=type(exc).__name__))
+            raise SystemExit(1) from exc
+        text = " ".join([text, *(line.split("#", 1)[0] for line in lines)])
+    try:
+        exclude = parse_exclusions(text)
+    except ValueError as exc:
+        raise SystemExit(_("Error: {error}").format(error=printable(str(exc)))) from exc
+    if not exclude and (args.exclude or args.exclude_file):
+        log.logger("warning", _("The exclusion list is empty; no host is left out."))
+    return exclude
+
+
 def InitArgsMode(args, log) -> ScanMode:
     scanmode = ScanMode.Normal
 
@@ -871,6 +907,8 @@ def InitArgsConf(args, log) -> None:
                 ("scan_interval", "scan_interval", "int"),
                 ("target", "target", "text"),
                 ("hostfile", "host_file", "text"),
+                ("exclude", "exclude", "text"),
+                ("excludefile", "exclude_file", "text"),
                 ("scantype", "scan_type", "lower"),
                 ("scan_type", "scan_type", "lower"),
                 ("nmapflags", "nmap_flags", "text"),
@@ -1088,6 +1126,7 @@ def ParamPrint(
     apiKey: str,
     console,
     log,
+    exclude=(),
 ) -> None:
 
     if not is_root():
@@ -1116,6 +1155,9 @@ def ParamPrint(
         + _("│\tAPI Key : {has_key}\n").format(has_key=type(apiKey) is str)
         + _("│\tAutomatic : {automatic}\n").format(automatic=DontAskForConfirmation)
     )
+
+    if exclude:
+        msg += _("│\tExcluded : {exclude}\n").format(exclude=", ".join(exclude))
 
     if args.skip_discovery:
         msg += _("│\tSkip discovery: True\n")

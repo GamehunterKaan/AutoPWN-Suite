@@ -158,9 +158,9 @@ def test_the_dashboard_has_no_free_text_nmap_options_field(app_js: str, index_pa
     assert "Extra Nmap" not in page and "--script" not in page
     assert not re.search(r"nmap_flags\s*:", app_js), "a request body from app.js carries nmap_flags"
     assert not re.search(r"""['"](?:f-nmap|f-nmap-custom|pf-nmap)['"]""", app_js)
-    # The only text box of the advanced scan options and of the profile form besides names is the port list.
-    assert [i["id"] for i in index_page.select("#adv-body input[type=text]")] == ["f-ports"]
-    assert [i["id"] for i in index_page.select("#profile-form input[type=text]")] == ["pf-name", "pf-desc", "pf-ports"]
+    # The only text boxes of the advanced scan options and of the profile form besides names are the port list and the hosts to exclude.
+    assert [i["id"] for i in index_page.select("#adv-body input[type=text]")] == ["f-ports", "f-exclude"]
+    assert [i["id"] for i in index_page.select("#profile-form input[type=text]")] == ["pf-name", "pf-desc", "pf-ports", "pf-exclude"]
     # The structured controls are all still there.
     for ident in ("f-scantech", "f-ports", "f-vint", "f-os", "f-timeout", "f-mode", "f-speed",
                   "pf-scantech", "pf-ports", "pf-vint", "pf-os", "pf-timeout", "pf-mode", "pf-speed"):

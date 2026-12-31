@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AutoPWN Suite\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 19:30+0300\n"
+"POT-Creation-Date: 2026-12-31 02:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,119 +17,128 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: autopwn_suite/cli.py:60 autopwn_suite/scanner.py:183
-#: autopwn_suite/scanner.py:185
+#: autopwn_suite/cli.py:62 autopwn_suite/scanner.py:187
+#: autopwn_suite/scanner.py:189 autopwn_suite/utils.py:684
 #, python-brace-format
 msgid "Error: {error}"
 msgstr ""
 
-#: autopwn_suite/cli.py:68
+#: autopwn_suite/cli.py:70
 #, python-brace-format
 msgid "Refreshing the local NVD database, last updated {updated_at} ..."
 msgstr ""
 
-#: autopwn_suite/cli.py:73
+#: autopwn_suite/cli.py:75
 msgid ""
 "The local NVD database could not be refreshed; the previous one is kept."
 msgstr ""
 
-#: autopwn_suite/cli.py:76
+#: autopwn_suite/cli.py:78
 msgid ""
 "Tip: download the local NVD database with --update-vuln-db. Auto scans then "
 "search it instead of NVD, which is faster and needs no API key, and refresh "
 "it daily."
 msgstr ""
 
-#: autopwn_suite/cli.py:79
+#: autopwn_suite/cli.py:81
 #, python-brace-format
 msgid ""
 "The local NVD database was last updated {updated_at}, more than 7 days ago, "
 "so this scan searches NVD online. Run --update-vuln-db to update it."
 msgstr ""
 
-#: autopwn_suite/cli.py:141 autopwn_suite/cli.py:183
+#: autopwn_suite/cli.py:122
+#, python-brace-format
+msgid "Target {target} is excluded."
+msgstr ""
+
+#: autopwn_suite/cli.py:126
+msgid "Every target is excluded; nothing was scanned."
+msgstr ""
+
+#: autopwn_suite/cli.py:148 autopwn_suite/cli.py:191
 #, python-brace-format
 msgid "Port scan failed for {target}."
 msgstr ""
 
-#: autopwn_suite/cli.py:207
+#: autopwn_suite/cli.py:215
 #, python-brace-format
 msgid "AutoPWN Suite v{version}"
 msgstr ""
 
-#: autopwn_suite/cli.py:227
+#: autopwn_suite/cli.py:235
 msgid "Dashboard account could not be reset. Check access to AUTOPWN_DATA_DIR."
 msgstr ""
 
-#: autopwn_suite/cli.py:235
+#: autopwn_suite/cli.py:243
 msgid ""
 "Database downloads require internet. Run --update-vuln-db without --offline."
 msgstr ""
 
-#: autopwn_suite/cli.py:239
+#: autopwn_suite/cli.py:247
 #, python-brace-format
 msgid "Database update failed; previous database preserved: {error}"
 msgstr ""
 
-#: autopwn_suite/cli.py:241
+#: autopwn_suite/cli.py:249
 #, python-brace-format
 msgid "Stored {count} CVEs at {path}; updated {updated_at}."
 msgstr ""
 
-#: autopwn_suite/cli.py:248
+#: autopwn_suite/cli.py:256
 msgid ""
 "The database was built by an earlier version and has no CPE product index, "
 "so scans find fewer CVEs. Run --update-vuln-db while connected to add it."
 msgstr ""
 
-#: autopwn_suite/cli.py:254
+#: autopwn_suite/cli.py:262
 msgid ""
 "Updates require internet. Run --check-update or --apply-update without --"
 "offline."
 msgstr ""
 
-#: autopwn_suite/cli.py:275
+#: autopwn_suite/cli.py:283
 msgid ""
 "[red]Flask not found. Install it with: pip install flask flask-cors[/red]"
 msgstr ""
 
-#: autopwn_suite/cli.py:284
+#: autopwn_suite/cli.py:292
 msgid ""
 "\n"
 "Web UI closed."
 msgstr ""
 
-#: autopwn_suite/cli.py:292
+#: autopwn_suite/cli.py:300
 msgid ""
 "Specify --target or --host-file in offline mode; use IP addresses for "
 "airgapped scans."
 msgstr ""
 
-#: autopwn_suite/cli.py:319
+#: autopwn_suite/cli.py:329
 #, python-brace-format
 msgid ""
 "Local NVD database: {count} CVEs; updated {updated_at}. Findings are "
 "possible vulnerabilities."
 msgstr ""
 
-#: autopwn_suite/cli.py:332
+#: autopwn_suite/cli.py:342
 msgid "The scan did not finish; saving the output recorded so far."
 msgstr ""
 
-#: autopwn_suite/cli.py:339
+#: autopwn_suite/cli.py:349
 msgid "The report could not be sent."
 msgstr ""
 
-#: autopwn_suite/cli.py:344
+#: autopwn_suite/cli.py:354
 msgid "The recorded output could not be saved."
 msgstr ""
 
-#: autopwn_suite/cli.py:367
+#: autopwn_suite/cli.py:377
 #, python-brace-format
 msgid "Sleeping for {seconds} seconds..."
 msgstr ""
 
-#: autopwn_suite/cli.py:388 autopwn_suite/utils.py:649
+#: autopwn_suite/cli.py:398 autopwn_suite/utils.py:665
 msgid "Ctrl+C pressed. Exiting."
 msgstr ""
 
@@ -386,9 +395,9 @@ msgstr ""
 
 #: autopwn_suite/daemon/daemon_installer.py:338
 msgid ""
-"[yellow]Install AutoPWN Suite as root (for example with 'sudo bash "
-"install.sh' or a standalone binary kept in a root-owned directory) and run --"
-"daemon-install from that installation.[/yellow]"
+"[yellow]Install AutoPWN Suite as root (for example with 'sudo bash install."
+"sh' or a standalone binary kept in a root-owned directory) and run --daemon-"
+"install from that installation.[/yellow]"
 msgstr ""
 
 #: autopwn_suite/daemon/daemon_installer.py:345
@@ -560,9 +569,8 @@ msgstr ""
 #, python-brace-format
 msgid ""
 "[blue]Left in place: the program, the log file /var/log/autopwn-daemon.log "
-"and the files in {install_dir}. Remove the program with 'sudo bash "
-"uninstall.sh', 'pipx uninstall autopwn-suite' or by deleting the binary.[/"
-"blue]"
+"and the files in {install_dir}. Remove the program with 'sudo bash uninstall."
+"sh', 'pipx uninstall autopwn-suite' or by deleting the binary.[/blue]"
 msgstr ""
 
 #: autopwn_suite/getexploits.py:49
@@ -739,103 +747,103 @@ msgstr ""
 msgid "Webhook delivery failed: {reason}"
 msgstr ""
 
-#: autopwn_suite/scanner.py:129
+#: autopwn_suite/scanner.py:133
 #, python-brace-format
 msgid "Scanning {target} for open ports ..."
 msgstr ""
 
-#: autopwn_suite/scanner.py:163
+#: autopwn_suite/scanner.py:167
 #, python-brace-format
 msgid ""
 "Not running as root; dropping {flags}, which need raw-socket privileges."
 msgstr ""
 
-#: autopwn_suite/scanner.py:203
+#: autopwn_suite/scanner.py:207
 msgid "Ctr+C, aborting."
 msgstr ""
 
-#: autopwn_suite/scanner.py:214
+#: autopwn_suite/scanner.py:218
 msgid "Creating noise..."
 msgstr ""
 
-#: autopwn_suite/scanner.py:222
+#: autopwn_suite/scanner.py:227
 msgid "No hosts found for noise scan."
 msgstr ""
 
-#: autopwn_suite/scanner.py:226
+#: autopwn_suite/scanner.py:231
 #, python-brace-format
 msgid "Creating noise on the first {limit} of {count} hosts."
 msgstr ""
 
-#: autopwn_suite/scanner.py:232
+#: autopwn_suite/scanner.py:237
 msgid "Creating noise ..."
 msgstr ""
 
-#: autopwn_suite/scanner.py:234
+#: autopwn_suite/scanner.py:239
 #, python-brace-format
 msgid "Started creating noise on {host}..."
 msgstr ""
 
-#: autopwn_suite/scanner.py:245
+#: autopwn_suite/scanner.py:250
 msgid "Noise scan complete!"
 msgstr ""
 
-#: autopwn_suite/scanner.py:248
+#: autopwn_suite/scanner.py:253
 msgid "Noise scan interrupted!"
 msgstr ""
 
-#: autopwn_suite/scanner.py:265
+#: autopwn_suite/scanner.py:270
 #, python-brace-format
 msgid "Scanning {count} target(s) using {scantype} scan ..."
 msgstr ""
 
-#: autopwn_suite/scanner.py:273
+#: autopwn_suite/scanner.py:278
 #, python-brace-format
 msgid "Scanning {target} using {scantype} scan ..."
 msgstr ""
 
-#: autopwn_suite/scanner.py:369
+#: autopwn_suite/scanner.py:374
 #, python-brace-format
 msgid "Target {target} seems to be offline."
 msgstr ""
 
-#: autopwn_suite/scanner.py:379
+#: autopwn_suite/scanner.py:384
 #, python-brace-format
 msgid "Target {target} seems to be us."
 msgstr ""
 
-#: autopwn_suite/scanner.py:392
+#: autopwn_suite/scanner.py:397
 #, python-brace-format
 msgid "Nmap timed out on {target}; port coverage is incomplete."
 msgstr ""
 
-#: autopwn_suite/scanner.py:396
+#: autopwn_suite/scanner.py:401
 #, python-brace-format
 msgid "Target {target} seems to have no open ports."
 msgstr ""
 
-#: autopwn_suite/scanner.py:399
+#: autopwn_suite/scanner.py:404
 #, python-brace-format
 msgid "Portscan results for {target}"
 msgstr ""
 
-#: autopwn_suite/scanner.py:407 autopwn_suite/web_ui.py:1339
+#: autopwn_suite/scanner.py:412 autopwn_suite/web_ui.py:1356
 msgid "Port"
 msgstr ""
 
-#: autopwn_suite/scanner.py:408
+#: autopwn_suite/scanner.py:413
 msgid "State"
 msgstr ""
 
-#: autopwn_suite/scanner.py:409 autopwn_suite/web_ui.py:1343
+#: autopwn_suite/scanner.py:414 autopwn_suite/web_ui.py:1360
 msgid "Service"
 msgstr ""
 
-#: autopwn_suite/scanner.py:410 autopwn_suite/web_ui.py:1340
+#: autopwn_suite/scanner.py:415 autopwn_suite/web_ui.py:1357
 msgid "Product"
 msgstr ""
 
-#: autopwn_suite/scanner.py:411 autopwn_suite/web_ui.py:1350
+#: autopwn_suite/scanner.py:416 autopwn_suite/web_ui.py:1367
 msgid "Version"
 msgstr ""
 
@@ -1142,444 +1150,463 @@ msgid ""
 "\"From source\" installation describes before restarting."
 msgstr ""
 
-#: autopwn_suite/utils.py:89
+#: autopwn_suite/utils.py:91
 msgid ""
 "AutoPWN Suite | A project for scanning vulnerabilities and exploiting "
 "systems automatically."
 msgstr ""
 
-#: autopwn_suite/utils.py:94
+#: autopwn_suite/utils.py:96
 msgid "Print version and exit."
 msgstr ""
 
-#: autopwn_suite/utils.py:99
+#: autopwn_suite/utils.py:101
 msgid "Don't ask for anything. (Full automatic mode)"
 msgstr ""
 
-#: autopwn_suite/utils.py:107
+#: autopwn_suite/utils.py:109
 msgid "Specify a config file to use. (Default : None)"
 msgstr ""
 
-#: autopwn_suite/utils.py:116
+#: autopwn_suite/utils.py:118
 msgid "Disable colors."
 msgstr ""
 
-#: autopwn_suite/utils.py:128
+#: autopwn_suite/utils.py:130
 msgid ""
 "Interface language. Setting this explicitly remembers it as the default for "
 "future runs. (Default: the AUTOPWN_LANG environment variable, your last "
 "explicit choice, the system locale, or English.)"
 msgstr ""
 
-#: autopwn_suite/utils.py:136
+#: autopwn_suite/utils.py:138
 msgid "Install the AutoPWN Suite daemon."
 msgstr ""
 
-#: autopwn_suite/utils.py:143
+#: autopwn_suite/utils.py:145
 msgid "Uninstall the AutoPWN Suite daemon."
 msgstr ""
 
-#: autopwn_suite/utils.py:150
+#: autopwn_suite/utils.py:152
 msgid "Create a config file."
 msgstr ""
 
-#: autopwn_suite/utils.py:155
+#: autopwn_suite/utils.py:157
 msgid "Scanning"
 msgstr ""
 
-#: autopwn_suite/utils.py:155
+#: autopwn_suite/utils.py:157
 msgid "Options for scanning"
 msgstr ""
 
-#: autopwn_suite/utils.py:157
+#: autopwn_suite/utils.py:159
 msgid ""
 "Use only the local vulnerability database; disable internet integrations."
 msgstr ""
 
-#: autopwn_suite/utils.py:160
+#: autopwn_suite/utils.py:162
 msgid ""
 "CVE lookup source. auto searches a local database updated within 7 days, "
 "after refreshing one older than a day; otherwise NVD, falling back to the "
 "local database on failure."
 msgstr ""
 
-#: autopwn_suite/utils.py:163
+#: autopwn_suite/utils.py:165
 msgid "Path to a portable vulnerabilities.sqlite3 database."
 msgstr ""
 
-#: autopwn_suite/utils.py:164
+#: autopwn_suite/utils.py:166
 msgid "Vulnerability database"
 msgstr ""
 
-#: autopwn_suite/utils.py:166
+#: autopwn_suite/utils.py:168
 msgid ""
 "Download/update the complete NVD database, then exit. Requires internet."
 msgstr ""
 
-#: autopwn_suite/utils.py:168
+#: autopwn_suite/utils.py:170
 msgid "Show local vulnerability database status, then exit."
 msgstr ""
 
-#: autopwn_suite/utils.py:169
+#: autopwn_suite/utils.py:171
 msgid "Self-update"
 msgstr ""
 
-#: autopwn_suite/utils.py:169
+#: autopwn_suite/utils.py:171
 msgid "Check for or apply a newer AutoPWN Suite"
 msgstr ""
 
-#: autopwn_suite/utils.py:171
+#: autopwn_suite/utils.py:173
 msgid "Check GitHub for a newer AutoPWN Suite, then exit. Requires internet."
 msgstr ""
 
-#: autopwn_suite/utils.py:174
+#: autopwn_suite/utils.py:176
 msgid ""
 "Fast-forward this git checkout to the latest release/commit (see --update-"
 "channel), then exit. Requires internet, a git checkout and a clean working "
 "tree."
 msgstr ""
 
-#: autopwn_suite/utils.py:181
+#: autopwn_suite/utils.py:183
 msgid ""
 "Compare/update against the latest GitHub release tag or the latest commit on "
 "--update-branch. Setting this explicitly remembers it as the default for "
 "future runs. (Default: release, or your last explicit choice.)"
 msgstr ""
 
-#: autopwn_suite/utils.py:187
+#: autopwn_suite/utils.py:189
 msgid "Branch to compare against in commit mode. (Default: main)"
 msgstr ""
 
-#: autopwn_suite/utils.py:189
+#: autopwn_suite/utils.py:191
 #, python-brace-format
 msgid "GitHub repo to check for updates. (Default: {repo})"
 msgstr ""
 
-#: autopwn_suite/utils.py:196
+#: autopwn_suite/utils.py:198
 msgid ""
 "Target range to scan. This argument overwrites the hostfile argument. "
 "(192.168.0.1 or 192.168.0.0/24)"
 msgstr ""
 
-#: autopwn_suite/utils.py:206
+#: autopwn_suite/utils.py:208
 msgid "File containing a list of hosts to scan."
 msgstr ""
 
-#: autopwn_suite/utils.py:214
-msgid "Skips the host discovery phase."
+#: autopwn_suite/utils.py:215
+msgid ""
+"Hosts to leave out of the scan: addresses, networks, ranges or hostnames, "
+"separated by commas."
 msgstr ""
 
 #: autopwn_suite/utils.py:222
+msgid "File containing hosts to leave out of the scan."
+msgstr ""
+
+#: autopwn_suite/utils.py:230
+msgid "Skips the host discovery phase."
+msgstr ""
+
+#: autopwn_suite/utils.py:238
 msgid "Scan type."
 msgstr ""
 
-#: autopwn_suite/utils.py:232
+#: autopwn_suite/utils.py:248
 msgid ""
 "Custom nmap flags to use for portscan. (Has to be specified like : -nf=\"-"
 "O\")"
 msgstr ""
 
-#: autopwn_suite/utils.py:242
+#: autopwn_suite/utils.py:258
 msgid "Scan speed. (Default : 3)"
 msgstr ""
 
-#: autopwn_suite/utils.py:251
+#: autopwn_suite/utils.py:267
 msgid "Timeout for every host. (Default :240)"
 msgstr ""
 
-#: autopwn_suite/utils.py:260
+#: autopwn_suite/utils.py:276
 msgid ""
 "Specify API key for vulnerability detection for faster scanning. (Default : "
 "None)"
 msgstr ""
 
-#: autopwn_suite/utils.py:270
+#: autopwn_suite/utils.py:286
 msgid "Scan mode."
 msgstr ""
 
-#: autopwn_suite/utils.py:279
+#: autopwn_suite/utils.py:295
 msgid "Noise mode timeout."
 msgstr ""
 
-#: autopwn_suite/utils.py:288
+#: autopwn_suite/utils.py:304
 msgid "Skip downloading exploits."
 msgstr ""
 
-#: autopwn_suite/utils.py:294
+#: autopwn_suite/utils.py:310
 msgid "Reporting"
 msgstr ""
 
-#: autopwn_suite/utils.py:294
+#: autopwn_suite/utils.py:310
 msgid "Options for reporting"
 msgstr ""
 
-#: autopwn_suite/utils.py:298
+#: autopwn_suite/utils.py:314
 msgid "Output file name. Overrides output-folder."
 msgstr ""
 
-#: autopwn_suite/utils.py:306
+#: autopwn_suite/utils.py:322
 msgid "Output file type. (Default : html)"
 msgstr ""
 
-#: autopwn_suite/utils.py:315
+#: autopwn_suite/utils.py:331
 msgid "Output file folder. (Default : outputs/)"
 msgstr ""
 
-#: autopwn_suite/utils.py:323
+#: autopwn_suite/utils.py:339
 msgid "Report sending method."
 msgstr ""
 
-#: autopwn_suite/utils.py:332
+#: autopwn_suite/utils.py:348
 msgid "Email address to use for sending report."
 msgstr ""
 
-#: autopwn_suite/utils.py:341
+#: autopwn_suite/utils.py:357
 msgid "Password of the email report is going to be sent from."
 msgstr ""
 
-#: autopwn_suite/utils.py:350
+#: autopwn_suite/utils.py:366
 msgid "Email address to send report to."
 msgstr ""
 
-#: autopwn_suite/utils.py:359
+#: autopwn_suite/utils.py:375
 msgid "Email to send from."
 msgstr ""
 
-#: autopwn_suite/utils.py:368
+#: autopwn_suite/utils.py:384
 msgid "Email server to use for sending report."
 msgstr ""
 
-#: autopwn_suite/utils.py:377
+#: autopwn_suite/utils.py:393
 msgid "Port of the email server."
 msgstr ""
 
-#: autopwn_suite/utils.py:386
+#: autopwn_suite/utils.py:402
 msgid "Webhook to use for sending report."
 msgstr ""
 
-#: autopwn_suite/utils.py:396
+#: autopwn_suite/utils.py:412
 msgid ""
 "Do not verify TLS certificates of scanned websites. Use only for targets you "
 "trust, such as lab systems with self-signed certificates. (Default: verify "
 "certificates)"
 msgstr ""
 
-#: autopwn_suite/utils.py:404
+#: autopwn_suite/utils.py:420
 msgid "Web UI"
 msgstr ""
 
-#: autopwn_suite/utils.py:404
+#: autopwn_suite/utils.py:420
 msgid "Browser-based dashboard for controlling scans"
 msgstr ""
 
-#: autopwn_suite/utils.py:406
+#: autopwn_suite/utils.py:422
 msgid ""
 "Reset the dashboard account to admin with a new random password, print it, "
 "then exit."
 msgstr ""
 
-#: autopwn_suite/utils.py:409
+#: autopwn_suite/utils.py:425
 msgid "Start the web UI dashboard (scans are launched from the browser)."
 msgstr ""
 
-#: autopwn_suite/utils.py:417
+#: autopwn_suite/utils.py:433
 msgid ""
 "Web UI bind address. Use 0.0.0.0 to listen on all interfaces; remote clients "
 "then require HTTPS. (Default: 127.0.0.1, env: AUTOPWN_WEB_HOST)"
 msgstr ""
 
-#: autopwn_suite/utils.py:427
+#: autopwn_suite/utils.py:443
 msgid "Web UI port. (Default: 8080, env: AUTOPWN_WEB_PORT)"
-msgstr ""
-
-#: autopwn_suite/utils.py:478
-#, python-brace-format
-msgid "ipconfig shows no usable subnet mask for {ip}"
 msgstr ""
 
 #: autopwn_suite/utils.py:494
 #, python-brace-format
+msgid "ipconfig shows no usable subnet mask for {ip}"
+msgstr ""
+
+#: autopwn_suite/utils.py:510
+#, python-brace-format
 msgid "ifconfig shows no usable subnet mask for {ip}"
 msgstr ""
 
-#: autopwn_suite/utils.py:572
+#: autopwn_suite/utils.py:588
 msgid ""
 "No API key specified and no api.txt file found. Vulnerability detection is "
-"going to be slower! You can get your own NIST API key from https://"
-"nvd.nist.gov/developers/request-an-api-key"
+"going to be slower! You can get your own NIST API key from https://nvd.nist."
+"gov/developers/request-an-api-key"
 msgstr ""
 
-#: autopwn_suite/utils.py:579
+#: autopwn_suite/utils.py:595
 msgid "Permission denied while trying to read api.txt!"
 msgstr ""
 
-#: autopwn_suite/utils.py:581
+#: autopwn_suite/utils.py:597
 #, python-brace-format
 msgid "Error reading api.txt: {error}"
 msgstr ""
 
-#: autopwn_suite/utils.py:595
+#: autopwn_suite/utils.py:611
 msgid ""
 "You need to be root in order to run arp scan.\n"
 "Changed scan mode to Ping Scan."
 msgstr ""
 
-#: autopwn_suite/utils.py:622
+#: autopwn_suite/utils.py:638
 msgid "Host file not found!"
 msgstr ""
 
-#: autopwn_suite/utils.py:624
+#: autopwn_suite/utils.py:640
 msgid "Permission denied while trying to read host file!"
 msgstr ""
 
-#: autopwn_suite/utils.py:626
+#: autopwn_suite/utils.py:642
 msgid "Unknown error while trying to read host file!"
 msgstr ""
 
-#: autopwn_suite/utils.py:629
+#: autopwn_suite/utils.py:645
 msgid "Host file contains no targets!"
 msgstr ""
 
-#: autopwn_suite/utils.py:642
+#: autopwn_suite/utils.py:658
 #, python-brace-format
 msgid "Could not detect the local range: {error}"
 msgstr ""
 
-#: autopwn_suite/utils.py:643
+#: autopwn_suite/utils.py:659
 msgid "Set the target with -t or -hf."
 msgstr ""
 
-#: autopwn_suite/utils.py:647
+#: autopwn_suite/utils.py:663
 msgid "Enter target range to scan : "
 msgstr ""
 
-#: autopwn_suite/utils.py:660
+#: autopwn_suite/utils.py:678
+#, python-brace-format
+msgid "The exclude file could not be read ({error_type})."
+msgstr ""
+
+#: autopwn_suite/utils.py:686
+msgid "The exclusion list is empty; no host is left out."
+msgstr ""
+
+#: autopwn_suite/utils.py:696
 msgid "Evasion mode enabled!"
 msgstr ""
 
-#: autopwn_suite/utils.py:665
+#: autopwn_suite/utils.py:701
 msgid "You must be root to use evasion mode! Switching back to normal mode ..."
 msgstr ""
 
-#: autopwn_suite/utils.py:671
+#: autopwn_suite/utils.py:707
 msgid "Noise mode enabled!"
 msgstr ""
 
-#: autopwn_suite/utils.py:685
+#: autopwn_suite/utils.py:721
 msgid "Enter your email address : "
 msgstr ""
 
-#: autopwn_suite/utils.py:690
+#: autopwn_suite/utils.py:726
 msgid "Enter your email password : "
 msgstr ""
 
-#: autopwn_suite/utils.py:695
+#: autopwn_suite/utils.py:731
 msgid "Enter the email address to send the report to : "
 msgstr ""
 
-#: autopwn_suite/utils.py:706
+#: autopwn_suite/utils.py:742
 msgid "Enter the email server to send the report from : "
 msgstr ""
 
-#: autopwn_suite/utils.py:710
+#: autopwn_suite/utils.py:746
 msgid "Google no longer supports sending mails via SMTP."
 msgstr ""
 
-#: autopwn_suite/utils.py:719
+#: autopwn_suite/utils.py:755
 msgid "Enter the email port to send the report from : "
 msgstr ""
 
-#: autopwn_suite/utils.py:725
+#: autopwn_suite/utils.py:761
 msgid "Invalid port number!"
 msgstr ""
 
-#: autopwn_suite/utils.py:743
+#: autopwn_suite/utils.py:779
 msgid "Enter your webhook URL : "
 msgstr ""
 
-#: autopwn_suite/utils.py:758
+#: autopwn_suite/utils.py:794
 msgid "Please answer y or n."
 msgstr ""
 
-#: autopwn_suite/utils.py:762
+#: autopwn_suite/utils.py:798
 msgid "Do you want to scan ports? [Y/n] : "
 msgstr ""
 
-#: autopwn_suite/utils.py:766
+#: autopwn_suite/utils.py:802
 msgid "Do you want to scan for vulnerabilities? [Y/n] : "
 msgstr ""
 
-#: autopwn_suite/utils.py:773
+#: autopwn_suite/utils.py:809
 msgid "Do you want to download exploits? [Y/n] : "
 msgstr ""
 
-#: autopwn_suite/utils.py:779
+#: autopwn_suite/utils.py:815
 msgid "Do you want to scan for web vulnerabilities? [Y/n] : "
 msgstr ""
 
-#: autopwn_suite/utils.py:790
+#: autopwn_suite/utils.py:826
 #, python-brace-format
 msgid "No hosts found! {time} - Scan completed."
 msgstr ""
 
-#: autopwn_suite/utils.py:812
+#: autopwn_suite/utils.py:848
 msgid ""
 "Enter the index number of the host you would like to enumurate further.\n"
 "Enter 'all' to enumurate all hosts.\n"
 "Enter 'exit' to exit "
 msgstr ""
 
-#: autopwn_suite/utils.py:819
+#: autopwn_suite/utils.py:855
 msgid "Please enter a valid host number or 'all' or 'exit'"
 msgstr ""
 
-#: autopwn_suite/utils.py:833
+#: autopwn_suite/utils.py:869
 #, python-brace-format
 msgid "{time} - Scan completed."
 msgstr ""
 
-#: autopwn_suite/utils.py:924
+#: autopwn_suite/utils.py:962
 msgid "speed must be between 0 and 5"
 msgstr ""
 
-#: autopwn_suite/utils.py:926
+#: autopwn_suite/utils.py:964
 #, python-brace-format
 msgid "{option} must not be negative"
 msgstr ""
 
-#: autopwn_suite/utils.py:928
+#: autopwn_suite/utils.py:966
 #, python-brace-format
 msgid "{option} must be between 1 and 65535"
 msgstr ""
 
-#: autopwn_suite/utils.py:937
+#: autopwn_suite/utils.py:975
 #, python-brace-format
 msgid "Invalid value for {section}.{option}"
 msgstr ""
 
-#: autopwn_suite/utils.py:944
+#: autopwn_suite/utils.py:982
 msgid "Config file not found!"
 msgstr ""
 
-#: autopwn_suite/utils.py:947
+#: autopwn_suite/utils.py:985
 msgid "Permission denied while trying to read config file!"
 msgstr ""
 
-#: autopwn_suite/utils.py:950
+#: autopwn_suite/utils.py:988
 #, python-brace-format
 msgid "Invalid config file: {error}"
 msgstr ""
 
-#: autopwn_suite/utils.py:998
+#: autopwn_suite/utils.py:1036
 msgid "Couldn't install nmap (Linux): /usr/bin/sudo was not found."
 msgstr ""
 
-#: autopwn_suite/utils.py:1002 autopwn_suite/utils.py:1026
-#: autopwn_suite/utils.py:1029
+#: autopwn_suite/utils.py:1040 autopwn_suite/utils.py:1064
+#: autopwn_suite/utils.py:1067
 msgid "Couldn't install nmap (Linux)"
 msgstr ""
 
-#: autopwn_suite/utils.py:1006
+#: autopwn_suite/utils.py:1044
 #, python-brace-format
 msgid ""
 "Cannot recognize the needed package manager for your system that seems to be "
@@ -1595,116 +1622,121 @@ msgid ""
 "Select option [0-5] >"
 msgstr ""
 
-#: autopwn_suite/utils.py:1045
+#: autopwn_suite/utils.py:1083
 msgid "Nmap is installed but shell restart is required."
 msgstr ""
 
-#: autopwn_suite/utils.py:1048
+#: autopwn_suite/utils.py:1086
 msgid "Couldn't install nmap! (Windows)"
 msgstr ""
 
-#: autopwn_suite/utils.py:1057
+#: autopwn_suite/utils.py:1095
 msgid "Couldn't install nmap! (Mac)"
 msgstr ""
 
-#: autopwn_suite/utils.py:1065
+#: autopwn_suite/utils.py:1103
 msgid "Nmap is not installed."
 msgstr ""
 
-#: autopwn_suite/utils.py:1067
+#: autopwn_suite/utils.py:1105
 msgid "Nmap must be installed before using offline mode."
 msgstr ""
 
-#: autopwn_suite/utils.py:1068
+#: autopwn_suite/utils.py:1106
 #, python-brace-format
 msgid "Install Nmap on your system ({system})? [Y/n] : "
 msgstr ""
 
-#: autopwn_suite/utils.py:1077
+#: autopwn_suite/utils.py:1115
 msgid "Unknown OS! Auto installation not supported!"
 msgstr ""
 
-#: autopwn_suite/utils.py:1079
+#: autopwn_suite/utils.py:1117
 msgid "Denied permission to install Nmap."
 msgstr ""
 
-#: autopwn_suite/utils.py:1097
+#: autopwn_suite/utils.py:1136
 msgid ""
 "It is recommended to run this script as root since it is more silent and "
 "accurate."
 msgstr ""
 
-#: autopwn_suite/utils.py:1104
+#: autopwn_suite/utils.py:1143
 msgid "Output file"
 msgstr ""
 
-#: autopwn_suite/utils.py:1104
+#: autopwn_suite/utils.py:1143
 msgid "Output folder"
 msgstr ""
 
-#: autopwn_suite/utils.py:1107
+#: autopwn_suite/utils.py:1146
 msgid "Scanning with the following parameters"
 msgstr ""
 
-#: autopwn_suite/utils.py:1111
+#: autopwn_suite/utils.py:1150
 #, python-brace-format
 msgid "│\tTarget : {target}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1116
+#: autopwn_suite/utils.py:1155
 #, python-brace-format
 msgid "│\tAPI Key : {has_key}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1117
+#: autopwn_suite/utils.py:1156
 #, python-brace-format
 msgid "│\tAutomatic : {automatic}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1121
+#: autopwn_suite/utils.py:1160
+#, python-brace-format
+msgid "│\tExcluded : {exclude}\n"
+msgstr ""
+
+#: autopwn_suite/utils.py:1163
 msgid "│\tSkip discovery: True\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1124
+#: autopwn_suite/utils.py:1166
 #, python-brace-format
 msgid "│\tHostfile: {host_file}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1127
+#: autopwn_suite/utils.py:1169
 #, python-brace-format
 msgid "│\tHost timeout: {host_timeout}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1131 autopwn_suite/utils.py:1137
+#: autopwn_suite/utils.py:1173 autopwn_suite/utils.py:1179
 #, python-brace-format
 msgid "│\tScan type : [red]{scan_type}[/red]\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1132 autopwn_suite/utils.py:1138
+#: autopwn_suite/utils.py:1174 autopwn_suite/utils.py:1180
 #, python-brace-format
 msgid "│\tScan speed : {speed}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1136 autopwn_suite/utils.py:1141
+#: autopwn_suite/utils.py:1178 autopwn_suite/utils.py:1183
 #, python-brace-format
 msgid "│\tScan mode : {scan_mode}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1144
+#: autopwn_suite/utils.py:1186
 #, python-brace-format
 msgid "│\tNmap flags : [blue]{nmap_flags}[/blue]\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1147
+#: autopwn_suite/utils.py:1189
 #, python-brace-format
 msgid "│\tReporting method : {report}\n"
 msgstr ""
 
-#: autopwn_suite/utils.py:1158
+#: autopwn_suite/utils.py:1200
 msgid "Connection failed."
 msgstr ""
 
-#: autopwn_suite/utils.py:1206
+#: autopwn_suite/utils.py:1250
 #, python-brace-format
 msgid "Report saved to [cyan]{path}[/cyan]"
 msgstr ""
@@ -2087,260 +2119,265 @@ msgid ""
 "incomplete."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:348
+#: autopwn_suite/web_ui.py:365
 msgid "Wait for the update to finish before starting scans or verifications."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:351
+#: autopwn_suite/web_ui.py:368
 msgid "Restart the dashboard to finish the update first."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1324
+#: autopwn_suite/web_ui.py:1341
 msgid "CVE"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1325
+#: autopwn_suite/web_ui.py:1342
 msgid "CVSS"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1326
+#: autopwn_suite/web_ui.py:1343
 msgid "Command:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1327
+#: autopwn_suite/web_ui.py:1344
 msgid "Description"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1328
+#: autopwn_suite/web_ui.py:1345
 msgid "Error:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1329
+#: autopwn_suite/web_ui.py:1346
 msgid "Finding"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1330
+#: autopwn_suite/web_ui.py:1347
 msgid "Finished:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1331
+#: autopwn_suite/web_ui.py:1348
 #, python-brace-format
 msgid "Host: {ip}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1332
+#: autopwn_suite/web_ui.py:1349
 #, python-brace-format
 msgid "Hosts Discovered ({count})"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1333
+#: autopwn_suite/web_ui.py:1350
 msgid "MAC:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1334
+#: autopwn_suite/web_ui.py:1351
 msgid "No hosts were found during this scan."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1335
+#: autopwn_suite/web_ui.py:1352
 msgid "No open ports found."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1336
+#: autopwn_suite/web_ui.py:1353
 msgid "OS:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1337
+#: autopwn_suite/web_ui.py:1354
 msgid "Open Ports"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1338
+#: autopwn_suite/web_ui.py:1355
 msgid "Parameter"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1341
+#: autopwn_suite/web_ui.py:1358
 msgid "Scan ID:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1342
+#: autopwn_suite/web_ui.py:1359
 msgid "Scan Report"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1344
+#: autopwn_suite/web_ui.py:1361
 msgid "Severity"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1345
+#: autopwn_suite/web_ui.py:1362
 msgid "Started:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1346
+#: autopwn_suite/web_ui.py:1363
 msgid "Status:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1347
+#: autopwn_suite/web_ui.py:1364
 msgid "Target:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1348
+#: autopwn_suite/web_ui.py:1365
 msgid "URL"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1349
+#: autopwn_suite/web_ui.py:1366
 msgid "Vendor:"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1351
+#: autopwn_suite/web_ui.py:1368
 msgid "Vulnerabilities"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1352
+#: autopwn_suite/web_ui.py:1369
 msgid "Web findings"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1417
+#: autopwn_suite/web_ui.py:1434
 #, python-brace-format
 msgid "[*] Webhook delivery failed: {error}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1581
+#: autopwn_suite/web_ui.py:1598
 #, python-brace-format
 msgid "[*] Email notification failed: {error}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1662
+#: autopwn_suite/web_ui.py:1621
+#, python-brace-format
+msgid "[+] Scan {scan_id} completed."
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1621
+#, python-brace-format
+msgid "[+] Scan {scan_id} partial."
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1622
+#, python-brace-format
+msgid "[+] Scan {scan_id} stopped."
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1678 autopwn_suite/web_ui.py:1764
+#, python-brace-format
+msgid "[*] {host} is excluded; nothing was scanned."
+msgstr ""
+
+#: autopwn_suite/web_ui.py:1693
 #, python-brace-format
 msgid ""
 "[*] Using local NVD database updated {updated_at}; findings are possible "
 "vulnerabilities."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1666
+#: autopwn_suite/web_ui.py:1697
 msgid ""
 "[*] Tip: there is no local NVD database. Download it in Settings (Offline "
 "vulnerability database): auto scans then search it instead of NVD, faster "
 "and without NVD's rate limit, and it stays up to date automatically."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1672
+#: autopwn_suite/web_ui.py:1703
 #, python-brace-format
 msgid "[*] Starting scan on {target}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1675
+#: autopwn_suite/web_ui.py:1706
 msgid "[-] nmap not found. Please install nmap."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1687
+#: autopwn_suite/web_ui.py:1718
 msgid "[*] Evasion mode enabled"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1689
+#: autopwn_suite/web_ui.py:1720
 msgid "[*] Root required for evasion mode, using normal"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1693
+#: autopwn_suite/web_ui.py:1724
 msgid "[*] Noise mode is not supported in web UI, using normal mode"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1707
+#: autopwn_suite/web_ui.py:1738
 #, python-brace-format
 msgid "[*] Discovering hosts on {target}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1718
+#: autopwn_suite/web_ui.py:1750
 #, python-brace-format
 msgid "[-] Host discovery failed ({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1723
+#: autopwn_suite/web_ui.py:1755
 msgid "[-] No hosts found."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1727
+#: autopwn_suite/web_ui.py:1759
 #, python-brace-format
 msgid "[+] {count} host(s) discovered"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1738
+#: autopwn_suite/web_ui.py:1774
 msgid "[*] Scan stopped by user."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1742
+#: autopwn_suite/web_ui.py:1778
 #, python-brace-format
 msgid "[*] Scanning {host}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1762 autopwn_suite/web_ui.py:1769
+#: autopwn_suite/web_ui.py:1798 autopwn_suite/web_ui.py:1805
 #, python-brace-format
 msgid "[-] Port scan failed for {host} ({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1781
+#: autopwn_suite/web_ui.py:1817
 #, python-brace-format
 msgid "[-] No scan observation returned for {host}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1801
+#: autopwn_suite/web_ui.py:1837
 #, python-brace-format
 msgid ""
 "[-] Nmap timed out on {host}; port coverage is incomplete. Resume to retry."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1826
-#, python-brace-format
-msgid "[+] Scan {scan_id} completed."
-msgstr ""
-
-#: autopwn_suite/web_ui.py:1826
-#, python-brace-format
-msgid "[+] Scan {scan_id} partial."
-msgstr ""
-
-#: autopwn_suite/web_ui.py:1827
-#, python-brace-format
-msgid "[+] Scan {scan_id} stopped."
-msgstr ""
-
-#: autopwn_suite/web_ui.py:1836
+#: autopwn_suite/web_ui.py:1871
 #, python-brace-format
 msgid "[-] Scan aborted ({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1840
+#: autopwn_suite/web_ui.py:1875
 #, python-brace-format
 msgid "[-] {error}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1843
+#: autopwn_suite/web_ui.py:1878
 #, python-brace-format
 msgid "[-] Unexpected error ({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1863
+#: autopwn_suite/web_ui.py:1898
 msgid "Web application checks are disabled in offline mode."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1968
+#: autopwn_suite/web_ui.py:2003
 #, python-brace-format
 msgid "[*] Querying local NVD database for {port}: {keyword}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1969
+#: autopwn_suite/web_ui.py:2004
 #, python-brace-format
 msgid "[*] Querying NIST for {port}: {keyword}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1979
+#: autopwn_suite/web_ui.py:2014
 #, python-brace-format
 msgid "lookup failed ({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:1980
+#: autopwn_suite/web_ui.py:2015
 #, python-brace-format
 msgid "[-] CVE search error ({keyword}): {detail}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2265
+#: autopwn_suite/web_ui.py:2310
 #, python-brace-format
 msgid ""
 "[*] Scheduled scan skipped ({name}): its previous scan is still running; it "
@@ -2348,25 +2385,25 @@ msgid ""
 "its time, otherwise at its next time)."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2275
+#: autopwn_suite/web_ui.py:2320
 #, python-brace-format
 msgid "[*] Scheduled scan skipped ({name}): {reason}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2294
+#: autopwn_suite/web_ui.py:2339
 msgid ""
 "the schedule or its profile holds Nmap options, which the dashboard no "
 "longer accepts"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2295
+#: autopwn_suite/web_ui.py:2340
 #, python-brace-format
 msgid ""
 "[!] Scheduled scan disabled ({name}): {reason}. Edit the schedule or its "
 "profile and enable it again."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2305
+#: autopwn_suite/web_ui.py:2350
 #, python-brace-format
 msgid ""
 "[*] Scheduled scans are postponed: {reason} An interval schedule runs "
@@ -2374,39 +2411,39 @@ msgid ""
 "at its next time."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2358
+#: autopwn_suite/web_ui.py:2405
 msgid "web checks are disabled in offline mode."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2365
+#: autopwn_suite/web_ui.py:2412
 msgid "the offline vulnerability database is not ready."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2382
+#: autopwn_suite/web_ui.py:2429
 #, python-brace-format
 msgid "[*] Scheduled scan fired: {name} → {target}"
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2391
+#: autopwn_suite/web_ui.py:2438
 #, python-brace-format
 msgid ""
 "[!] Scheduled scan started ({name}), but saving the schedule failed "
 "({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:2394
+#: autopwn_suite/web_ui.py:2441
 #, python-brace-format
 msgid "[!] Scheduled scan skipped ({name}): unexpected error ({error_type})."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:3011
+#: autopwn_suite/web_ui.py:3058
 #, python-brace-format
 msgid ""
 "[*] Disabled after a profile edit that removed its stored Nmap options: "
 "{names}. Check the profile's settings, then enable the schedule again."
 msgstr ""
 
-#: autopwn_suite/web_ui.py:3013
+#: autopwn_suite/web_ui.py:3060
 #, python-brace-format
 msgid ""
 "[*] Disabled after a profile edit: {names}. Edit the schedule and enable it "

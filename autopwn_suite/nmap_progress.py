@@ -48,9 +48,12 @@ def _tokens(value):
     raise TypeError("Nmap targets and arguments must be strings or lists of strings")
 
 
-def check_flags(arguments):
-    """Return the Nmap arguments as a list, or raise ValueError for ones that would break the XML output."""
+def check_flags(arguments, exclude=()):
+    """Return the Nmap arguments as a list, or raise ValueError for ones that would break the XML output or replace `exclude`."""
     flags = _tokens(arguments)
+    # Nmap uses only the last exclusion list it is given, so a second one would put hosts back into the scan.
+    if exclude and any((_option_name(flag) or "").startswith("exclude") for flag in flags):
+        raise ValueError("Exclude hosts either with --exclude and --exclude-file or in the Nmap flags, not both")
     if any(replaces_xml_output(flag) for flag in flags):
         raise ValueError("XML scan output cannot be redirected")
     return flags
@@ -116,10 +119,10 @@ _XML_OUTPUT = ["-oX", "-"]
 _PROGRESS_OPTIONS = ["-v", "--stats-every", "1s"]
 
 
-def scan_with_progress(scanner, hosts, arguments, progress=None, should_stop=None, *, timeout=None):
-    """Run only this job's Nmap process; drain both pipes and stop it on request."""
+def scan_with_progress(scanner, hosts, arguments, progress=None, should_stop=None, *, timeout=None, exclude=()):
+    """Run only this job's Nmap process; drain both pipes and stop it on request. Nmap sends nothing to the `exclude` hosts."""
     scanner.clear()
-    flags = check_flags(arguments)
+    flags = check_flags(arguments, exclude)
     targets = _tokens(hosts)
     if any(target.startswith("-") for target in targets):
         raise ValueError("Targets cannot contain Nmap options")
@@ -134,6 +137,8 @@ def scan_with_progress(scanner, hosts, arguments, progress=None, should_stop=Non
     if targets and "-6" not in flags and all(_is_ipv6(target) for target in targets):
         command.append("-6")  # Without it Nmap skips IPv6 targets and still exits 0 with no hosts.
     command += targets + flags
+    if exclude:
+        command += ["--exclude", ",".join(exclude)]
     should_stop = should_stop or (lambda: False)
     if should_stop():
         raise ScanCancelled("Scan stopped by user")
