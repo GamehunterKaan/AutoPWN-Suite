@@ -236,8 +236,10 @@ msgstr ""
 msgid "Enter your [cyan]email address[/cyan]: "
 msgstr ""
 
-#: autopwn_suite/daemon/daemon_installer.py:160
-msgid "Enter your [cyan]email password[/cyan]: "
+#: autopwn_suite/daemon/daemon_installer.py:177
+msgid ""
+"Enter your [cyan]email password[/cyan], or file:PATH to read it from a "
+"credential file: "
 msgstr ""
 
 #: autopwn_suite/daemon/daemon_installer.py:161
@@ -262,8 +264,10 @@ msgstr ""
 msgid "[green]Email notifications enabled.[/green]"
 msgstr ""
 
-#: autopwn_suite/daemon/daemon_installer.py:168
-msgid "Enter your [cyan]webhook URL[/cyan]: "
+#: autopwn_suite/daemon/daemon_installer.py:185
+msgid ""
+"Enter your [cyan]webhook URL[/cyan], or file:PATH to read it from a "
+"credential file: "
 msgstr ""
 
 #: autopwn_suite/daemon/daemon_installer.py:169
@@ -282,8 +286,10 @@ msgstr ""
 msgid "Would you like to [cyan]skip discovery[/cyan]? (y/n) "
 msgstr ""
 
-#: autopwn_suite/daemon/daemon_installer.py:183
-msgid "Enter [cyan]API key[/cyan] (Leave empty for none): "
+#: autopwn_suite/daemon/daemon_installer.py:200
+msgid ""
+"Enter [cyan]API key[/cyan], or file:PATH to read it from a credential file "
+"(Leave empty for none): "
 msgstr ""
 
 #: autopwn_suite/daemon/daemon_installer.py:184
@@ -1536,6 +1542,11 @@ msgstr ""
 #: autopwn_suite/utils.py:833
 #, python-brace-format
 msgid "{time} - Scan completed."
+msgstr ""
+
+#: autopwn_suite/utils.py:932
+#, python-brace-format
+msgid "Set only one of {option} and {file_option}"
 msgstr ""
 
 #: autopwn_suite/utils.py:924

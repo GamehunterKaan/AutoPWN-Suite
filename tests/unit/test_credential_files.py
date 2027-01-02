@@ -108,6 +108,30 @@ def test_cli_prefers_explicit_value_then_file_then_legacy_source(tmp_path, monke
     assert any("Credential file" in call.args[1] for call in log.logger.call_args_list)
 
 
+@pytest.mark.parametrize("lines, typed, expected", [
+    ("apikey_file = {good}", (), "from-file"),
+    ("apikey =\napikey_file = {good}", (), "from-file"),
+    ("apikey = plain\napikey_file =", (), "plain"),
+    ("apikey_file = {missing}", ("api",), "typed"),  # a typed flag replaces it, so the file is not read
+    ("apikey_file = {missing}", (), None),
+    ("apikey = plain\napikey_file = {good}", (), None),  # which one is meant is unclear
+])
+def test_config_file_names_a_credential_file(tmp_path, lines, typed, expected):
+    good, config = tmp_path / "nist", tmp_path / "autopwn.conf"
+    good.write_text("from-file\n", encoding="utf-8")
+    config.write_text("[AUTOPWN]\n" + lines.format(good=good, missing=tmp_path / "missing"), encoding="utf-8")
+    args, log = SimpleNamespace(config=str(config), typed_flags=frozenset(typed), api="typed"), MagicMock()
+    if expected is None:
+        with pytest.raises(SystemExit):
+            utils.InitArgsConf(args, log)
+        message = log.logger.call_args.args[1]
+        assert "apikey_file" in message or "missing" in message
+        assert "plain" not in message and "from-file" not in message
+    else:
+        utils.InitArgsConf(args, log)
+        assert args.api == expected
+
+
 def test_cli_report_secrets_use_files_instead_of_prompts(tmp_path, monkeypatch):
     password = tmp_path / "smtp"
     password.write_text("smtp-secret\n")

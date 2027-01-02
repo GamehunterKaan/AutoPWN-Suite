@@ -290,10 +290,14 @@ msgstr "Hiçbiri"
 msgid "Enter your [cyan]email address[/cyan]: "
 msgstr "[cyan]E-posta adresinizi[/cyan] girin: "
 
-#: autopwn_suite/daemon/daemon_installer.py:160
+#: autopwn_suite/daemon/daemon_installer.py:177
 #, fuzzy
-msgid "Enter your [cyan]email password[/cyan]: "
-msgstr "[cyan]E-posta şifrenizi[/cyan] girin: "
+msgid ""
+"Enter your [cyan]email password[/cyan], or file:PATH to read it from a "
+"credential file: "
+msgstr ""
+"[cyan]E-posta şifrenizi[/cyan] girin veya bir kimlik bilgisi dosyasından "
+"okumak için file:YOL yazın: "
 
 #: autopwn_suite/daemon/daemon_installer.py:161
 #, fuzzy
@@ -324,10 +328,14 @@ msgstr "Raporun gönderileceği [cyan]e-posta portunu[/cyan] girin: "
 msgid "[green]Email notifications enabled.[/green]"
 msgstr "[green]E-posta bildirimleri etkinleştirildi.[/green]"
 
-#: autopwn_suite/daemon/daemon_installer.py:168
+#: autopwn_suite/daemon/daemon_installer.py:185
 #, fuzzy
-msgid "Enter your [cyan]webhook URL[/cyan]: "
-msgstr "[cyan]Webhook URL'nizi[/cyan] girin: "
+msgid ""
+"Enter your [cyan]webhook URL[/cyan], or file:PATH to read it from a "
+"credential file: "
+msgstr ""
+"[cyan]Webhook URL'nizi[/cyan] girin veya bir kimlik bilgisi dosyasından "
+"okumak için file:YOL yazın: "
 
 #: autopwn_suite/daemon/daemon_installer.py:169
 #, fuzzy
@@ -349,10 +357,14 @@ msgstr "[cyan]Hedefinizi[/cyan] girin (otomatik algılama için boş bırakın):
 msgid "Would you like to [cyan]skip discovery[/cyan]? (y/n) "
 msgstr "[cyan]Keşfi atlamak[/cyan] ister misiniz? (y/n) "
 
-#: autopwn_suite/daemon/daemon_installer.py:183
+#: autopwn_suite/daemon/daemon_installer.py:200
 #, fuzzy
-msgid "Enter [cyan]API key[/cyan] (Leave empty for none): "
-msgstr "[cyan]API anahtarını[/cyan] girin (yoksa boş bırakın): "
+msgid ""
+"Enter [cyan]API key[/cyan], or file:PATH to read it from a credential file "
+"(Leave empty for none): "
+msgstr ""
+"[cyan]API anahtarını[/cyan] girin veya bir kimlik bilgisi dosyasından okumak "
+"için file:YOL yazın (yoksa boş bırakın): "
 
 #: autopwn_suite/daemon/daemon_installer.py:184
 #, fuzzy
@@ -1938,6 +1950,11 @@ msgstr "Lütfen geçerli bir host numarası veya 'all' ya da 'exit' girin"
 #, fuzzy, python-brace-format
 msgid "{time} - Scan completed."
 msgstr "{time} - Tarama tamamlandı."
+
+#: autopwn_suite/utils.py:932
+#, fuzzy, python-brace-format
+msgid "Set only one of {option} and {file_option}"
+msgstr "{option} ve {file_option} seçeneklerinden yalnızca birini ayarlayın"
 
 #: autopwn_suite/utils.py:924
 #, fuzzy
