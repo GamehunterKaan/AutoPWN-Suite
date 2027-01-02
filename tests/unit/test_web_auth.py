@@ -25,6 +25,8 @@ from autopwn_suite.web_auth import (
     AccountUnavailable,
     DashboardAuth,
     InvalidAccount,
+    allowed_hosts,
+    host_allowed,
     password_matches,
 )
 
@@ -653,6 +655,47 @@ def test_explicit_https_proxy_configuration_sets_secure_cookie_and_checks_public
     response = client.get("/api/auth/login", headers={"Origin": "https://localhost"}, environ_overrides={"REMOTE_ADDR": "192.0.2.1"})
     assert response.status_code == 200 and "Secure" in response.headers["Set-Cookie"]
     assert client.get("/api/auth/login", headers={"Origin": "http://localhost"}).status_code == 403
+
+
+@pytest.mark.parametrize("host, accepted", [
+    ("localhost", True), ("LOCALHOST.:8080", True), ("127.0.0.1:8080", True), ("192.0.2.7", True), ("[::1]:8080", True), ("[::1]", True),
+    ("scan.example.test:8443", True), ("other.example:8080", False), ("localhost.other.example", False), ("sub.scan.example.test", False),
+    ("127.0.0.1.other.example", False), ("localhost:80@other.example", False), ("[other.example]:80", False), ("", False),
+])
+def test_host_header_must_be_local_an_address_or_listed(host, accepted):
+    assert host_allowed(host, allowed_hosts(" Scan.Example.test , ")) is accepted
+
+
+@pytest.mark.parametrize("setting", ["https://scan.example.test", "scan.example.test:8443", "*.example.test", "a b", "-x.test"])
+def test_an_unusable_allowed_host_stops_the_start(dashboard_login, monkeypatch, setting):
+    monkeypatch.setenv("AUTOPWN_WEB_ALLOWED_HOSTS", setting)
+    with pytest.raises(SystemExit, match="AUTOPWN_WEB_ALLOWED_HOSTS"):
+        dashboard_login.wu.start_server()
+
+
+def test_a_foreign_host_is_refused_on_every_route_even_with_a_matching_origin(dashboard_login, monkeypatch):
+    d = dashboard_login
+    client = d.app.test_client()
+    foreign = {"base_url": "http://other.example:8080", "headers": {"Origin": "http://other.example:8080"}}
+    for path in ("/", "/login", "/login.js", "/api/auth/login", "/api/settings"):
+        response = client.get(path, **foreign)
+        assert (response.status_code, response.json["code"]) == (403, "host_not_allowed"), path
+    monkeypatch.setenv("AUTOPWN_WEB_ALLOWED_HOSTS", "other.example")
+    assert d.wu._build_app(d.wu._STATIC_DIR).test_client().get("/api/auth/login", **foreign).status_code == 200
+    monkeypatch.delenv("AUTOPWN_WEB_ALLOWED_HOSTS")
+    assert d.wu._build_app(d.wu._STATIC_DIR, bind_host="Other.Example").test_client().get("/api/auth/login", **foreign).status_code == 200
+
+
+def test_a_proxy_setup_accepts_every_host_until_its_names_are_listed(dashboard_login, monkeypatch):
+    d = dashboard_login
+    monkeypatch.setenv("AUTOPWN_WEB_SECURE_COOKIE", "1")
+
+    def status(host):
+        return d.wu._build_app(d.wu._STATIC_DIR).test_client().get("/api/auth/login", base_url=f"http://{host}").status_code
+
+    assert status("scan.example.test") == status("other.example") == 200
+    monkeypatch.setenv("AUTOPWN_WEB_ALLOWED_HOSTS", "scan.example.test")
+    assert (status("scan.example.test"), status("other.example"), status("localhost")) == (200, 403, 200)
 
 
 def test_docker_bridge_peer_is_not_loopback_so_plain_http_sign_in_needs_host_networking(dashboard_login, monkeypatch):

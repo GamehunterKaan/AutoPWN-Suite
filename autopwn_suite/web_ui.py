@@ -94,7 +94,7 @@ from autopwn_suite.vulnerability_db import DatabaseInUse, DatabaseUnavailable, d
 from autopwn_suite.web.options import CHECKS as WEB_CHECKS
 from autopwn_suite.web.options import normalize_options
 from autopwn_suite.web.runtime import redact_target, redact_text
-from autopwn_suite.web_auth import ACCOUNT_FILE, COOKIE, AccountStore, install_auth, show_credentials
+from autopwn_suite.web_auth import ACCOUNT_FILE, COOKIE, AccountStore, allowed_hosts, install_auth, show_credentials
 
 try:
     import requests as _requests
@@ -2450,10 +2450,10 @@ def _scheduler_loop() -> None:
 
 # ── Flask application ─────────────────────────────────────────────────────────
 
-def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
+def _build_app(static_dir: Path, *, account_path=None, bind_host="") -> "Flask":
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = _MAX_REQUEST_BYTES  # a larger body is answered 413 before it is parsed
-    auth = install_auth(app, static_dir, account_path or _DATA_DIR / ACCOUNT_FILE)
+    auth = install_auth(app, static_dir, account_path or _DATA_DIR / ACCOUNT_FILE, bind_host)
 
     @app.before_request
     def use_dashboard_language():
@@ -3179,6 +3179,11 @@ def start_server(host: str = "127.0.0.1", port: int = 8080, version: str = "Unko
     if not FLASK_AVAILABLE:
         raise RuntimeError("Flask is not installed. Run:  pip install flask flask-cors")
 
+    try:
+        named_hosts = allowed_hosts(os.environ.get("AUTOPWN_WEB_ALLOWED_HOSTS", ""))
+    except ValueError as error:
+        raise SystemExit(f"Error: {error}") from None
+
     _STATIC_DIR.mkdir(exist_ok=True)
 
     if not (_STATIC_DIR / "index.html").exists():
@@ -3193,7 +3198,7 @@ def start_server(host: str = "127.0.0.1", port: int = 8080, version: str = "Unko
     _load_profiles()
     _load_schedules()
 
-    app = _build_app(_STATIC_DIR)
+    app = _build_app(_STATIC_DIR, bind_host=host)
 
     # Authentication must initialize successfully before scheduled work starts.
     threading.Thread(target=_scheduler_loop, daemon=True).start()
@@ -3207,6 +3212,9 @@ def start_server(host: str = "127.0.0.1", port: int = 8080, version: str = "Unko
     if host not in ("127.0.0.1", "::1", "localhost"):
         print("  Listening beyond localhost: remote clients must use HTTPS (terminate TLS in a reverse proxy\n"
               "  and set AUTOPWN_WEB_SECURE_COOKIE=1) and the service should be firewalled.\n")
+    if os.environ.get("AUTOPWN_WEB_SECURE_COOKIE") == "1" and not named_hosts:
+        print("  Requests for any host name are answered. List your proxy's names in AUTOPWN_WEB_ALLOWED_HOSTS\n"
+              "  to refuse the others.\n")
 
     # An explicit debug=False keeps FLASK_DEBUG (or a .env file) from adding Werkzeug's debugger outside sign-in.
     app.run(host=host, port=port, debug=False, threaded=True, use_reloader=False, request_handler=_quiet_request_handler())
