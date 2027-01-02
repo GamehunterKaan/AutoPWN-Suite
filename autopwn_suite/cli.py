@@ -10,6 +10,7 @@ from rich.console import Console
 from autopwn_suite import __version__, i18n
 from autopwn_suite.banners import print_banner
 from autopwn_suite.daemon.daemon_installer import CreateConfig, InstallDaemon, UninstallDaemon
+from autopwn_suite.exclusions import is_excluded
 from autopwn_suite.getexploits import GetExploitsFromArray
 from autopwn_suite.json_report import CliScanJob
 from autopwn_suite.logger import Logger, console_safe
@@ -36,6 +37,7 @@ from autopwn_suite.utils import (
     GetHostsToScan,
     InitArgsAPI,
     InitArgsConf,
+    InitArgsExclude,
     InitArgsMode,
     InitArgsScanType,
     InitArgsTarget,
@@ -82,7 +84,7 @@ def _prepare_local_database(db_path, console, log) -> None:
 
 
 def StartScanning(
-    args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=None, job=None
+    args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=None, job=None, exclude=()
 ) -> None:
 
     offline = getattr(args, "offline", False) is True or getattr(args, "vulnerability_source", None) == "offline"
@@ -95,7 +97,7 @@ def StartScanning(
     # Before any traffic: a daemon restarted by systemd would otherwise rediscover the network every few seconds.
     if isinstance(args.nmap_flags, str):
         try:
-            check_flags(args.nmap_flags)
+            check_flags(args.nmap_flags, exclude)
         except ValueError as exc:
             raise _target_error(exc) from exc
 
@@ -105,18 +107,23 @@ def StartScanning(
         except ValueError as exc:
             raise _target_error(exc) from exc
 
+    excluding = {"exclude": exclude} if exclude else {}
     if scanmode == ScanMode.Noise:
-        if offline:
-            NoiseScan(targetarg, log, console, scantype, args.noise_timeout, offline=True)
-        else:
-            NoiseScan(targetarg, log, console, scantype, args.noise_timeout)
+        NoiseScan(targetarg, log, console, scantype, args.noise_timeout, **({"offline": True} if offline else {}), **excluding)
 
     names = {}
     if not args.skip_discovery:
-        hosts = DiscoverHosts(targetarg, console, scantype, scanmode, offline=offline, names=names)
+        hosts = DiscoverHosts(targetarg, console, scantype, scanmode, offline=offline, names=names, **excluding)
         Targets = GetHostsToScan(hosts, console)
     else:
-        Targets = targetarg if isinstance(targetarg, list) else [targetarg]
+        Targets = []
+        for host in targetarg if isinstance(targetarg, list) else [targetarg]:
+            if is_excluded(host, exclude):
+                log.logger("info", _("Target {target} is excluded.").format(target=host))
+            else:
+                Targets.append(host)
+        if not Targets:
+            raise NoHostsFound(_("Every target is excluded; nothing was scanned."))
 
     ScanPorts, ScanVulns, DownloadExploits = UserConfirmation(args)
     # Web probes can follow server redirects; keep strict offline mode scoped
@@ -135,7 +142,7 @@ def StartScanning(
         if ScanPorts:
             try:
                 PortScanResults = PortScan(
-                    host, log, args.speed, args.host_timeout, scanmode, args.nmap_flags, os_detection=True
+                    host, log, args.speed, args.host_timeout, scanmode, args.nmap_flags, os_detection=True, **excluding
                 )
             except PortScanFailed as exc:
                 log.logger("error", _("Port scan failed for {target}.").format(target=host))
@@ -292,12 +299,13 @@ def main() -> None:
     if offline and not args.target and not args.host_file:
         raise SystemExit(_("Specify --target or --host-file in offline mode; use IP addresses for airgapped scans."))
     targetarg = InitArgsTarget(args, log)
+    exclude = InitArgsExclude(args, log)
     scantype = InitArgsScanType(args, log)
     scanmode = InitArgsMode(args, log)
     apiKey = None if offline else InitArgsAPI(args, log)
     ReportMethod, ReportObject = (None, None) if offline else InitReport(args, log)
 
-    ParamPrint(args, targetarg, scantype, scanmode, apiKey, console, log)
+    ParamPrint(args, targetarg, scantype, scanmode, apiKey, console, log, exclude)
 
     if not hasattr(args, "scan_interval"):
         args.scan_interval = None
@@ -314,13 +322,13 @@ def main() -> None:
         job = CliScanJob(targetarg, {
             "mode": scanmode.name.lower(), "scan_type": scantype.name.lower(), "speed": args.speed,
             "host_timeout": args.host_timeout, "skip_discovery": args.skip_discovery, "nmap_flags": args.nmap_flags,
-            "vulnerability_source": source})
+            "vulnerability_source": source, "exclude": ", ".join(exclude)})
     no_hosts = failure = None
     try:
         if lookup.local:
             console.print(_("Local NVD database: {count} CVEs; updated {updated_at}. Findings are possible vulnerabilities.").format(
                 count=lookup.local.metadata['count'], updated_at=console_safe(lookup.local.metadata['updated_at'])))
-        StartScanning(args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=lookup, job=job)
+        StartScanning(args, targetarg, scantype, scanmode, apiKey, console, console2, log, lookup=lookup, job=job, exclude=exclude)
     except NoHostsFound as exc:
         # With a scan interval (the daemon) an empty discovery is a finished round: exiting would make systemd
         # restart the service after 5 seconds, which discovers again and again instead of waiting.

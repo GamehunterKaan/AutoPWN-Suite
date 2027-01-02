@@ -49,9 +49,12 @@ flowchart LR
   Workers --> Reports[Reports / SSE / notifications]
 ```
 
-1. `autopwn_suite/utils.py` parses CLI/config options; `autopwn_suite/cli.py` orchestrates
-   discovery, scanning, CVE lookup, optional exploit downloads and exports.
-2. `autopwn_suite/scanner.py` builds discovery/port scans and normalizes observations.
+1. `autopwn_suite/utils.py` parses CLI/config options and `autopwn_suite/exclusions.py`
+   validates host exclusions (`--exclude`, `--exclude-file` and the dashboard's Exclude fields),
+   failing closed on malformed or octal-ambiguous entries; `autopwn_suite/cli.py` orchestrates
+   discovery, scanning, CVE lookup, optional exploit downloads and exports, skipping excluded
+   hosts directly when discovery is skipped.
+2. `autopwn_suite/scanner.py` builds discovery/port scans (passing `--exclude` to Nmap) and normalizes observations.
    `autopwn_suite/nmap_backend.py` parses Nmap XML; `autopwn_suite/nmap_progress.py` starts
    the native executable using an argument list, streams progress and handles
    cancellation/timeouts and process cleanup. It does not invoke a shell. The standalone

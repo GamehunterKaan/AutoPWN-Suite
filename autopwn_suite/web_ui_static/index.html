@@ -55,6 +55,8 @@
               <input type="text" id="f-target" placeholder="192.168.1.0/24 or hostname" data-i18n-placeholder="scan.target_placeholder_network" oninput="updateNmapPreview()"/>
               <label class="fr"><span data-i18n="scan.profile">Profile</span>
                 <select id="f-profile" onchange="loadProfile()"><option value="" data-i18n="settings.no_profile_placeholder">none</option></select></label>
+              <label class="fr opt"><span data-i18n="scan.exclude">Exclude</span>
+                <input type="text" id="f-exclude" placeholder="192.168.1.10, 192.168.1.20-30" data-i18n-placeholder="scan.exclude_placeholder" oninput="updateNmapPreview()"/></label>
               <label class="fr opt"><span data-i18n="scan.vuln_source">CVE data</span>
                 <select id="f-vuln-source">
                   <option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option>
@@ -460,6 +462,7 @@
               <div><div class="fl"><label for="pf-vuln-source" data-i18n="scan.vuln_source">CVE data</label></div>
                 <select id="pf-vuln-source"><option value="auto" data-i18n="scan.vuln_auto">Local database if recent, else online</option><option value="online" data-i18n="scan.vuln_online">Online NIST only</option><option value="offline" data-i18n="scan.vuln_offline">Offline local database</option></select>
               </div>
+              <div><div class="fl"><label for="pf-exclude" data-i18n="scan.exclude">Exclude</label></div><input type="text" id="pf-exclude" placeholder="192.168.1.10, 192.168.1.20-30" data-i18n-placeholder="scan.exclude_placeholder" oninput="updateProfilePreview()"/></div>
               <div id="pf-network-controls" class="stacked">
                 <div class="row2">
                   <div><div class="fl"><label for="pf-mode" data-i18n="scan.mode">Mode</label></div>
@@ -516,6 +519,7 @@
                 <div><div class="fl"><label for="sf-name" data-i18n="settings.name">Name</label></div><input type="text" id="sf-name" placeholder="Nightly LAN scan" data-i18n-placeholder="settings.schedule_name_placeholder"/></div>
                 <div><div class="fl"><label for="sf-target" data-i18n="settings.schedule_target">Target</label></div><input type="text" id="sf-target" placeholder="192.168.1.0/24"/></div>
               </div>
+              <div><div class="fl"><label for="sf-exclude" data-i18n="settings.schedule_exclude">Exclude, besides the hosts its profile leaves out</label></div><input type="text" id="sf-exclude" placeholder="192.168.1.10, 192.168.1.20-30" data-i18n-placeholder="scan.exclude_placeholder"/></div>
               <div><div class="fl"><label for="sf-profile" data-i18n="settings.schedule_profile">Profile</label></div>
                 <select id="sf-profile"><option value="" data-i18n="settings.select_profile_placeholder">Select a profile</option></select>
               </div>

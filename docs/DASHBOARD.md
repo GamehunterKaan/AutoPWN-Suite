@@ -73,7 +73,8 @@ The dashboard can be used from the keyboard:
 - **Live terminal output** - Watch the scan's output in real time via SSE
 - **Scan progress** - Live Nmap stage percentages, completed CVE lookup counts and the number of finished hosts. The bar has one segment for each host, or one for all of them above 60 hosts; stages without a reported percentage show ongoing activity. Stopped and failed scans retain their last measured progress.
 - **Slow speeds** - Speed 0, 1 or 2 raises the timeout to fit the selected ports, and a hint below the speed names the new value. A timeout that you typed or that a profile holds is kept, with a warning when it is too short
-- **Scan profiles** - Save and reuse scan configurations (technique, speed, timeout, ports, version intensity, OS detection, evasion), in Settings or with **Save as profile** in the scan form
+- **Scan profiles** - Save and reuse scan configurations (technique, speed, timeout, ports, excluded hosts, version intensity, OS detection, evasion), in Settings or with **Save as profile** in the scan form
+- **Excluded hosts** - Leave specific IP addresses, CIDR networks, IPv4 ranges or hostnames out of a scan (passed to Nmap as `--exclude` for network scans and enforced directly for website-only scans and `--skip-discovery` runs). Available in the scan form, profiles and schedules (a schedule's list is added to its profile's list)
 - **Web checks** - Select application checks, inspect captured evidence and remediation, download PoCs, and explicitly replay recorded checks
 - **Scheduled scans** - Set up recurring scans with a saved profile, and switch them on and off from the Active scans tab. A schedule that runs at an interval first runs when one interval has passed since you saved it or switched it on; Settings shows when
 - **Scan techniques** - Choose between TCP SYN, TCP Connect, UDP, Window, ACK, FIN, Xmas, Null and Maimon scans

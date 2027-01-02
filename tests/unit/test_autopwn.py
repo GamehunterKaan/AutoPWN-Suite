@@ -50,6 +50,7 @@ class TestMainExecution:
         mock_args = MagicMock()
         mock_args.version = False
         mock_args.config = None  # No config file
+        mock_args.exclude = mock_args.exclude_file = None
         mock_args.daemon_install = False
         mock_args.daemon_uninstall = False
         mock_args.create_config = False
@@ -102,6 +103,7 @@ class TestMainExecution:
         mock_args = MagicMock()
         mock_args.version = False
         mock_args.config = "test.ini"
+        mock_args.exclude = mock_args.exclude_file = None
         mock_args.daemon_install = False
         mock_args.daemon_uninstall = False
         mock_args.create_config = False
@@ -176,7 +178,8 @@ class TestEmptyDiscovery:
         args = MagicMock(
             version=False, config=None, daemon_install=False, daemon_uninstall=False, create_config=False,
             no_color=True, web=False, web_reset_account=False, offline=False, update_vuln_db=False,
-            vuln_db_status=False, vulnerability_source="auto", vuln_db=None, scan_interval=scan_interval)
+            vuln_db_status=False, vulnerability_source="auto", vuln_db=None, scan_interval=scan_interval,
+            exclude=None, exclude_file=None)
         with patch("autopwn_suite.cli.cli", return_value=args), patch.multiple(
                 "autopwn_suite.cli", print_banner=DEFAULT, InitAutomation=DEFAULT, InitArgsTarget=DEFAULT,
                 InitArgsScanType=DEFAULT, InitArgsMode=DEFAULT, InitArgsAPI=DEFAULT, InitReport=DEFAULT,
@@ -220,7 +223,8 @@ class TestFailedRound:
         args = MagicMock(
             version=False, config=None, daemon_install=False, daemon_uninstall=False, create_config=False,
             no_color=True, web=False, web_reset_account=False, offline=offline, update_vuln_db=False,
-            vuln_db_status=False, vulnerability_source="auto", vuln_db=None, scan_interval=scan_interval)
+            vuln_db_status=False, vulnerability_source="auto", vuln_db=None, scan_interval=scan_interval,
+            exclude=None, exclude_file=None)
         with patch("autopwn_suite.cli.cli", return_value=args), patch.multiple(
                 "autopwn_suite.cli", print_banner=DEFAULT, InitAutomation=DEFAULT, InitArgsTarget=DEFAULT,
                 InitArgsScanType=DEFAULT, InitArgsMode=DEFAULT, InitArgsAPI=DEFAULT, InitReport=DEFAULT,

@@ -85,6 +85,7 @@ from autopwn_suite.credential_files import (
     credential_from_environment,
     delivery_error_summary,
 )
+from autopwn_suite.exclusions import is_excluded, parse_exclusions
 from autopwn_suite.i18n import N_
 from autopwn_suite.nist_search import VulnerabilityLookup
 from autopwn_suite.nmap_progress import ScanCancelled
@@ -130,10 +131,26 @@ _SCAN_TECHNIQUES = ("", "-sS", "-sT", "-sA", "-sW", "-sM", "-sU", "-sN", "-sF", 
 # A port specification: port numbers (1-65535), ranges and comma lists. Nothing in it is whitespace or starts an option.
 _PORT_SPEC_RE = _re.compile(r"[1-9][0-9]{0,4}(?:-[1-9][0-9]{0,4})?(?:,[1-9][0-9]{0,4}(?:-[1-9][0-9]{0,4})?)*")
 _PORT_SPEC_MAX = 2048
+_EXCLUSIONS_MAX = 8192
+_EXCLUSIONS_REFUSED = "Excluded hosts must be IP addresses, networks, ranges or hostnames, separated by commas"
 
 
 class _OptionsRefused(ValueError):
     """Free-text Nmap options in a request, or in a profile or schedule that an earlier release stored."""
+
+
+class _ExclusionsRefused(ValueError):
+    """An exclusion list the scan would not apply as written."""
+
+
+def _checked_exclusions(value) -> str:
+    """The exclusion list as one line, or _ExclusionsRefused."""
+    try:
+        if not isinstance(value, str) or len(value) > _EXCLUSIONS_MAX:
+            raise ValueError
+        return ", ".join(parse_exclusions(value))
+    except ValueError:
+        raise _ExclusionsRefused(_EXCLUSIONS_REFUSED) from None
 
 
 def _validate_target(target: str) -> Optional[str]:
@@ -1683,6 +1700,8 @@ def _run_scan(job: ScanJob) -> None:
         scan_ports = config.get("scan_ports", True)
         scan_vulns = config.get("scan_vulns", True)
         skip_discovery = config.get("skip_discovery", False)
+        exclude = parse_exclusions(config.get("exclude", ""))
+        excluding = {"exclude": exclude} if exclude else {}
         source = "offline" if _offline_enabled() else config.get("vulnerability_source", "auto")
         if source == "offline":
             nmap_flags = (nmap_flags + " -n").strip()
@@ -1696,6 +1715,10 @@ def _run_scan(job: ScanJob) -> None:
             from autopwn_suite.web.webvuln import target_urls
             endpoint = target_urls(target)[0]
             ip = urlsplit(endpoint).hostname
+            if is_excluded(ip, exclude):
+                _log(job, _("[*] {host} is excluded; nothing was scanned.").format(host=ip), "warning")
+                job.mark_done()
+                return
             job.get_or_create_host(ip)
             failed = _run_host_web(job, ip, [target], log, Console(file=io.StringIO()))
             job.complete_target()
@@ -1761,7 +1784,7 @@ def _run_scan(job: ScanJob) -> None:
             try:
                 hosts_found = DiscoverHosts(target, silent, scantype, scanmode, offline=source == "offline",
                                             progress=lambda task, percent: job.set_progress("discovery", task, percent=percent),
-                                            should_stop=job.should_stop, names=job._target_names)
+                                            should_stop=job.should_stop, names=job._target_names, **excluding)
             except ScanCancelled:
                 raise
             except Exception as e:
@@ -1778,6 +1801,10 @@ def _run_scan(job: ScanJob) -> None:
             targets = hosts_found
             if not had_failures:
                 job._targets = list(targets)
+        elif is_excluded(target, exclude):
+            _log(job, _("[*] {host} is excluded; nothing was scanned.").format(host=target), "warning")
+            job.mark_done()
+            return
         else:
             targets = [target] if isinstance(target, str) else list(target)
             job._targets = list(targets)
@@ -1804,7 +1831,7 @@ def _run_scan(job: ScanJob) -> None:
                     nm = PortScan(host_ip, log, speed, host_timeout, scanmode, nmap_flags,
                                   os_detection=bool(config.get("os_detection")),
                                   progress=lambda task, percent: job.set_progress("port_scan", task, percent=percent),
-                                  should_stop=job.should_stop)
+                                  should_stop=job.should_stop, **excluding)
                     job.record_nmap_command(nm.scan_command())
             except ScanCancelled:
                 raise
@@ -2095,19 +2122,23 @@ def _integer_option(value, field, minimum, maximum=None):
 
 def _refusal(error: ValueError, generic: str) -> str:
     """Fixed text for a refused configuration; the error's own text is never sent."""
+    if isinstance(error, _ExclusionsRefused):
+        return _EXCLUSIONS_REFUSED
     return _NMAP_OPTIONS_REFUSED if isinstance(error, _OptionsRefused) else generic
 
 
 def _refusal_body(error: ValueError, generic: str, code: str) -> dict:
-    """JSON body for a refused configuration. The Nmap-options refusal has a code of its own: the dashboard shows its
-    own localized text for a code, and the generic one would hide what to change."""
+    """JSON body for a refused configuration. The refusals of Nmap options and of an exclusion list have codes of their
+    own: the dashboard shows its own localized text for a code, and the generic one would hide what to change."""
+    if isinstance(error, _ExclusionsRefused):
+        code = "invalid_exclusions"
     return {"error": _refusal(error, generic), "code": "nmap_options_refused" if isinstance(error, _OptionsRefused) else code}
 
 
 def _profile_config(body, existing=None):
     """Apply the same profile rules when creating, editing, or scheduling."""
     defaults = {"mode": "normal", "speed": 3, "scan_type": None,
-                "scan_technique": "", "ports": "", "version_intensity": None,
+                "scan_technique": "", "ports": "", "exclude": "", "version_intensity": None,
                 "os_detection": False, "nmap_flags": "", "host_timeout": 240,
                 "scan_ports": True, "scan_vulns": True, "skip_discovery": False, "scan_web": False, "web_options": {}}
     defaults["vulnerability_source"] = "auto"
@@ -2143,6 +2174,7 @@ def _profile_config(body, existing=None):
     if config["scan_technique"] not in _SCAN_TECHNIQUES:
         raise ValueError("'scan_technique' must be one of the techniques the dashboard offers")
     config["ports"] = _checked_ports(config["ports"])
+    config["exclude"] = _checked_exclusions(config["exclude"])
     intensity = config["version_intensity"]
     config["version_intensity"] = None if intensity is None or intensity == "" else _integer_option(intensity, "version_intensity", 0, 9)
     return config
@@ -2155,9 +2187,9 @@ def _schedule_data(body, existing=None, profiles=None):
     for record in (existing or {}, body):  # a schedule uses its profile's settings and carries no Nmap options of its own
         if "nmap_flags" in record:
             _refuse_options(record["nmap_flags"])
-    fields = ("name", "target", "profile_id", "enabled", "type", "interval_value",
+    fields = ("name", "target", "exclude", "profile_id", "enabled", "type", "interval_value",
               "interval_unit", "time_utc", "weekday")
-    result = {"name": "", "target": "", "profile_id": None, "enabled": True,
+    result = {"name": "", "target": "", "exclude": "", "profile_id": None, "enabled": True,
               "type": "interval", "interval_value": 24, "interval_unit": "hours",
               "time_utc": "00:00", "weekday": 0, **(existing or {})}
     result.update({key: body[key] for key in fields if key in body})
@@ -2166,6 +2198,7 @@ def _schedule_data(body, existing=None, profiles=None):
     if not isinstance(result["target"], str):
         raise ValueError("'target' must be a string")
     result["target"] = result["target"].strip()
+    result["exclude"] = _checked_exclusions(result["exclude"])
     profile_id = result.get("profile_id")
     profile = (_profiles if profiles is None else profiles).get(profile_id, {}) if isinstance(profile_id, str) else {}
     target_error = _validate_job_target(result["target"], profile.get("config", {}))
@@ -2401,6 +2434,8 @@ def _scheduler_loop() -> None:
                             raise ValueError("Linked profile no longer exists")
                         config = _profile_config({}, profile.get("config", {}))
                         config["target"] = checked["target"]
+                        # The schedule adds to the list of its profile: neither can put a host back into the scan.
+                        config["exclude"] = ", ".join(filter(None, (config.get("exclude"), checked.get("exclude"))))
                         config["nmap_flags"] = _build_nmap_flags(config)
                     except ValueError as exc:
                         _disable_invalid_schedule(schedule, exc)
