@@ -55,7 +55,7 @@ const context=vm.createContext({document,localStorage,window:{},URL,Blob,assert,
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(data)),text:async()=>'<script>POC IS TEXT</script>'};}});
 vm.runInContext(fs.readFileSync(process.argv[4],'utf8'),context);
 vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),context);
-context.nodes=nodes;context.calls=calls;context.row=row;context.catalog=catalog;context.messages=messages;context.responseJobs=responseJobs;context.responseRows=responseRows;
+context.nodes=nodes;context.calls=calls;context.row=row;context.catalog=catalog;context.messages=messages;context.responseJobs=responseJobs;context.responseRows=responseRows;context.intervals=intervals;
 context.emit=async(name,id,dataset={})=>listeners[name]({target:{id,value:document.getElementById(id).value,closest:()=>({dataset})}});
 context.flush=async()=>{for(let i=0;i<15;i++)await new Promise(resolve=>setImmediate(resolve));};
 (async()=>{await listeners.DOMContentLoaded();await vm.runInContext('(async()=>{'+process.argv[3]+'})()',context)})()
@@ -138,6 +138,39 @@ assert.equal(nodes.get('badge-web').classList.contains('show'),false);
 responseRows.push(row);
 await window.webSecurity.refresh();
 assert.equal(nodes.get('badge-web').classList.contains('show'),true);
+""")
+
+
+def test_periodic_refresh_leaves_an_unchanged_scan_filter_alone():
+    """Replacing its options closes the menu while someone is choosing."""
+    run_js("""
+const filter=nodes.get('web-scan-filter');
+assert.match(filter.innerHTML,/value="job">example\\.test #job</);
+filter.value='job';
+filter.textContent='untouched';   // any new options would replace this
+await intervals[0]();await flush();
+assert.equal(filter.textContent,'untouched');
+responseJobs.push({id:'second',target:'other.test',status:'running',config:{scan_web:true},web_finding_count:0,web_coverage:[]});
+await intervals[0]();await flush();
+assert.match(filter.innerHTML,/value="second">other\\.test #second</);
+assert.equal(filter.value,'job');
+responseJobs.shift();
+await intervals[0]();await flush();
+assert.equal(filter.value,'');
+""")
+
+
+def test_findings_are_not_requested_while_the_page_is_hidden():
+    run_js("""
+calls.length=0;
+document.hidden=true;
+await intervals[0]();await emit('visibilitychange','page');await flush();
+assert.equal(calls.length,0);
+document.hidden=false;
+await emit('visibilitychange','page');await flush();   // shown again: current at once
+assert.equal(calls.map(call=>call[0]).join(' '),'/api/web/findings /api/scans');
+await intervals[0]();await flush();
+assert.equal(calls.length,4);
 """)
 
 
