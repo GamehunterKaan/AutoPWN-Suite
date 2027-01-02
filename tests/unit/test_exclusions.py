@@ -139,6 +139,10 @@ def test_web_checks_without_discovery_skip_an_excluded_host(_confirm, _web, webv
 
     scan(["192.0.2.7", "http://192.0.2.7/", "192.0.2.7:8080", "www.example.test"])
     assert webvuln.call_args_list and all("www.example.test" in call.args[0] for call in webvuln.call_args_list)
+    webvuln.reset_mock()
+    # Without a port scan, a CIDR network or range must not be sent to web checks as a URL path (e.g. http://192.0.2.7/24/).
+    scan(["192.0.2.7/24", "192.0.2.7/32", "192.0.2.1-5"])
+    assert not webvuln.called
     for blocked in ("alias.example.test", "http://192.0.2.7/", "192.0.2.7:8080"):
         with pytest.raises(NoHostsFound):
             scan(blocked)

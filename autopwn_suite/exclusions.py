@@ -59,24 +59,33 @@ def _resolve(host) -> set:
         return set()
 
 
+def is_network_target(host: str) -> bool:
+    """Whether `host` is a CIDR network or IPv4 range rather than a single host or URL."""
+    raw = str(host).strip()
+    if not raw or "://" in raw:
+        return False
+    if re.fullmatch(r"[0-9.*,-]+", raw) and re.search(r"[*,-]", raw):
+        return True
+    if "/" in raw:
+        try:
+            ip_network(raw, strict=False)
+            return True
+        except ValueError:
+            return False
+    return False
+
+
 def _target_host(host: str) -> str | None:
     """The single hostname or IP address of `host` (bare host, host:port, or URL), or None for a network/range."""
     raw = host.strip()
-    if not raw:
+    if not raw or is_network_target(raw):
         return None
     if "://" in raw:
         try:
             return urlsplit(raw).hostname
         except ValueError:
             return None
-    if re.fullmatch(r"[0-9.*,-]+", raw) and re.search(r"[*,-]", raw):
-        return None
     if "/" in raw:
-        try:
-            ip_network(raw, strict=False)
-            return None
-        except ValueError:
-            pass
         try:
             return urlsplit(f"//{raw}").hostname
         except ValueError:

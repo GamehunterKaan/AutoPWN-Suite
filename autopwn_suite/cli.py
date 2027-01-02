@@ -10,7 +10,7 @@ from rich.console import Console
 from autopwn_suite import __version__, i18n
 from autopwn_suite.banners import print_banner
 from autopwn_suite.daemon.daemon_installer import CreateConfig, InstallDaemon, UninstallDaemon
-from autopwn_suite.exclusions import is_excluded
+from autopwn_suite.exclusions import is_excluded, is_network_target
 from autopwn_suite.getexploits import GetExploitsFromArray
 from autopwn_suite.json_report import CliScanJob
 from autopwn_suite.logger import Logger, console_safe
@@ -175,7 +175,7 @@ def StartScanning(
                     if DownloadExploits and VulnsArray:
                         GetExploitsFromArray(VulnsArray, log, console, console2, resolved_host)
 
-        if ScanWeb:
+        if ScanWeb and (ScanPorts or not is_network_target(host)):
             for resolved_host in web_targets:
                 requested = names.get(resolved_host)
                 if not requested and web_scan_result is not None:
