@@ -1351,6 +1351,34 @@ class TestShouldFire:
         assert fire_at(weekly, self.utc(19, 2, 5, 0), self.utc(19, 2, 0, 20)) is False
         assert fire_at(weekly, self.utc(26, 2, 0, 20), self.utc(19, 2, 0, 20)) is True
 
+    def test_a_time_zone_keeps_the_time_on_the_clock_through_daylight_saving_time(self, fire_at):
+        daily = {"id": "s1", "enabled": True, "type": "daily", "time_utc": "02:00", "timezone": "Europe/Berlin"}
+        assert fire_at(daily, self.utc(23, 23, 59), self.utc(23, 0, 0, 5)) is False
+        assert fire_at(daily, self.utc(24, 0, 0, 20), self.utc(23, 0, 0, 5)) is True  # 02:00 at UTC+2
+        # On October 25 the clock shows 02:00 twice, and the schedule runs at the first one only.
+        assert fire_at(daily, self.utc(25, 0, 0, 20), self.utc(24, 0, 0, 20)) is True
+        assert fire_at(daily, self.utc(25, 1, 0, 20), self.utc(25, 0, 0, 20)) is False
+        assert fire_at(daily, self.utc(26, 0, 0, 20), self.utc(25, 0, 0, 20)) is False
+        assert fire_at(daily, self.utc(26, 1, 0, 20), self.utc(25, 0, 0, 20)) is True  # 02:00 at UTC+1
+        # On March 29 the clock goes from 02:00 to 03:00, so 02:30 runs at 03:30.
+        skipped, march = {**daily, "time_utc": "02:30"}, datetime(2026, 3, 29, tzinfo=timezone.utc)
+        assert fire_at(skipped, march + timedelta(hours=1, minutes=29), march - timedelta(days=1)) is False
+        assert fire_at(skipped, march + timedelta(hours=1, minutes=30, seconds=20), march - timedelta(days=1)) is True
+
+    def test_the_weekday_is_the_one_of_the_time_zone(self, fire_at):
+        weekly = {"id": "s1", "enabled": True, "type": "weekly", "weekday": 0, "time_utc": "01:00", "timezone": "Europe/Istanbul"}
+        assert fire_at(weekly, self.utc(18, 22, 0, 20)) is True  # Monday 01:00 in Istanbul is Sunday 22:00 UTC
+        assert fire_at(weekly, self.utc(19, 1, 0, 20)) is False
+        assert fire_at(weekly, self.utc(19, 22, 0, 20)) is False
+        west = {**weekly, "time_utc": "23:00", "timezone": "America/New_York"}
+        assert fire_at(west, self.utc(20, 3, 0, 20)) is True  # Monday 23:00 in New York is Tuesday 03:00 UTC
+        assert fire_at(west, self.utc(19, 23, 0, 20)) is False
+
+    @pytest.mark.parametrize("name", ["Nowhere/City", "Europe", "../etc/passwd", "", None, 3, []])
+    def test_an_unknown_time_zone_never_fires_or_raises(self, fire_at, name):
+        schedule = {"id": "s1", "enabled": True, "type": "daily", "time_utc": "02:00", "timezone": name}
+        assert fire_at(schedule, self.utc(19, 2, 0, 20)) is False
+
     @pytest.mark.parametrize("kind", ["daily", "weekly"])
     def test_out_of_range_time_never_fires_or_raises(self, fire_at, kind):
         schedule = {"id": "s1", "enabled": True, "type": kind, "time_utc": "25:99"}
@@ -2055,6 +2083,20 @@ class TestAPISchedules:
             change.update(type="weekly", weekday=passed.weekday())
         assert client.put(f"/api/schedules/{sid}", json=change).status_code == 200
         assert not wu._should_fire(wu._schedules[sid])
+
+    def test_another_time_zone_retimes_a_schedule_and_one_without_it_means_utc(self, client, wu):
+        sid = self._daily_schedule(client, wu, 30)
+        assert wu._schedules[sid].pop("timezone") == "UTC"  # a record saved before there was a choice
+        assert wu._should_fire(wu._schedules[sid])
+        assert client.put(f"/api/schedules/{sid}", json={"name": "Renamed", "timezone": "UTC"}).status_code == 200
+        assert "armed_at" not in wu._schedules[sid]
+        assert wu._should_fire(wu._schedules[sid])
+        assert client.put(f"/api/schedules/{sid}", json={"timezone": "Etc/GMT"}).status_code == 200
+        assert "armed_at" in wu._schedules[sid]
+        assert not wu._should_fire(wu._schedules[sid])  # the slot of today passed before the change
+        refused = client.put(f"/api/schedules/{sid}", json={"timezone": "Nowhere/City"})
+        assert refused.status_code == 400 and refused.get_json()["code"] == "unknown_time_zone"
+        assert wu._schedules[sid]["timezone"] == "Etc/GMT"
 
     @pytest.mark.parametrize("change", [{"interval_value": 1}, {"interval_unit": "minutes"}])
     def test_changing_an_interval_starts_it_anew(self, client, wu, change):

@@ -2039,8 +2039,8 @@ function firstRun(s){
 function scheduleWhen(s){
   const dayKeys=['settings.monday','settings.tuesday','settings.wednesday','settings.thursday','settings.friday','settings.saturday','settings.sunday'];
   if(s.type==='interval') return window.i18n.t('schedule.every',{value:s.interval_value,unit:window.i18n.t('settings.'+s.interval_unit)});
-  if(s.type==='daily') return window.i18n.t('schedule.daily_at',{time:s.time_utc});
-  return s.type==='weekly'?window.i18n.t('schedule.weekly_at',{day:window.i18n.t(dayKeys[s.weekday||0]),time:s.time_utc}):'';
+  if(s.type==='daily') return window.i18n.t('schedule.daily_at',{time:s.time_utc,zone:s.timezone||'UTC'});
+  return s.type==='weekly'?window.i18n.t('schedule.weekly_at',{day:window.i18n.t(dayKeys[s.weekday||0]),time:s.time_utc,zone:s.timezone||'UTC'}):'';
 }
 async function toggleSchedule(sid,input){
   const enabled=input.checked;
@@ -2057,7 +2057,15 @@ function updateScheduleTypeUI(){
   const t=document.getElementById('sf-type').value;
   document.getElementById('sf-interval-wrap').style.display = t==='interval'?'':'none';
   document.getElementById('sf-time-wrap').style.display     = t!=='interval'?'':'none';
+  document.getElementById('sf-timezone-wrap').style.display = t!=='interval'?'':'none';
   document.getElementById('sf-weekday-wrap').style.display  = t==='weekly'?'':'none';
+}
+// The names to choose from: the zone of this browser first, since the operator most likely wants that one.
+function fillTimeZones(){
+  const list=document.getElementById('sf-timezones');
+  if(list.innerHTML) return;
+  const names=[Intl.DateTimeFormat().resolvedOptions().timeZone,'UTC',...(Intl.supportedValuesOf?.('timeZone')||[])];
+  list.innerHTML=[...new Set(names)].filter(Boolean).map(name=>`<option value="${esc(name)}"></option>`).join('');
 }
 function showScheduleForm(){
   clearFieldErrors('sf');
@@ -2072,7 +2080,9 @@ function showScheduleForm(){
   document.getElementById('sf-interval-value').value='24';
   document.getElementById('sf-interval-unit').value='hours';
   document.getElementById('sf-time').value='02:00';
+  document.getElementById('sf-timezone').value='UTC';
   document.getElementById('sf-weekday').value='0';
+  fillTimeZones();
   updateScheduleTypeUI();
   document.getElementById('sf-name').focus();
 }
@@ -2091,7 +2101,9 @@ function editSchedule(sid){
   document.getElementById('sf-interval-value').value=s.interval_value||24;
   document.getElementById('sf-interval-unit').value=s.interval_unit||'hours';
   document.getElementById('sf-time').value=s.time_utc||'00:00';
+  document.getElementById('sf-timezone').value=s.timezone||'UTC';
   document.getElementById('sf-weekday').value=String(s.weekday||0);
+  fillTimeZones();
   updateScheduleTypeUI();
   document.getElementById('sf-name').focus();
 }
@@ -2110,6 +2122,7 @@ async function saveSchedule(){
     interval_value:  parseInt(document.getElementById('sf-interval-value').value)||24,
     interval_unit:   document.getElementById('sf-interval-unit').value,
     time_utc:        document.getElementById('sf-time').value,
+    timezone:        document.getElementById('sf-timezone').value.trim()||'UTC',
     weekday:         parseInt(document.getElementById('sf-weekday').value)||0,
   };
   const url=sid?`/api/schedules/${sid}`:'/api/schedules';

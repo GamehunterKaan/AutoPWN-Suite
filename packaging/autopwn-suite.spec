@@ -6,7 +6,7 @@ import os
 import re
 from pathlib import Path
 
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 root = Path(SPECPATH).parent  # noqa: F821 - SPECPATH is provided by PyInstaller
 package = root / "autopwn_suite"
@@ -32,10 +32,17 @@ for requirement in re.findall(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==", (root / "requi
     except Exception:  # noqa: BLE001 - requirement excluded by an environment marker on this platform
         pass
 
+# On Windows, stdlib zoneinfo loads IANA zone data dynamically from tzdata.
+hiddenimports = []
+if os.name == "nt":
+    datas += collect_data_files("tzdata")
+    hiddenimports.append("tzdata")
+
 analysis = Analysis(  # noqa: F821
     [str(root / "packaging" / "pyinstaller_entry.py")],
     pathex=[str(root)],
     datas=datas,
+    hiddenimports=hiddenimports,
     excludes=["tkinter", "pytest"],
 )
 

@@ -76,6 +76,7 @@ from functools import partial, wraps
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from autopwn_suite import i18n, update_checker
 from autopwn_suite.credential_files import (
@@ -127,6 +128,7 @@ _HOSTNAME_JOINERS = frozenset("\u00b7\u30fb\u200c\u200d")
 
 # The dashboard has no free-text Nmap options: it builds the arguments itself from the structured scan settings.
 _NMAP_OPTIONS_REFUSED = "Nmap options are not accepted; use the scan technique, ports and detection settings"
+_TIME_ZONE_UNKNOWN = "The time zone must be an IANA name that this machine knows, like Europe/Istanbul"
 # The scan techniques the Scan Technique list of the scan and profile forms offers; "" leaves the default.
 _SCAN_TECHNIQUES = ("", "-sS", "-sT", "-sA", "-sW", "-sM", "-sU", "-sN", "-sF", "-sX")
 # A port specification: port numbers (1-65535), ranges and comma lists. Nothing in it is whitespace or starts an option.
@@ -2136,14 +2138,32 @@ def _integer_option(value, field, minimum, maximum=None):
     return number
 
 
+class _TimeZoneUnknown(ValueError):
+    """A time zone that this machine has no data for."""
+
+
+def _time_zone(name):
+    """The time zone of an IANA name, or _TimeZoneUnknown. UTC needs no time zone data."""
+    if name == "UTC":
+        return timezone.utc
+    try:
+        return ZoneInfo(name)
+    except Exception:  # not a string, not a zone (KeyError, ValueError), or a directory of the data (OSError)
+        raise _TimeZoneUnknown(_TIME_ZONE_UNKNOWN) from None
+
+
 def _refusal(error: ValueError, generic: str) -> str:
     """Fixed text for a refused configuration; the error's own text is never sent."""
+    if isinstance(error, _TimeZoneUnknown):
+        return _TIME_ZONE_UNKNOWN
     return _NMAP_OPTIONS_REFUSED if isinstance(error, _OptionsRefused) else generic
 
 
 def _refusal_body(error: ValueError, generic: str, code: str) -> dict:
-    """JSON body for a refused configuration. The Nmap-options refusal has a code of its own: the dashboard shows its
-    own localized text for a code, and the generic one would hide what to change."""
+    """JSON body for a refused configuration. The refusals of Nmap options and of a time zone have codes of their own:
+    the dashboard shows its own localized text for a code, and the generic one would hide what to change."""
+    if isinstance(error, _TimeZoneUnknown):
+        code = "unknown_time_zone"
     return {"error": _refusal(error, generic), "code": "nmap_options_refused" if isinstance(error, _OptionsRefused) else code}
 
 
@@ -2199,10 +2219,10 @@ def _schedule_data(body, existing=None, profiles=None):
         if "nmap_flags" in record:
             _refuse_options(record["nmap_flags"])
     fields = ("name", "target", "profile_id", "enabled", "type", "interval_value",
-              "interval_unit", "time_utc", "weekday")
+              "interval_unit", "time_utc", "weekday", "timezone")
     result = {"name": "", "target": "", "profile_id": None, "enabled": True,
               "type": "interval", "interval_value": 24, "interval_unit": "hours",
-              "time_utc": "00:00", "weekday": 0, **(existing or {})}
+              "time_utc": "00:00", "weekday": 0, "timezone": "UTC", **(existing or {})}
     result.update({key: body[key] for key in fields if key in body})
     if not isinstance(result["name"], str):
         raise ValueError("'name' must be a string")
@@ -2225,7 +2245,8 @@ def _schedule_data(body, existing=None, profiles=None):
     result["interval_value"] = _integer_option(result["interval_value"], "interval_value", 1)
     result["weekday"] = _integer_option(result["weekday"], "weekday", 0, 6)
     if not isinstance(result["time_utc"], str) or not _re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", result["time_utc"]):
-        raise ValueError("'time_utc' must be a valid HH:MM UTC time")
+        raise ValueError("'time_utc' must be a valid HH:MM time")
+    _time_zone(result["timezone"])
     return result
 
 
@@ -2313,34 +2334,23 @@ def _should_fire(schedule: dict) -> bool:
         since = _counted_from(schedule, last)
         return since is None or (now - since).total_seconds() >= minutes * 60
 
-    elif stype == "daily":
-        # Fire once per day at the specified UTC time
-        fire_time = schedule.get("time_utc", "00:00")  # "HH:MM"
+    elif stype in ("daily", "weekly"):
+        # Fire once per day, or once per week on the weekday (0=Mon), at the time of the schedule's time zone
         try:
-            fh, fm = (int(x) for x in fire_time.split(":"))
-            slot = now.replace(hour=fh, minute=fm, second=0, microsecond=0)
+            fh, fm = (int(x) for x in schedule.get("time_utc", "00:00").split(":"))  # "HH:MM"
+            fire_day = _integer_option(schedule.get("weekday", 0), "weekday", 0, 6) if stype == "weekly" else None
+            local = now.astimezone(_time_zone(schedule.get("timezone", "UTC")))
+            slot = local.replace(hour=fh, minute=fm, second=0, microsecond=0, fold=0)
+            if fire_day is not None:
+                slot -= timedelta(days=(local.weekday() - fire_day) % 7)
+            # The days are counted on the local calendar and the moments compared in UTC, so the change to or from
+            # daylight saving time neither moves the slot nor runs it twice.
+            due = slot.astimezone(timezone.utc)
+            if due > now:
+                due = (slot - timedelta(days=1 if fire_day is None else 7)).astimezone(timezone.utc)
         except Exception:
             return False
-        if slot > now:
-            slot -= timedelta(days=1)
-        return _slot_due(schedule, last, slot, now)
-
-    elif stype == "weekly":
-        # Fire once per week on the specified weekday (0=Mon) and UTC time
-        try:
-            fire_day = _integer_option(schedule.get("weekday", 0), "weekday", 0, 6)
-        except ValueError:
-            return False
-        fire_time = schedule.get("time_utc", "00:00")
-        try:
-            fh, fm = (int(x) for x in fire_time.split(":"))
-            slot = now.replace(hour=fh, minute=fm, second=0, microsecond=0)
-        except Exception:
-            return False
-        slot -= timedelta(days=(now.weekday() - fire_day) % 7)
-        if slot > now:
-            slot -= timedelta(days=7)
-        return _slot_due(schedule, last, slot, now)
+        return _slot_due(schedule, last, due, now)
 
     return False
 
@@ -3172,9 +3182,9 @@ def _build_app(static_dir: Path, *, account_path=None, bind_host="") -> "Flask":
                     if s["profile_id"] not in _profiles:
                         return jsonify({"error": "Profile not found", "code": "profile_not_found"}), 400
                     s["language"] = i18n.current()
-                old = _schedules[sid]
+                old = {"timezone": "UTC", **_schedules[sid]}  # one saved before there was a choice means UTC
                 if s["enabled"] is True and (old.get("enabled", True) is not True or any(
-                        old.get(key) != s.get(key) for key in ("type", "time_utc", "weekday", "interval_value", "interval_unit"))):
+                        old.get(key) != s.get(key) for key in ("type", "time_utc", "weekday", "timezone", "interval_value", "interval_unit"))):
                     # A slot that passed before this change is not owed a catch-up run (see _slot_due), and an
                     # interval starts anew.
                     s["armed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

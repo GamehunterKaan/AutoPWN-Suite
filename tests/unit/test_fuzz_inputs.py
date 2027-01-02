@@ -527,6 +527,7 @@ def test_schedule_time_fields_never_raise_in_the_scheduler_check(web_ui):
         schedule = {"id": rng.choice(["s1", "s1", "s1", "", None, 5]), "enabled": rng.choice([True, True, False, 1, None]),
                     "type": rng.choice(["interval", "daily", "weekly", "custom", None, 7]),
                     "time_utc": rng.choice(["02:00", "25:99", "2:5", "", "٣:٠٠", "9" * 30 + ":00", random_value(rng)]),
+                    "timezone": rng.choice(["UTC", "Europe/Istanbul", "Europe", "../UTC", random_value(rng)]),
                     "weekday": rng.choice([0, 6, 7, -1, "1", True, random_value(rng)]),
                     "interval_unit": rng.choice(["minutes", "hours", "days", "weeks", None]),
                     "interval_value": rng.choice([1, 0, -1, 2**63, "5", True, random_value(rng)]),

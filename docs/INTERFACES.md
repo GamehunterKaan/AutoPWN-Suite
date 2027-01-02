@@ -293,11 +293,14 @@ valid = hmac.compare_digest(signature, f"sha256={expected}") and abs(time.time()
 Without a secret there are no such headers. Slack and Teams do not check them.
 
 Schedule keys are `name,target,profile_id,enabled,type,interval_value,
-interval_unit,time_utc,weekday`. Types are `interval`, `daily`, `weekly`;
+interval_unit,time_utc,weekday,timezone`. Types are `interval`, `daily`, `weekly`;
 interval units are minutes/hours/days, with a positive value; time is `HH:MM`
-UTC and weekday is 0–6 (Monday–Sunday). Saved records add `id,created_at,last_run`,
+and weekday is 0–6 (Monday–Sunday), both in `timezone`, an IANA name such as `Europe/Istanbul`. It is `UTC` when
+absent, so older records keep their time. The time stays the same on the clock through daylight saving time; one that a
+change to it skips runs as much later, and one that occurs twice runs the first time only. Names other than `UTC` need
+the time zone data of the system, or on Windows the `tzdata` package. Saved records add `id,created_at,last_run`,
 `language` (`en`, `tr` or null: that of the dashboard that last saved it; a value in a request is ignored)
-and, once a schedule has been enabled again or had its type, time, weekday or interval
+and, once a schedule has been enabled again or had its type, time, time zone, weekday or interval
 changed, `armed_at` (set by the dashboard; a value in a request is ignored).
 Schedules use the selected profile when firing and must satisfy offline policy: in
 offline mode a due schedule whose profile has web checks, or searches for CVEs while
