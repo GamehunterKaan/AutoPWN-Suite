@@ -4,15 +4,17 @@
 
 import codecs
 import errno
+import os
 import re
 import select
 import socket
 import ssl
 import threading
 import time
+from functools import lru_cache
 
 import requests
-from requests.adapters import HTTPAdapter
+from requests.adapters import DEFAULT_CA_BUNDLE_PATH, HTTPAdapter
 from requests.auth import AuthBase
 from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
@@ -100,41 +102,69 @@ class _RequestDeadline:
     def __enter__(self):
         self.check()
         self.watcher.start()
+        _current.deadline = self
         return self
 
     def __exit__(self, *_):
+        _current.deadline = None
         self.done.set()
         self.watcher.join()
         for connection in self.sockets:
             connection.close()
 
 
+# The request that this thread runs. TLS contexts are shared between requests, so a handshake finds its deadline here.
+_current = threading.local()
+
+
+class _DeadlineTLS(ssl.SSLContext):
+    def wrap_socket(self, sock, **kwargs):
+        deadline = _current.deadline
+        handshake = kwargs.pop("do_handshake_on_connect", True)
+        secure = super().wrap_socket(sock, do_handshake_on_connect=False, **kwargs)
+        try:
+            if handshake:
+                timeout = secure.gettimeout()
+                secure.setblocking(False)
+                while True:
+                    deadline.check()
+                    try:
+                        secure.do_handshake()
+                        break
+                    except ssl.SSLWantReadError:
+                        _wait(secure, False)
+                    except ssl.SSLWantWriteError:
+                        _wait(secure, True)
+                secure.settimeout(timeout)
+            return secure
+        except BaseException:
+            secure.close()
+            raise
+
+
+def _tls_context():
+    context = _DeadlineTLS(ssl.PROTOCOL_TLS_CLIENT)
+    # urllib3 applies cert_reqs and performs hostname matching. Preserve
+    # Requests' CA/cert parameters while making only the handshake pollable.
+    context.check_hostname = False
+    context.hostname_checks_common_name = False
+    return context
+
+
+@lru_cache(maxsize=4)
+def _verifying_context(location, _stamp):
+    """A context that trusts the CAs at this location. Reading a whole CA bundle takes far longer than a request, so
+    verified requests share the context until the file changes. Unverified ones never get this context."""
+    context = _tls_context()
+    if os.path.isdir(location):
+        context.load_verify_locations(capath=location)
+    else:
+        context.load_verify_locations(cafile=location)
+    return context
+
+
 class _DeadlineAdapter(HTTPAdapter):
     def __init__(self, deadline):
-        class DeadlineTLS(ssl.SSLContext):
-            def wrap_socket(self, sock, **kwargs):
-                handshake = kwargs.pop("do_handshake_on_connect", True)
-                secure = super().wrap_socket(sock, do_handshake_on_connect=False, **kwargs)
-                try:
-                    if handshake:
-                        timeout = secure.gettimeout()
-                        secure.setblocking(False)
-                        while True:
-                            deadline.check()
-                            try:
-                                secure.do_handshake()
-                                break
-                            except ssl.SSLWantReadError:
-                                _wait(secure, False)
-                            except ssl.SSLWantWriteError:
-                                _wait(secure, True)
-                        secure.settimeout(timeout)
-                    return secure
-                except BaseException:
-                    secure.close()
-                    raise
-
-        self.tls_context_class = DeadlineTLS
         # Pool classes are instance-local: unrelated HTTP clients are untouched.
         class TrackedConnection:
             def _new_conn(self):
@@ -199,13 +229,21 @@ class _DeadlineAdapter(HTTPAdapter):
     def build_connection_pool_key_attributes(self, request, verify, cert=None):
         host, pool = super().build_connection_pool_key_attributes(request, verify, cert)
         if host["scheme"] == "https":
-            context = self.tls_context_class(ssl.PROTOCOL_TLS_CLIENT)
-            # urllib3 applies cert_reqs and performs hostname matching. Preserve
-            # Requests' CA/cert parameters while making only the handshake pollable.
-            context.check_hostname = False
-            context.hostname_checks_common_name = False
-            pool["ssl_context"] = context
+            location = DEFAULT_CA_BUNDLE_PATH if verify is True else verify
+            if location and cert is None and os.path.exists(location):
+                found = os.stat(location)
+                try:
+                    pool["ssl_context"] = _verifying_context(location, (found.st_mtime_ns, found.st_size))
+                except OSError as error:
+                    raise requests.exceptions.SSLError(error, request=request) from error
+            else:
+                pool["ssl_context"] = _tls_context()
         return host, pool
+
+    def cert_verify(self, conn, url, verify, cert):
+        super().cert_verify(conn, url, verify, cert)  # checks the paths and sets cert_reqs
+        if verify and cert is None:
+            conn.ca_certs = conn.ca_cert_dir = None  # already in the context: urllib3 would read them again
 
     def proxy_manager_for(self, proxy, **kwargs):
         manager = super().proxy_manager_for(proxy, **kwargs)

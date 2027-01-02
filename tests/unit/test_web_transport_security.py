@@ -132,6 +132,58 @@ def test_deadline_interrupts_partial_http_reads_and_releases_watchdog(diagnostic
         assert response.raw.headers.getlist("Set-Cookie") == ["secret=value"]
 
 
+def test_verified_requests_read_the_ca_file_once(diagnostic_server, local_certificate, tmp_path):
+    other, real_load, loads = tmp_path / "other.pem", ssl.SSLContext.load_verify_locations, []
+
+    def counted(context, *args, **kwargs):
+        loads.append(args or kwargs)
+        return real_load(context, *args, **kwargs)
+
+    with diagnostic_server(tls=True) as (url, _, _), patch.object(ssl.SSLContext, "load_verify_locations", counted):
+        url = url.replace("127.0.0.1", "localhost")
+        for _ in range(3):
+            assert read_response(requests.get, url, verify=str(local_certificate[0])).text == "safe"
+        assert len(loads) == 1
+        # An unverified request, or another CA file, does not get what is kept for the first one.
+        assert read_response(requests.get, url, verify=False).text == "safe"
+        with pytest.raises(requests.exceptions.SSLError):
+            read_response(requests.get, url)
+        with pytest.raises(requests.exceptions.SSLError):  # signed by a known CA, but for another name
+            read_response(requests.get, url.replace("localhost", "127.0.0.1"), verify=str(local_certificate[0]))
+        # A CA file that changed is read again.
+        other.write_bytes(local_certificate[0].read_bytes())
+        assert read_response(requests.get, url, verify=str(other)).text == "safe"
+        other.write_text("no certificate", encoding="utf-8")
+        with pytest.raises(requests.exceptions.SSLError):
+            read_response(requests.get, url, verify=str(other))
+
+
+def test_requests_that_share_the_ca_store_keep_their_own_deadline(diagnostic_server, local_certificate):
+    ca, elapsed, real_getaddrinfo = str(local_certificate[0]), [], socket.getaddrinfo
+
+    def ipv4_localhost(host, port, *args, **kwargs):
+        return real_getaddrinfo("127.0.0.1" if host == "localhost" else host, port, *args, **kwargs)
+
+    def stalled(url):
+        started = time.monotonic()
+        with pytest.raises(requests.Timeout):
+            read_response(requests.get, url, timeout=.6, verify=ca)
+        elapsed.append(time.monotonic() - started)
+
+    with (
+        patch.object(socket, "getaddrinfo", ipv4_localhost),
+        diagnostic_server("tls_stall", tls=True) as (slow, received, _),
+        diagnostic_server(tls=True) as (url, _, _),
+    ):
+        worker = threading.Thread(target=stalled, args=(slow.replace("127.0.0.1", "localhost"),))
+        worker.start()
+        assert received.wait(2)
+        for _ in range(3):  # each ends its own deadline while the other handshake waits
+            assert read_response(requests.get, url.replace("127.0.0.1", "localhost"), timeout=5, verify=ca).text == "safe"
+        worker.join(5)
+    assert len(elapsed) == 1 and .4 <= elapsed[0] < 1.8
+
+
 @pytest.mark.parametrize("mode", ["headers", "body", "chunk_size", "trailer", "tls_stall"])
 def test_scan_stop_interrupts_socket_and_propagates_cancellation(diagnostic_server, mode):
     stop = threading.Event()
