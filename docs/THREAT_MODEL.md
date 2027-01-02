@@ -118,7 +118,9 @@ Since v2.6.1 the dashboard authenticates its own clients
 `before_request` handler, except the login page and its assets and the sign-in
 endpoint. Sessions are server-side, revocable and last 8 hours; the cookie is
 `HttpOnly` and `SameSite=Strict`, non-GET requests need a per-session CSRF token,
-and a mismatched `Origin` is rejected. Clients that are not loopback must use
+and a mismatched `Origin` is rejected. A `Host` name that is neither `localhost`, the `--web-host` name nor listed in
+`AUTOPWN_WEB_ALLOWED_HOSTS` is refused before anything else, against DNS rebinding; IP addresses pass, and a
+proxy setup (`AUTOPWN_WEB_SECURE_COOKIE=1`) without a list accepts every name. Clients that are not loopback must use
 HTTPS (or the operator sets `AUTOPWN_WEB_SECURE_COOKIE=1` behind a
 TLS-terminating proxy); providing that HTTPS and network restriction remains an
 operator obligation. A request relayed by a reverse proxy on the same host

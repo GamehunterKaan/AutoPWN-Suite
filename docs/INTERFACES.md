@@ -119,7 +119,10 @@ from a Docker bridge network (even `-p 127.0.0.1:8080:8080`) reaches the dashboa
 the bridge gateway, which is not loopback, so plain-HTTP sign-in there needs host
 networking with `AUTOPWN_WEB_HOST=127.0.0.1` (as `docker-compose.yml` uses). With
 `AUTOPWN_WEB_SECURE_COOKIE=1` the `Origin` check expects `https` and the request's
-`Host`, so the proxy must keep `Host` and the browser must reach it over HTTPS. Unauthenticated API requests get 401, and an unreadable account
+`Host`, so the proxy must keep `Host` and the browser must reach it over HTTPS. A `Host` other than
+`localhost`, an IP address, the `--web-host` name or a name in `AUTOPWN_WEB_ALLOWED_HOSTS` gets 403
+(`host_not_allowed`) on every route, the sign-in page included; with `AUTOPWN_WEB_SECURE_COOKIE=1` and no list,
+every name is accepted. Unauthenticated API requests get 401, and an unreadable account
 file gets 503. The account is one shared administrator, so any signed-in
 client still has the full API authority below.
 POST/PUT inputs use `Content-Type: application/json` and JSON objects. Responses
@@ -327,7 +330,8 @@ started, with the class of the exception.
   `--apply-update` and the dashboard's update check and apply; default `GamehunterKaan/AutoPWN-Suite`), `AUTOPWN_LANG` (`en` or `tr`, the interface
   language when `--lang` is not given), and (since v2.6.1)
   `AUTOPWN_WEB_SECURE_COOKIE=1` for a
-  TLS-terminating proxy plus `AUTOPWN_NIST_API_KEY_FILE`,
+  TLS-terminating proxy, `AUTOPWN_WEB_ALLOWED_HOSTS` (the host names the dashboard answers to,
+  comma-separated, without scheme or port; an invalid name stops the start) plus `AUTOPWN_NIST_API_KEY_FILE`,
   `AUTOPWN_SMTP_PASSWORD_FILE`, `AUTOPWN_WEBHOOK_URL_FILE` and `AUTOPWN_WEBHOOK_SECRET_FILE`, each naming a
   one-line UTF-8 file of at most 4096 bytes. See [Secrets](SECRETS.md).
   `--vuln-db` selects an explicit database separately. INI configuration sections

@@ -14,6 +14,11 @@ autopwn-suite --web --web-host 0.0.0.0 --web-port 3000
 
 Listening beyond localhost exposes the sign-in page to the network. Remote clients must then use HTTPS (terminate TLS in a reverse proxy that passes the `Host` header through, e.g. nginx `proxy_set_header Host $http_host;`, which keeps a non-default port, set `AUTOPWN_WEB_SECURE_COOKIE=1`, and firewall the service). Inside containers, `-p 127.0.0.1:8080:8080` keeps the published port off the network, but a port published from Docker's bridge network reaches the dashboard from the bridge gateway, which is not loopback, so sign-in over plain HTTP is refused. For plain-HTTP sign-in on the Docker host use host networking with `AUTOPWN_WEB_HOST=127.0.0.1` (as `docker-compose.yml` does); otherwise put a TLS reverse proxy that keeps the `Host` header in front and set `AUTOPWN_WEB_SECURE_COOKIE=1`.
 
+The dashboard answers only requests for `localhost`, an IP address, the `--web-host` name, or a name listed in
+`AUTOPWN_WEB_ALLOWED_HOSTS` (comma-separated, without scheme or port, e.g. `AUTOPWN_WEB_ALLOWED_HOSTS=autopwn.example.com`),
+so that a web page cannot reach it through a name of its own (DNS rebinding). Behind a proxy
+(`AUTOPWN_WEB_SECURE_COOKIE=1`) every name is accepted until you list the ones your proxy serves; list them.
+
 ![The Active scans tab while a network scan runs: its hosts in the middle, the selected host on the right](https://raw.githubusercontent.com/GamehunterKaan/AutoPWN-Suite/main/images/screenshots/scan-running.png)
 
 ## Signing in
