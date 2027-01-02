@@ -19,6 +19,11 @@ declared in `requirements.txt` and `[project]` in
 Use Poetry **2.5.1**, the version declared in the manifest and CI, for lock updates.
 Poetry installs locked versions; pip's requirements installation resolves versions
 within declared constraints and is not an identical locked environment.
+`tzdata` (Apache-2.0, no transitive dependencies) is declared for Windows only
+(`sys_platform == "win32"`) so Python's `zoneinfo` can resolve IANA time zones
+for scheduled scans where the operating system does not ship a zoneinfo database;
+the Windows standalone binary bundles its data files through
+`packaging/autopwn-suite.spec`.
 
 Nmap is a separately installed executable. Obtain it from the OS package manager
 or [Nmap's official distribution](https://nmap.org/download.html) and put it on

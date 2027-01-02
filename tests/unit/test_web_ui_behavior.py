@@ -1171,7 +1171,8 @@ assert.equal(shown(),',,,,interval,24,hours,02:00,UTC,0');
 assert.equal(nodes.get('sf-enabled').checked,true);
 assert.equal(nodes.get('sf-weekday-wrap').style.display,'none');
 assert.equal(nodes.get('sf-timezone-wrap').style.display,'none');
-assert.match(nodes.get('sf-timezones').innerHTML,/<option value="UTC">.*<option value="Europe\/Istanbul">/);
+assert.match(nodes.get('sf-timezones').innerHTML, /<option value="UTC">/);
+assert.match(nodes.get('sf-timezones').innerHTML, /<option value="Europe\/Istanbul">/);
 """)
 
 

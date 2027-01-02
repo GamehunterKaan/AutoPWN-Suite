@@ -11,3 +11,5 @@ werkzeug>=3.1.9,<4.0.0
 # Verifies the Sigstore bundle on a release manifest, so a self-update only installs an attested build.
 sigstore>=4.5.1,<5.0.0
 cryptography>=50.0.0
+# IANA time-zone database for stdlib zoneinfo on Windows (Linux and macOS ship system zoneinfo).
+tzdata; sys_platform == "win32"
