@@ -99,6 +99,7 @@ class AccountStore:
     def __init__(self, path):
         self.path = Path(path)
         self.lock = threading.RLock()
+        self._revision = None
 
     @contextmanager
     def transaction(self):
@@ -144,6 +145,20 @@ class AccountStore:
         except (OSError, ValueError, UnicodeError, RecursionError):
             raise AccountUnavailable(ACCOUNT_UNAVAILABLE) from None
 
+    def revision(self):
+        """The revision in the file, which is read again only when it was replaced or changed. A reset by another
+        process replaces the file, so it still ends every session at the next check."""
+        try:
+            found = self.path.stat()
+        except OSError:
+            raise AccountUnavailable(ACCOUNT_UNAVAILABLE) from None
+        # Taken before the read: if the file changes in between, the next check reads it again.
+        stamp = (found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+        known = self._revision
+        if known is None or known[0] != stamp:
+            known = self._revision = (stamp, self.load()["revision"])
+        return known[1]
+
     def _save(self, username, encoded):
         data = {"username": username, "password_hash": encoded, "revision": secrets.token_hex(16)}
         temporary = self.path.with_name(f".{self.path.name}.{secrets.token_hex(16)}.tmp")
@@ -154,7 +169,7 @@ class AccountStore:
                 output.flush()
                 os.fsync(output.fileno())
             # On Windows, replacing a file that another process has open fails with PermissionError until
-            # it is closed, and the running dashboard opens this one on every request, so retry briefly.
+            # it is closed, and the running dashboard reads this one now and then, so retry briefly.
             for attempt in range(20):
                 try:
                     os.replace(temporary, self.path)
@@ -258,7 +273,7 @@ class DashboardAuth:
             entry = self.sessions.get(key)
         if not entry:
             return None
-        if entry.expires <= time.monotonic() or entry.revision != self.store.load()["revision"]:
+        if entry.expires <= time.monotonic() or entry.revision != self.store.revision():
             self.revoke(token)
             return None
         return entry
