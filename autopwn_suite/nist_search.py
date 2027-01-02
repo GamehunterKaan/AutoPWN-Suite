@@ -274,6 +274,22 @@ _REDIRECTS = (301, 302, 303, 307, 308)
 _RETRY_LIMIT = 30  # Seconds; the NVD counts requests over 30 seconds, and a scan checks Stop only between lookups.
 
 
+# The NVD accepts 5 requests in 30 seconds from an address without an API key, and 50 with one. All scans of the
+# process share that, so their requests start at least this many seconds apart.
+_REQUEST_INTERVAL = {False: 8, True: 0.7}
+_last_request = {}  # Whether it has a key -> when the latest request starts, which can be in the future
+_request_lock = Lock()
+
+
+def _wait_for_turn(pause, keyed):
+    """Sleep for `pause` seconds, or longer when other scans have already taken the next turns."""
+    with _request_lock:
+        now = monotonic()
+        turn = max(now + pause, _last_request.get(keyed, float("-inf")) + _REQUEST_INTERVAL[keyed])
+        _last_request[keyed] = turn
+    sleep(turn - now)
+
+
 def _retry_delay(response, attempt, pause) -> int:
     """Seconds to wait before the next try: what a rate-limit answer (429 or 403) asks for in Retry-After, when
     that is a whole number of seconds, otherwise a pause that doubles with each try; never more than _RETRY_LIMIT."""
@@ -319,7 +335,7 @@ def _query(parameters, keyword, cache_key, log, apiKey, strict, force_refresh) -
         for tries in range(3):
             response = None
             try:
-                sleep(sleep_time)
+                _wait_for_turn(sleep_time, bool(apiKey))
                 # Rejected CVEs are left out. A redirect is not followed: it would carry the apiKey header to
                 # whatever host the Location names.
                 response = get(url, params={**parameters, "noRejected": ""}, headers=headers, timeout=20,
