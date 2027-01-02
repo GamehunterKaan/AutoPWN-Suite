@@ -8,13 +8,13 @@
 #    generated from poetry.lock and carries artifact hashes (--require-hashes).
 #  * Pass --build-arg SOURCE_DATE_EPOCH=<unix time> together with BuildKit's
 #    rewrite-timestamp output option to make layer timestamps deterministic.
-# Pins updated: 2026-12-29
+# Pins updated: 2027-01-02
 ARG BASE_IMAGE=python:3.13-alpine3.25@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
 FROM ${BASE_IMAGE}
 
 # Every package of the image: the base image's own ones, which it can have in older versions with known vulnerabilities,
 # Nmap and what Nmap needs. Alpine keeps only the newest version, so the build fails once one is replaced, until a refresh.
-ARG ALPINE_PACKAGES="alpine-baselayout=3.8.0-r0 alpine-baselayout-data=3.8.0-r0 alpine-keys=2.6-r0 alpine-release=3.25.1-r0 apk-tools=3.0.15-r0 busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ca-certificates=20261020-r0 ca-certificates-bundle=20261020-r0 gdbm=1.26-r0 libapk=3.0.15-r0 libbz2=1.0.8-r6 libcrypto3=3.5.10-r0 libffi=3.8.3-r0 libgcc=15.2.0-r9 libncursesw=6.6_p20261114-r0 libpanelw=6.6_p20261114-r0 libpcap=1.11.1-r0 libssh2=1.11.1-r4 libssl3=3.5.10-r0 libstdc++=15.2.0-r9 libuuid=2.42.4-r3 lua5.4-libs=5.4.9-r0 musl=1.2.6-r7 musl-utils=1.2.6-r7 ncurses-terminfo-base=6.6_p20261114-r0 nmap=7.992-r0 nmap-nselibs=7.992-r0 nmap-scripts=7.992-r0 readline=8.3.3-r1 scanelf=1.3.11-r0 sqlite-libs=3.54.1-r1 ssl_client=1.38.0-r13 tzdata=2026f-r0 xz-libs=5.8.5-r0 zlib=1.4-r0"
+ARG ALPINE_PACKAGES="alpine-baselayout=3.8.0-r0 alpine-baselayout-data=3.8.0-r0 alpine-keys=2.6-r0 alpine-release=3.25.1-r0 apk-tools=3.0.15-r0 busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ca-certificates=20261020-r0 ca-certificates-bundle=20261020-r0 gdbm=1.26-r0 libapk=3.0.15-r0 libbz2=1.0.8-r6 libcrypto3=3.5.10-r0 libffi=3.8.3-r0 libgcc=15.2.0-r9 libncursesw=6.6_p20261114-r0 libpanelw=6.6_p20261114-r0 libpcap=1.11.1-r0 libssh2=1.11.1-r4 libssl3=3.5.10-r0 libstdc++=15.2.0-r9 libuuid=2.42.4-r3 lua5.4-libs=5.4.9-r0 musl=1.2.6-r9 musl-utils=1.2.6-r9 ncurses-terminfo-base=6.6_p20261114-r0 nmap=7.992-r0 nmap-nselibs=7.992-r0 nmap-scripts=7.992-r0 readline=8.3.3-r1 scanelf=1.3.11-r0 sqlite-libs=3.54.1-r2 ssl_client=1.38.0-r13 tzdata=2026f-r0 xz-libs=5.8.5-r0 zlib=1.4-r0"
 # Intentionally has no default: BuildKit uses it for rewrite-timestamp, and an
 # unset value is simply absent from the build environment.
 ARG SOURCE_DATE_EPOCH
