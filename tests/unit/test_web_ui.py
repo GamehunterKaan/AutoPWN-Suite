@@ -2769,6 +2769,26 @@ def test_a_later_port_scan_without_open_ports_still_replaces_the_old_ports(clien
     assert "latest_attempt" not in host
 
 
+def test_the_host_list_copies_one_record_per_address(client, wu):
+    for number in range(5):
+        job = wu.ScanJob(f"scan{number}", "10.0.0.0/30", {})
+        job.started_at = f"2026-01-0{number + 1}T00:00:00Z"
+        for last in (1, 2):
+            job.get_or_create_host(f"10.0.0.{last}").update(ports=[{"port": 443}], observed_at=job.started_at)
+        wu._register_scan(job)
+    failed = wu.ScanJob("failed", "10.0.0.2", {})
+    failed.started_at = "2026-01-09T00:00:00Z"
+    failed.get_or_create_host("10.0.0.2")["scan_status"] = "error"
+    wu._register_scan(failed)
+
+    with patch.object(wu, "deepcopy", side_effect=wu.deepcopy) as copies:
+        hosts = client.get("/api/hosts").get_json()
+
+    assert [(host["ip"], host["scan_id"]) for host in hosts] == [("10.0.0.1", "scan4"), ("10.0.0.2", "scan4")]
+    assert hosts[1]["latest_attempt"] == {"scan_id": "failed", "scan_status": "error", "lookup_status": "not_run"}
+    assert sorted(call.args[0]["ip"] for call in copies.call_args_list) == ["10.0.0.1", "10.0.0.2"]
+
+
 def test_hostname_or_range_scan_records_actual_ips(wu):
     nm = Mock()
     nm.all_hosts.return_value = ["10.0.0.1", "10.0.0.2"]
