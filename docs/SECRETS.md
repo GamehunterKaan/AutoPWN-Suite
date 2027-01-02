@@ -55,7 +55,12 @@ quarterly, on role changes, and immediately after a suspected compromise.
   `AUTOPWN_WEBHOOK_URL_FILE` each name a file holding exactly one non-empty
   UTF-8 line of at most 4096 bytes (a leading byte order mark and the line ending
   are not part of the secret). The CLI and dashboard read them at use time,
-  so a rotated secret takes effect without a restart. The dashboard overlays them
+  so a rotated secret takes effect without a restart. A `-c` or daemon configuration names such files
+  with `apikey_file` (`[AUTOPWN]`), `email_password_file` and `webhook_file` (`[REPORT]`) instead of
+  holding the secret; they are read when the program starts, so restart the daemon after a rotation.
+  The daemon reads them as root: keep each file, and its directory, owned and writable by root only. The
+  `--create-config` and `--daemon-install` wizards take `file:PATH` in place of a secret and store
+  the path. `--daemon-uninstall` leaves these files in place. The dashboard overlays the variables
   on the stored settings and never writes them into `web_ui_settings.json`, but a
   value an operator also typed into settings stays stored in plaintext. Keep each
   file owner-only (mode `0600`, or a mounted container secret); the application
