@@ -121,10 +121,10 @@ you run the command from.
 
 ## Credential files
 
-NVD API keys, SMTP passwords and webhook URLs can be kept in their own files instead of command-line arguments,
+NVD API keys, SMTP passwords, webhook URLs and the webhook signing secret can be kept in their own files instead of command-line arguments,
 configuration or the dashboard settings file. Point the matching variable at a one-line, owner-readable file
-(Docker and Kubernetes secrets work directly): `AUTOPWN_NIST_API_KEY_FILE`, `AUTOPWN_SMTP_PASSWORD_FILE` and
-`AUTOPWN_WEBHOOK_URL_FILE`. Files are re-read when used, so a credential can be replaced without restarting or
+(Docker and Kubernetes secrets work directly): `AUTOPWN_NIST_API_KEY_FILE`, `AUTOPWN_SMTP_PASSWORD_FILE`,
+`AUTOPWN_WEBHOOK_URL_FILE` and `AUTOPWN_WEBHOOK_SECRET_FILE` (dashboard only). Files are re-read when used, so a credential can be replaced without restarting or
 editing configuration; values from files are never written to the dashboard settings.
 
 ## Google Cloud Shell

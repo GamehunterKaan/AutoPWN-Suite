@@ -40,7 +40,7 @@ quarterly, on role changes, and immediately after a suspected compromise.
   configuration or credential-bearing scan evidence. Secret scanning and push
   protection are enabled on the authoritative repository. Do not bypass an alert
   for a genuine credential. Exclude local secrets from Docker build contexts.
-- Runtime NVD keys, SMTP passwords and webhook URLs are operator-owned secrets.
+- Runtime NVD keys, SMTP passwords, webhook URLs and webhook signing secrets are operator-owned secrets.
   The current dashboard stores values entered in its settings page in
   **unencrypted** `web_ui_settings.json` (and, when that file cannot be loaded, in an
   owner-only (mode `0600` on POSIX) copy `web_ui_settings.json.corrupt-<UTC timestamp>` beside it, which the
@@ -51,8 +51,8 @@ quarterly, on role changes, and immediately after a suspected compromise.
   replacing, not rewriting, a copy that an earlier release left readable (Windows has no POSIX
   modes) and `--daemon-uninstall` deletes that installed copy; a configuration file or `api.txt` you write yourself keeps whatever mode
   you give it. Since v2.6.1, credential files are supported:
-  `AUTOPWN_NIST_API_KEY_FILE`, `AUTOPWN_SMTP_PASSWORD_FILE` and
-  `AUTOPWN_WEBHOOK_URL_FILE` each name a file holding exactly one non-empty
+  `AUTOPWN_NIST_API_KEY_FILE`, `AUTOPWN_SMTP_PASSWORD_FILE`,
+  `AUTOPWN_WEBHOOK_URL_FILE` and, for the dashboard, `AUTOPWN_WEBHOOK_SECRET_FILE` each name a file holding exactly one non-empty
   UTF-8 line of at most 4096 bytes (a leading byte order mark and the line ending
   are not part of the secret). The CLI and dashboard read them at use time,
   so a rotated secret takes effect without a restart. A `-c` or daemon configuration names such files
