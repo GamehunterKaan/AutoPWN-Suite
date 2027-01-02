@@ -50,6 +50,7 @@ import errno
 import gettext
 import html as _html
 import io
+import ipaddress
 import json
 import logging
 import math
@@ -59,8 +60,10 @@ import shutil
 import smtplib
 import ssl
 import stat
+import string
 import threading
 import time
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from copy import deepcopy
@@ -71,6 +74,7 @@ from email.mime.text import MIMEText
 from functools import partial, wraps
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from autopwn_suite import i18n, update_checker
 from autopwn_suite.credential_files import (
@@ -113,6 +117,11 @@ import re as _re
 _TARGET_RE = _re.compile(r'^[a-zA-Z0-9\.\-\:\/\, ]+$')
 # Shell metacharacters that must never appear in nmap arguments
 _SHELL_DANGEROUS = set(';|&`$(){}[]<>!\n\r\\\'\"~')
+
+# What a hostname of a website-only target can have: these, and beyond ASCII letters, marks, digits and the signs that
+# international names allow between letters.
+_HOSTNAME_ASCII = frozenset(string.ascii_letters + string.digits + "-_")
+_HOSTNAME_JOINERS = frozenset("\u00b7\u30fb\u200c\u200d")
 
 # The dashboard has no free-text Nmap options: it builds the arguments itself from the structured scan settings.
 _NMAP_OPTIONS_REFUSED = "Nmap options are not accepted; use the scan technique, ports and detection settings"
@@ -162,6 +171,21 @@ def _checked_ports(ports: str) -> str:
     return ports
 
 
+def _is_web_hostname(name: str) -> bool:
+    """Whether a name consists of what a hostname or IP address can have. Underscores and the letters, marks and digits
+    of every script are in use; other signs, and a dash at the start, are typing errors."""
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        pass
+    labels = name.removesuffix(".").split(".")
+    return not name.startswith("-") and all(labels) and all(
+        character in _HOSTNAME_ASCII if character.isascii()
+        else character in _HOSTNAME_JOINERS or unicodedata.category(character)[0] in "LMN"
+        for label in labels for character in label)
+
+
 def _validate_job_target(target, config):
     if config.get("scan_web") and not config.get("scan_ports", True):
         from autopwn_suite.web.webvuln import target_urls
@@ -170,8 +194,10 @@ def _validate_job_target(target, config):
         if any(character in target for character in "\r\n\t ") or ("://" not in target and any(character in target for character in "/,")):
             return "Web-only scans require one hostname or HTTP(S) URL"
         try:
-            target_urls(target)
+            hostname = urlsplit(target_urls(target)[0]).hostname
         except ValueError:
+            return "Invalid HTTP(S) target"
+        if not _is_web_hostname(hostname):
             return "Invalid HTTP(S) target"
         return None
     if isinstance(target, str) and "://" in target:

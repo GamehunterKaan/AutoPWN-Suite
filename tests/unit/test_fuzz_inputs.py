@@ -288,6 +288,31 @@ def test_target_allowlist_never_raises_and_rejects_shell_syntax_and_option_looki
         assert isinstance(web_ui.module._validate_target(value), str)
 
 
+def test_website_target_check_never_raises_and_only_accepts_hostname_characters(web_ui):
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    def check(target):
+        return web_ui.module._validate_job_target(target, {"scan_web": True, "scan_ports": False})
+    rng = random.Random(SEED + 17)
+    alphabet = string.ascii_letters + string.digits + "...---__" + string.punctuation + " \t\x00\x7f\xe9\xdf\u0928\u093f\u4e2d\u202e\u20ac"
+    accepted = 0
+    for _ in range(4000):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 8)))
+        for target in (text, f"https://{text}/a?b=c;d|e", f"http://a{text}b:8080/"):
+            verdict = check(target)
+            assert verdict is None or isinstance(verdict, str)
+            if verdict is None:
+                accepted += 1
+                name = urlsplit(target if "://" in target else f"http://{target}/").hostname
+                if name is None or ":" in name:
+                    ipaddress.ip_address((name or target).split("%")[0])
+                    continue
+                assert not name.startswith("-"), target
+                assert not set(name) & (set(string.punctuation + string.whitespace + "\x00\x7f\u202e\u20ac") - set("-_.")), target
+    assert accepted
+
+
 def test_event_stream_resume_point_is_the_first_short_ascii_number_and_never_raises(web_ui):
     rng = random.Random(SEED + 5)
     accepted = rejected = 0
