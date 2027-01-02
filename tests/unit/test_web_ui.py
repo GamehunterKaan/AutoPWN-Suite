@@ -1491,6 +1491,23 @@ class TestAPIScans:
                            content_type="application/json")
         assert resp.status_code == 400
 
+    @pytest.mark.parametrize("target", ["bad;target", "a|b", "foo$bar", "-x", "a..b", ".test", "a%20b.test", "https://bad;target/",
+                                        "http://foo$bar:8080/app", "https://-x/"])
+    def test_start_website_scan_refuses_an_impossible_hostname(self, client, target):
+        with patch("autopwn_suite.web_ui.threading.Thread") as thread:
+            response = client.post("/api/scan/start", json={"target": target, "scan_web": True, "scan_ports": False})
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "invalid_target"
+        thread.assert_not_called()
+
+    @pytest.mark.parametrize("target", ["shop.example.test", "shop.example.test.", "localhost", "my_app.test:8080", "xn--mnchen-3ya.test",
+                                        "m\u00fcnchen.test", "\u0939\u093f\u0928\u094d\u0926\u0940.test", "l\u00b7l.test", "192.0.2.1", "2001:db8::1", "[2001:db8::1]:8443",
+                                        "https://user-guide.test/a;b?c=$d|e", "http://[2001:db8::1]/"])
+    def test_website_target_accepts_names_and_addresses(self, target):
+        import autopwn_suite.web_ui as wu
+
+        assert wu._validate_job_target(target, {"scan_web": True, "scan_ports": False}) is None
+
     def test_start_scan_invalid_target(self, client):
         resp = client.post("/api/scan/start",
                            data=json.dumps({"target": "$(rm -rf /)"}),
