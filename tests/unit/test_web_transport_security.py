@@ -159,7 +159,10 @@ def test_verified_requests_read_the_ca_file_once(diagnostic_server, local_certif
 
 
 def test_requests_that_share_the_ca_store_keep_their_own_deadline(diagnostic_server, local_certificate):
-    ca, elapsed = str(local_certificate[0]), []
+    ca, elapsed, real_getaddrinfo = str(local_certificate[0]), [], socket.getaddrinfo
+
+    def ipv4_localhost(host, port, *args, **kwargs):
+        return real_getaddrinfo("127.0.0.1" if host == "localhost" else host, port, *args, **kwargs)
 
     def stalled(url):
         started = time.monotonic()
@@ -167,7 +170,11 @@ def test_requests_that_share_the_ca_store_keep_their_own_deadline(diagnostic_ser
             read_response(requests.get, url, timeout=.6, verify=ca)
         elapsed.append(time.monotonic() - started)
 
-    with diagnostic_server("tls_stall", tls=True) as (slow, received, _), diagnostic_server(tls=True) as (url, _, _):
+    with (
+        patch.object(socket, "getaddrinfo", ipv4_localhost),
+        diagnostic_server("tls_stall", tls=True) as (slow, received, _),
+        diagnostic_server(tls=True) as (url, _, _),
+    ):
         worker = threading.Thread(target=stalled, args=(slow.replace("127.0.0.1", "localhost"),))
         worker.start()
         assert received.wait(2)
