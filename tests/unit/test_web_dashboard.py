@@ -279,7 +279,7 @@ def deliver_notifications(wu, job, monkeypatch):
     wu._settings["email"] = {"enabled": True, "smtp_host": "smtp.example.invalid", "to_addr": "ops@example.invalid",
                              "from_addr": "autopwn@example.invalid", "on_complete": True}
     posted, mails = [], []
-    monkeypatch.setattr(wu._requests, "post", lambda url, **kwargs: posted.append(kwargs["json"]) or MagicMock(status_code=200))
+    monkeypatch.setattr(wu._requests, "post", lambda url, **kwargs: posted.append(json.loads(kwargs["data"])) or MagicMock(status_code=200))
     @contextmanager
     def smtp(cfg):
         server = MagicMock()

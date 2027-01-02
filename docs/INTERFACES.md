@@ -172,8 +172,8 @@ the English `"error"` or `"message"` text is unchanged.
 | `GET /api/hosts` | None | One record per host: its latest port scan, which may have found no open ports, or its latest attempt when no port scan observed it. `latest_attempt` is added when a later scan has no port results for the host: it failed, was stopped, is still running or ran no port scan. A host that no port scan observed has `lookup_status` `not_run`. Each port has `searched` once its CVE lookup is prepared: `false` when the product and version from Nmap give nothing to search for, for example without a version or for a product name that is never searched. |
 | `GET /api/log` | None | Retained log/event entries (the newest 5000), oldest first. Each has an `id` that increases with every entry and keeps increasing across dashboard restarts; the `id` of the last entry is the position to resume the event stream after (use 0 when the list is empty). `msg` is in the language of the `X-App-Language` header; without a supported one it is as it was logged. `host` names the host whose scan an entry starts, and `event` is `schedule_fired` or `schedule_disabled` on the entry that reports it. |
 | `GET /api/events` | SSE connection; optional `after=<id>` and `lang=<en or tr>` query parameters | `text/event-stream` with JSON event data and heartbeat comments. Retained log entries carry their `id` as the SSE `id:` field; live progress events have none. Without a resume point only entries added after the connection opens are sent. With `after=<id>` (for the first connection after reading `GET /api/log`) or the `Last-Event-ID` header (sent by the browser when it reconnects; it wins over `after`), the retained entries newer than that id are sent first, then the live ones, so nothing is lost or repeated. The value must be 1 to 18 ASCII digits, otherwise it is ignored; an id this process never issued sends everything retained. `lang` chooses the language of `msg`, since a browser cannot send `X-App-Language` with an event stream; without it the header counts, and any other value leaves the entries as they were logged. The stream ends when the session is signed out. Disconnect to unsubscribe. |
-| `GET /api/settings` | None | Stored settings object; SMTP password is masked, but this is still sensitive configuration (a stored NVD key and webhook URL are returned as saved). Values supplied by `*_FILE` credential files are not included. |
-| `PUT /api/settings` | Partial settings object | `{ok}`; merges/persists configuration. A body that is malformed JSON or not an object is refused (400 `invalid_settings_type`); an empty body changes nothing. Masked SMTP password sentinel preserves the stored password. Account or credential keys are refused (400); use `PUT /api/auth/account`. Only the keys of the stored settings are accepted (`nist_api_key`, `offline_mode`, `update_auto_check`, `vulnerability_db_auto_update`, `language`, and the `email` and `webhook` fields), each with its type: a string, a boolean, an SMTP port that is a JSON integer from 1 to 65535 (not a boolean or numeric text), or an empty or supported language. An unknown key is refused (400 `unknown_setting`) and a value of the wrong type (400 `invalid_setting_type`), and nothing from that request is stored. Turning on `offline_mode` is refused (409) while an update check or update runs (`offline_blocked_app_update`), as it is during online scans, notifications and a database download. Since v2.8.1, `update_auto_check` (boolean, default `true`) turns the page's automatic update checks on or off; any other value is refused (400 `invalid_update_auto_check_type`). |
+| `GET /api/settings` | None | Stored settings object; the SMTP password and the webhook signing secret are masked, but this is still sensitive configuration (a stored NVD key and webhook URL are returned as saved). Values supplied by `*_FILE` credential files are not included. |
+| `PUT /api/settings` | Partial settings object | `{ok}`; merges/persists configuration. A body that is malformed JSON or not an object is refused (400 `invalid_settings_type`); an empty body changes nothing. The mask of the SMTP password or the webhook signing secret preserves the stored value. Account or credential keys are refused (400); use `PUT /api/auth/account`. Only the keys of the stored settings are accepted (`nist_api_key`, `offline_mode`, `update_auto_check`, `vulnerability_db_auto_update`, `language`, and the `email` and `webhook` fields), each with its type: a string, a boolean, an SMTP port that is a JSON integer from 1 to 65535 (not a boolean or numeric text), or an empty or supported language. An unknown key is refused (400 `unknown_setting`) and a value of the wrong type (400 `invalid_setting_type`), and nothing from that request is stored. Turning on `offline_mode` is refused (409) while an update check or update runs (`offline_blocked_app_update`), as it is during online scans, notifications and a database download. Since v2.8.1, `update_auto_check` (boolean, default `true`) turns the page's automatic update checks on or off; any other value is refused (400 `invalid_update_auto_check_type`). |
 | `POST /api/settings/test_email` | Empty object | `{ok}` after configured test mail, or error. Disabled offline. |
 | `POST /api/settings/test_webhook` | Empty object | `{ok,status_code}` after configured test POST, or error. Disabled offline. |
 | `GET /api/profiles` | None | Profile array: `id,name,description,created_at,config`. |
@@ -257,11 +257,11 @@ online). Otherwise the file loads, unknown keys (such as ones an earlier release
 are dropped and a wrong-typed `nist_api_key`, `language` or `email` or `webhook` field
 takes its default (notifications default to off); the dashboard logs the count and keeps
 a copy as below. Since v2.6.1, `AUTOPWN_NIST_API_KEY_FILE`,
-`AUTOPWN_SMTP_PASSWORD_FILE` and `AUTOPWN_WEBHOOK_URL_FILE` override the
+`AUTOPWN_SMTP_PASSWORD_FILE`, `AUTOPWN_WEBHOOK_URL_FILE` and `AUTOPWN_WEBHOOK_SECRET_FILE` override the
 corresponding stored values at use time and are never written to the settings
 file. Email keys are `enabled,smtp_host,smtp_port,username,password,from_addr,
 to_addr,on_complete,on_error,on_vuln_found`. Webhook keys are
-`enabled,url,on_complete,on_error,on_vuln_found`. `on_vuln_found` sends when the scan
+`enabled,url,format,secret,on_complete,on_error,on_vuln_found`; `format` is `json` (default), `slack` or `teams`. `on_vuln_found` sends when the scan
 found a CVE or, since v2.13.0, a web finding of medium severity or
 higher; lower ones, such as a missing response header, do not trigger it. The webhook's
 JSON object has `event,scan_id,target,host_count,vuln_count,web_finding_count,
@@ -273,6 +273,24 @@ probed appears as the parameter name. Treat all notification
 destinations and credentials as privileged configuration.
 Private SMTP certificate authorities must be trusted by the platform or supplied
 through Python's `SSL_CERT_FILE`/`SSL_CERT_DIR` trust configuration.
+
+With `format` `slack` or `teams` the webhook sends a short text (status, target, the three
+counts and the error) as the message of a Slack incoming webhook or as an Adaptive Card for
+Teams, with no markup taken from the scan. The test button uses the same format.
+
+#### Webhook signature
+
+With a webhook `secret`, each delivery of any format, the test included, has two more headers:
+`X-AutoPWN-Timestamp`, the Unix time in seconds, and `X-AutoPWN-Signature`, `sha256=` and the
+hexadecimal HMAC-SHA256 of `<timestamp>.<body>` with the secret as the key (both UTF-8). Compute it
+over the received bytes, before parsing the JSON, compare in constant time and refuse an old timestamp:
+
+```python
+expected = hmac.new(secret.encode(), timestamp.encode() + b"." + body, "sha256").hexdigest()
+valid = hmac.compare_digest(signature, f"sha256={expected}") and abs(time.time() - int(timestamp)) < 300
+```
+
+Without a secret there are no such headers. Slack and Teams do not check them.
 
 Schedule keys are `name,target,profile_id,enabled,type,interval_value,
 interval_unit,time_utc,weekday`. Types are `interval`, `daily`, `weekly`;
@@ -314,7 +332,7 @@ started, with the class of the exception.
   `AUTOPWN_WEB_SECURE_COOKIE=1` for a
   TLS-terminating proxy, `AUTOPWN_WEB_ALLOWED_HOSTS` (the host names the dashboard answers to,
   comma-separated, without scheme or port; an invalid name stops the start) plus `AUTOPWN_NIST_API_KEY_FILE`,
-  `AUTOPWN_SMTP_PASSWORD_FILE` and `AUTOPWN_WEBHOOK_URL_FILE`, each naming a
+  `AUTOPWN_SMTP_PASSWORD_FILE`, `AUTOPWN_WEBHOOK_URL_FILE` and `AUTOPWN_WEBHOOK_SECRET_FILE`, each naming a
   one-line UTF-8 file of at most 4096 bytes. See [Secrets](SECRETS.md).
   `--vuln-db` selects an explicit database separately. INI configuration sections
   are `AUTOPWN`, `REPORT` and `WEBUI`; use `--create-config` and

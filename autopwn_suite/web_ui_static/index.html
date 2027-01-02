@@ -589,6 +589,15 @@
               <div><div class="fl"><label for="s-webhook-url" data-i18n="settings.webhook_url">Webhook URL</label></div>
                 <input type="text" id="s-webhook-url" placeholder="https://hooks.slack.com/... or https://discord.com/api/webhooks/..."/>
               </div>
+              <div class="row2">
+                <div><div class="fl"><label for="s-wh-format" data-i18n="settings.webhook_format">Format</label></div>
+                  <select id="s-wh-format">
+                    <option value="json" data-i18n="settings.webhook_format_json">AutoPWN JSON</option>
+                    <option value="slack">Slack</option><option value="teams">Microsoft Teams</option>
+                  </select></div>
+                <div><div class="fl"><label for="s-wh-secret" data-i18n="settings.webhook_secret">Signing secret (optional)</label></div><input type="password" id="s-wh-secret" autocomplete="off" aria-describedby="s-wh-secret-hint"/></div>
+              </div>
+              <p class="mu" id="s-wh-secret-hint" data-i18n="settings.webhook_secret_hint">With a secret, each delivery has an X-AutoPWN-Signature header, so the receiver can check that it came from this dashboard. Slack and Teams do not check it.</p>
               <div class="checks">
                 <label class="ck"><input type="checkbox" id="s-wh-oncomplete" checked/><span data-i18n="settings.on_scan_complete">When a scan completes</span></label>
                 <label class="ck"><input type="checkbox" id="s-wh-onerror" checked/><span data-i18n="settings.on_scan_error">When a scan fails</span></label>
