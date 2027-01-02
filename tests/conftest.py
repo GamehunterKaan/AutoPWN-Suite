@@ -175,6 +175,12 @@ def _default_english_locale(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_earlier_nvd_requests(monkeypatch):
+    """The turns that a test's NVD requests take, often on a mocked clock, must not delay the next test."""
+    monkeypatch.setattr("autopwn_suite.nist_search._last_request", {})
+
+
+@pytest.fixture(autouse=True)
 def reset_sys_modules():
     """Reset sys.modules to prevent module caching issues between tests."""
     modules_before = set(sys.modules.keys())
