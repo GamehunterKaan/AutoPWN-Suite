@@ -14,7 +14,7 @@ autopwn-suite --web --web-host 0.0.0.0 --web-port 3000
 
 Listening beyond localhost exposes the sign-in page to the network. Remote clients must then use HTTPS (terminate TLS in a reverse proxy that passes the `Host` header through, e.g. nginx `proxy_set_header Host $http_host;`, which keeps a non-default port, set `AUTOPWN_WEB_SECURE_COOKIE=1`, and firewall the service). Inside containers, `-p 127.0.0.1:8080:8080` keeps the published port off the network, but a port published from Docker's bridge network reaches the dashboard from the bridge gateway, which is not loopback, so sign-in over plain HTTP is refused. For plain-HTTP sign-in on the Docker host use host networking with `AUTOPWN_WEB_HOST=127.0.0.1` (as `docker-compose.yml` does); otherwise put a TLS reverse proxy that keeps the `Host` header in front and set `AUTOPWN_WEB_SECURE_COOKIE=1`.
 
-![The Active scans tab while a network scan runs: its hosts in the middle, the selected host on the right](../images/screenshots/scan-running.png)
+![The Active scans tab while a network scan runs: its hosts in the middle, the selected host on the right](https://raw.githubusercontent.com/GamehunterKaan/AutoPWN-Suite/main/images/screenshots/scan-running.png)
 
 ## Signing in
 
@@ -83,6 +83,6 @@ The controls of the web checks, resuming a scan, and the Web security tab are de
 [Web application checks](WEB_CHECKS.md#dashboard-controls-and-verification), the update section in [Updating](UPDATING.md), and the REST API in
 [Interfaces](INTERFACES.md#http-api).
 
-![The Scan profiles section of Settings with the form of a profile open](../images/screenshots/profiles.png)
+![The Scan profiles section of Settings with the form of a profile open](https://raw.githubusercontent.com/GamehunterKaan/AutoPWN-Suite/main/images/screenshots/profiles.png)
 
-![The Scheduled scans section of Settings](../images/screenshots/schedules.png)
+![The Scheduled scans section of Settings](https://raw.githubusercontent.com/GamehunterKaan/AutoPWN-Suite/main/images/screenshots/schedules.png)

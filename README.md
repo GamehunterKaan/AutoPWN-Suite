@@ -12,7 +12,9 @@ Python.
 [![OpenSSF Baseline 3](https://www.bestpractices.dev/badge_static/baseline-3)](https://www.bestpractices.dev/projects/15518/baseline-3)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/GamehunterKaan/AutoPWN-Suite/badge)](https://scorecard.dev/viewer/?uri=github.com/GamehunterKaan/AutoPWN-Suite)
 
-![Banner](https://raw.githubusercontent.com/GamehunterKaan/AutoPWN-Suite/main/images/banner.png)
+<p align="center"><img src="https://raw.githubusercontent.com/GamehunterKaan/AutoPWN-Suite/main/images/autopwn-suite-in-motion.webp" alt="A network rises as a city of 256 addresses and the hosts that answer light up; 87 known vulnerabilities of Apache httpd 2.4.49 lock into a wall; the dashboard fills in as it scans; the AutoPWN Suite logo closes the loop" width="960"></p>
+
+<p align="center"><sub>The 3D view was made for this clip, with a sample network; the dashboard in it is the real one.</sub></p>
 
 ## Quick start
 

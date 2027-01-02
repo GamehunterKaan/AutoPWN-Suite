@@ -271,7 +271,7 @@ Releases from v2.7.0 publish **twelve attached files**:
 
 | File | Contents |
 | --- | --- |
-| `autopwn-suite-vVERSION.tar.gz` | Exact tagged source, archived by `git archive` under a versioned directory. |
+| `autopwn-suite-vVERSION.tar.gz` | Exact tagged source without `images/` (`export-ignore` in `.gitattributes`), archived by `git archive` under a versioned directory. |
 | `autopwn-suite-vVERSION.zip` | The same tagged source in ZIP format. |
 | `autopwn-suite-vVERSION-linux-amd64`, `-linux-arm64`, `-windows-amd64.exe`, `-macos-arm64` | Standalone single-file binaries. Release downloads carry no executable bit: `chmod +x` on Linux and macOS. |
 | `SHA256SUMS` | `sha256sum -c` file for the four binaries. |
