@@ -289,6 +289,34 @@ class TestCreateConfig:
         InitArgsConf(args, MagicMock())
         assert args.report_email_password == "p%ssw0rd"
 
+    @pytest.mark.parametrize("flow, position, section, option, attribute", [
+        ("webhook", 2, "REPORT", "webhook", "report_webhook"),
+        ("webhook", 5, "AUTOPWN", "apikey", "api"),
+        ("email", 3, "REPORT", "email_password", "report_email_password"),
+    ])
+    def test_the_wizard_stores_the_path_of_a_credential_file_instead_of_the_secret(
+        self, mock_console, tmp_path, monkeypatch, flow, position, section, option, attribute
+    ):
+        """The daemon configuration names the file, and the loader reads the secret from it (#139)."""
+        (tmp_path / "secret").write_text("s3cr%t\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        answers = self._webhook_answers() if flow == "webhook" else self._email_answers()
+        answers[position:position + 1] = ["file:missing[/x]", "file: secret"]  # an unusable file is asked for again
+        mock_console.input.side_effect = answers
+        mock_console.print.side_effect = Text.from_markup  # raises on broken markup
+
+        assert CreateConfig(mock_console, "autopwn.conf") is True
+
+        stored = Path("autopwn.conf").read_text(encoding="utf-8")
+        assert "s3cr%t" not in stored
+        parser = ConfigParser(interpolation=None)
+        parser.read_string(stored)
+        assert parser[section][f"{option}_file"] == str(Path.cwd() / "secret")
+        assert option not in parser[section]
+        args = SimpleNamespace(config="autopwn.conf")
+        InitArgsConf(args, MagicMock())
+        assert getattr(args, attribute) == "s3cr%t"
+
     @staticmethod
     def _webhook_answers():
         """Answers for a webhook configuration with every optional prompt left empty."""

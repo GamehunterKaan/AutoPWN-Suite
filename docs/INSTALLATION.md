@@ -144,6 +144,7 @@ source checkout started with `python autopwn.py`, which the service could not im
 The scan interval has to be at least 1 second, and a host file is stored with its absolute path and has to contain at least one target unless a target is set. Each scan saves its own report in the output folder, named after the date, the time and the target. Old reports are not deleted, so remove them yourself when a short interval would fill the disk.
 The systemd service starts that same installation, and the generated configuration is kept in
 `/opt/autopwn-suite/autopwn-daemon.conf` (mode `0600` from the moment it is created, never copied and tightened afterwards, as it can hold the SMTP password, NVD key or webhook URL).
+To keep those out of it, answer `file:PATH` (for example `file:/root/autopwn-smtp`) when it asks for one: the configuration then names that one-line file, which the service reads when it starts ([SECRETS.md](SECRETS.md)).
 Running `--daemon-install` again rewrites the service and restarts it, so a new configuration or a newer
 installation takes effect. A daemon installed by release 2.6 or earlier keeps running
 its old copy of the source until you do (`install.sh` warns when it finds
