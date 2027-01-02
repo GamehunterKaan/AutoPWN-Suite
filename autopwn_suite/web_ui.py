@@ -50,6 +50,7 @@ import errno
 import gettext
 import html as _html
 import io
+import ipaddress
 import json
 import logging
 import math
@@ -59,8 +60,10 @@ import shutil
 import smtplib
 import ssl
 import stat
+import string
 import threading
 import time
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from copy import deepcopy
@@ -71,6 +74,7 @@ from email.mime.text import MIMEText
 from functools import partial, wraps
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from autopwn_suite import i18n, update_checker
 from autopwn_suite.credential_files import (
@@ -91,7 +95,7 @@ from autopwn_suite.vulnerability_db import DatabaseInUse, DatabaseUnavailable, d
 from autopwn_suite.web.options import CHECKS as WEB_CHECKS
 from autopwn_suite.web.options import normalize_options
 from autopwn_suite.web.runtime import redact_target, redact_text
-from autopwn_suite.web_auth import ACCOUNT_FILE, COOKIE, AccountStore, install_auth, show_credentials
+from autopwn_suite.web_auth import ACCOUNT_FILE, COOKIE, AccountStore, allowed_hosts, install_auth, show_credentials
 
 try:
     import requests as _requests
@@ -114,6 +118,11 @@ import re as _re
 _TARGET_RE = _re.compile(r'^[a-zA-Z0-9\.\-\:\/\, ]+$')
 # Shell metacharacters that must never appear in nmap arguments
 _SHELL_DANGEROUS = set(';|&`$(){}[]<>!\n\r\\\'\"~')
+
+# What a hostname of a website-only target can have: these, and beyond ASCII letters, marks, digits and the signs that
+# international names allow between letters.
+_HOSTNAME_ASCII = frozenset(string.ascii_letters + string.digits + "-_")
+_HOSTNAME_JOINERS = frozenset("\u00b7\u30fb\u200c\u200d")
 
 # The dashboard has no free-text Nmap options: it builds the arguments itself from the structured scan settings.
 _NMAP_OPTIONS_REFUSED = "Nmap options are not accepted; use the scan technique, ports and detection settings"
@@ -179,6 +188,21 @@ def _checked_ports(ports: str) -> str:
     return ports
 
 
+def _is_web_hostname(name: str) -> bool:
+    """Whether a name consists of what a hostname or IP address can have. Underscores and the letters, marks and digits
+    of every script are in use; other signs, and a dash at the start, are typing errors."""
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        pass
+    labels = name.removesuffix(".").split(".")
+    return not name.startswith("-") and all(labels) and all(
+        character in _HOSTNAME_ASCII if character.isascii()
+        else character in _HOSTNAME_JOINERS or unicodedata.category(character)[0] in "LMN"
+        for label in labels for character in label)
+
+
 def _validate_job_target(target, config):
     if config.get("scan_web") and not config.get("scan_ports", True):
         from autopwn_suite.web.webvuln import target_urls
@@ -187,8 +211,10 @@ def _validate_job_target(target, config):
         if any(character in target for character in "\r\n\t ") or ("://" not in target and any(character in target for character in "/,")):
             return "Web-only scans require one hostname or HTTP(S) URL"
         try:
-            target_urls(target)
+            hostname = urlsplit(target_urls(target)[0]).hostname
         except ValueError:
+            return "Invalid HTTP(S) target"
+        if not _is_web_hostname(hostname):
             return "Invalid HTTP(S) target"
         return None
     if isinstance(target, str) and "://" in target:
@@ -1056,6 +1082,21 @@ class ScanJob:
     def hosts_list(self) -> list:
         with self._lock:
             return deepcopy(list(self._hosts.values()))
+
+    def host_observations(self) -> list:
+        """What `/api/hosts` needs to choose between the scans of a host, without copying ports and CVEs: for each host
+        its key, address, time, whether a port scan saw it, and its scan and lookup status."""
+        with self._lock:
+            # Only a port scan sets lookup_status. A web-only scan sets observed_at too, but it saw no ports or CVEs.
+            return [(key, host["ip"], host.get("observed_at") or self.finished_at or self.started_at,
+                     "lookup_status" in host or bool(host.get("ports")),
+                     {"scan_id": host.get("scan_id"), "scan_status": host.get("scan_status"),
+                      "lookup_status": host.get("lookup_status", "not_run")})
+                    for key, host in self._hosts.items()]
+
+    def host_copy(self, key: str) -> dict:
+        with self._lock:
+            return deepcopy(self._hosts[key])
 
     def waiting_targets(self) -> list:
         """The targets a running scan has not reached yet, in scan order and redacted like `public_target`."""
@@ -2444,10 +2485,10 @@ def _scheduler_loop() -> None:
 
 # ── Flask application ─────────────────────────────────────────────────────────
 
-def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
+def _build_app(static_dir: Path, *, account_path=None, bind_host="") -> "Flask":
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = _MAX_REQUEST_BYTES  # a larger body is answered 413 before it is parsed
-    auth = install_auth(app, static_dir, account_path or _DATA_DIR / ACCOUNT_FILE)
+    auth = install_auth(app, static_dir, account_path or _DATA_DIR / ACCOUNT_FILE, bind_host)
 
     @app.before_request
     def use_dashboard_language():
@@ -2795,25 +2836,23 @@ def _build_app(static_dir: Path, *, account_path=None) -> "Flask":
         observations = {}
         attempts = {}
         for job in _all_scans():
-            for host in job.hosts_list():
-                # Only a port scan sets lookup_status. A web-only scan sets observed_at too, but it saw no ports or CVEs.
-                actual = "lookup_status" in host or bool(host.get("ports"))
-                host.setdefault("lookup_status", "not_run")
-                timestamp = host.get("observed_at") or job.finished_at or job.started_at
+            for key, ip, timestamp, actual, state in job.host_observations():
                 when = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp()
-                previous = attempts.get(host["ip"])
+                previous = attempts.get(ip)
                 if previous is None or when >= previous[0]:
-                    attempts[host["ip"]] = (when, host)
+                    attempts[ip] = (when, job, key, state)
                 if actual:
-                    previous = observations.get(host["ip"])
+                    previous = observations.get(ip)
                     if previous is None or when >= previous[0]:
-                        observations[host["ip"]] = (when, host)
+                        observations[ip] = (when, job, key, state)
         latest = []
         for ip, attempt in attempts.items():
             observed = observations.get(ip)
-            host = observed[1] if observed else attempt[1]
-            if observed and attempt[0] >= observed[0] and attempt[1]["scan_id"] != host["scan_id"]:
-                host["latest_attempt"] = {key: attempt[1].get(key) for key in ("scan_id", "scan_status", "lookup_status")}
+            _when, job, key, state = observed or attempt
+            host = job.host_copy(key)  # the only copy per address: a host can have hundreds of CVEs
+            host.setdefault("lookup_status", "not_run")
+            if observed and attempt[0] >= observed[0] and attempt[3]["scan_id"] != state["scan_id"]:
+                host["latest_attempt"] = attempt[3]
             latest.append(host)
         return jsonify(latest)
 
@@ -3175,6 +3214,11 @@ def start_server(host: str = "127.0.0.1", port: int = 8080, version: str = "Unko
     if not FLASK_AVAILABLE:
         raise RuntimeError("Flask is not installed. Run:  pip install flask flask-cors")
 
+    try:
+        named_hosts = allowed_hosts(os.environ.get("AUTOPWN_WEB_ALLOWED_HOSTS", ""))
+    except ValueError as error:
+        raise SystemExit(f"Error: {error}") from None
+
     _STATIC_DIR.mkdir(exist_ok=True)
 
     if not (_STATIC_DIR / "index.html").exists():
@@ -3189,7 +3233,7 @@ def start_server(host: str = "127.0.0.1", port: int = 8080, version: str = "Unko
     _load_profiles()
     _load_schedules()
 
-    app = _build_app(_STATIC_DIR)
+    app = _build_app(_STATIC_DIR, bind_host=host)
 
     # Authentication must initialize successfully before scheduled work starts.
     threading.Thread(target=_scheduler_loop, daemon=True).start()
@@ -3203,6 +3247,9 @@ def start_server(host: str = "127.0.0.1", port: int = 8080, version: str = "Unko
     if host not in ("127.0.0.1", "::1", "localhost"):
         print("  Listening beyond localhost: remote clients must use HTTPS (terminate TLS in a reverse proxy\n"
               "  and set AUTOPWN_WEB_SECURE_COOKIE=1) and the service should be firewalled.\n")
+    if os.environ.get("AUTOPWN_WEB_SECURE_COOKIE") == "1" and not named_hosts:
+        print("  Requests for any host name are answered. List your proxy's names in AUTOPWN_WEB_ALLOWED_HOSTS\n"
+              "  to refuse the others.\n")
 
     # An explicit debug=False keeps FLASK_DEBUG (or a .env file) from adding Werkzeug's debugger outside sign-in.
     app.run(host=host, port=port, debug=False, threaded=True, use_reloader=False, request_handler=_quiet_request_handler())

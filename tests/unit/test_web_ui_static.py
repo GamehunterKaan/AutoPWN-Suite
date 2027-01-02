@@ -89,6 +89,16 @@ def test_host_detail_stays_reachable_on_a_narrow_viewport() -> None:
 
 
 @pytest.mark.unit
+def test_a_long_target_wraps_in_the_pane_title_on_a_phone() -> None:
+    """The title shares its line with the buttons of the pane, which left a phone room for about 17 signs of the target."""
+    phone = media_block("max-width:480px")
+    title = re.search(r"#p-scan>\.ph>h2\{([^}]*)\}", phone)
+    assert title and "white-space:normal" in title.group(1) and "word-break:break-all" in title.group(1)
+    header = re.search(r"#p-scan>\.ph\{([^}]*)\}", phone)
+    assert header and "position:relative" in header.group(1) and "flex-wrap:wrap" in header.group(1)  # it takes the room
+
+
+@pytest.mark.unit
 def test_scan_parts_keep_the_layout(index_page: BeautifulSoup) -> None:
     """A scan is shown in parts so its buttons can stay in place while progress changes: the buttons sit in the
     pane's border, outside the part that every update rewrites, and a list row keeps its note under its target."""

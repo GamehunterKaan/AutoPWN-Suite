@@ -573,6 +573,36 @@ assert.equal(nodes.get('f-target').value,'192.0.2.1');   // the form keeps what 
 """)
 
 
+def test_a_website_only_scan_neither_checks_nor_sends_the_hidden_ports_value():
+    run_js("""
+let webOnly=true;
+window.webSecurity={readControls:()=>({scan_web:true,scan_ports:!webOnly}),validateControls:()=>null,setControls:()=>{}};
+const bodies=[];
+fetch=async(url,opts)=>{if(opts?.body)bodies.push(JSON.parse(opts.body));return {ok:true,json:async()=>({scan_id:'0123456789abcdef'})}};
+loadProfilesFromServer=async()=>{};
+document.getElementById('f-target').value='https://shop.test/';
+document.getElementById('f-ports').value='90-10';
+await startScan();
+document.getElementById('pf-name').value='Website';
+document.getElementById('pf-ports').value='90-10';
+await saveProfile();
+assert.deepEqual(bodies.map(body=>[body.scan_ports,body.ports]),[[false,''],[false,'']]);
+let filled;
+fillProfileForm=config=>{filled=config};
+saveScanFormAsProfile();
+assert.equal(filled.ports,'');
+assert.equal(nodes.get('f-ports').value,'90-10');   // still there when the scope is the network again
+webOnly=false;
+document.getElementById('f-target').value='shop.test';
+await startScan();
+document.getElementById('pf-name').value='Network';   // saving emptied the profile form
+document.getElementById('pf-ports').value='90-10';
+await saveProfile();
+assert.equal(bodies.length,2);
+for (const id of ['f-ports','pf-ports']) assert.match(document.getElementById(id).next.textContent,/Ports must be port numbers from 1 to 65535/);
+""")
+
+
 def test_scan_form_sends_the_structured_nmap_controls_and_no_free_text_options():
     run_js("""
 document.getElementById('f-target').value='192.0.2.1';

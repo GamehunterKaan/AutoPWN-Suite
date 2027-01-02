@@ -36,6 +36,7 @@ _USERNAME = re.compile(r"[A-Za-z0-9_.@-]{1,64}")
 _HASH = re.compile(r"scrypt\$32768\$8\$3\$[0-9a-f]{32}\$[0-9a-f]{128}")
 _CSRF = re.compile(r"[A-Za-z0-9_-]{43}")
 _CHALLENGE = re.compile(r"([0-9]{1,12})\.([A-Za-z0-9_-]{43})")
+_HOST_NAME = re.compile(r"(?=.{1,253}\Z)[a-z0-9_]([a-z0-9_-]{0,62})(\.[a-z0-9_]([a-z0-9_-]{0,62}))*")
 
 
 class AccountUnavailable(RuntimeError):
@@ -62,6 +63,32 @@ ACCOUNT_RULES = {
     "invalid_password_length": "Password must contain 15–128 characters.",
     "invalid_password_unicode": "Password contains invalid Unicode.",
 }
+
+
+def allowed_hosts(setting):
+    """Return the host names in a comma-separated AUTOPWN_WEB_ALLOWED_HOSTS value."""
+    names = {name.strip().lower().rstrip(".") for name in setting.split(",") if name.strip()}
+    for name in names:
+        if not _HOST_NAME.fullmatch(name):
+            raise ValueError(f"AUTOPWN_WEB_ALLOWED_HOSTS: {name!r} is not a host name. Use names without a scheme or port, separated by commas.")
+    return frozenset(names)
+
+
+def host_allowed(host, names):
+    """Check a Host header. An IP address always passes: DNS rebinding needs a name that its owner can point here."""
+    if host.startswith("["):
+        name, _, port = host[1:].partition("]")
+        port = port.removeprefix(":")
+    else:
+        name, _, port = host.partition(":")
+    if port and not (port.isascii() and port.isdigit()):
+        return False
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        name = name.lower().removesuffix(".")
+        return name == "localhost" or name in names
 
 
 def validate_account(username, password):
@@ -99,6 +126,7 @@ class AccountStore:
     def __init__(self, path):
         self.path = Path(path)
         self.lock = threading.RLock()
+        self._revision = None
 
     @contextmanager
     def transaction(self):
@@ -144,6 +172,20 @@ class AccountStore:
         except (OSError, ValueError, UnicodeError, RecursionError):
             raise AccountUnavailable(ACCOUNT_UNAVAILABLE) from None
 
+    def revision(self):
+        """The revision in the file, which is read again only when it was replaced or changed. A reset by another
+        process replaces the file, so it still ends every session at the next check."""
+        try:
+            found = self.path.stat()
+        except OSError:
+            raise AccountUnavailable(ACCOUNT_UNAVAILABLE) from None
+        # Taken before the read: if the file changes in between, the next check reads it again.
+        stamp = (found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+        known = self._revision
+        if known is None or known[0] != stamp:
+            known = self._revision = (stamp, self.load()["revision"])
+        return known[1]
+
     def _save(self, username, encoded):
         data = {"username": username, "password_hash": encoded, "revision": secrets.token_hex(16)}
         temporary = self.path.with_name(f".{self.path.name}.{secrets.token_hex(16)}.tmp")
@@ -154,7 +196,7 @@ class AccountStore:
                 output.flush()
                 os.fsync(output.fileno())
             # On Windows, replacing a file that another process has open fails with PermissionError until
-            # it is closed, and the running dashboard opens this one on every request, so retry briefly.
+            # it is closed, and the running dashboard reads this one now and then, so retry briefly.
             for attempt in range(20):
                 try:
                     os.replace(temporary, self.path)
@@ -258,7 +300,7 @@ class DashboardAuth:
             entry = self.sessions.get(key)
         if not entry:
             return None
-        if entry.expires <= time.monotonic() or entry.revision != self.store.load()["revision"]:
+        if entry.expires <= time.monotonic() or entry.revision != self.store.revision():
             self.revoke(token)
             return None
         return entry
@@ -286,7 +328,7 @@ class DashboardAuth:
             self.failures[address] = count + 1, until
 
 
-def install_auth(app, static_dir, account_path):
+def install_auth(app, static_dir, account_path, bind_host=""):
     """Install before all other handlers so new routes are private by default."""
     from urllib.parse import urlsplit
 
@@ -303,11 +345,17 @@ def install_auth(app, static_dir, account_path):
                 raise ValueError("JSON is nested too deeply") from None
 
     app.json = BoundedJSONProvider(app)
+    hosts = allowed_hosts(os.environ.get("AUTOPWN_WEB_ALLOWED_HOSTS", ""))
     store = AccountStore(account_path)
     show_credentials(store.initialize(), store.path)
     auth = DashboardAuth(store)
     app.extensions["dashboard_auth"] = auth
     secure_cookie = os.environ.get("AUTOPWN_WEB_SECURE_COOKIE") == "1"
+    # A dashboard behind a proxy worked with any name before this setting existed, and an update must not
+    # lock its operator out. The names are checked there as soon as they are listed.
+    any_host = secure_cookie and not hosts
+    if bind_host:
+        hosts |= {bind_host.lower()}
     public = {"/login", "/login.js", "/login.css", "/favicon.ico", "/api/auth/login"}
 
     def set_cookie(response, token, *, login=False):
@@ -320,6 +368,9 @@ def install_auth(app, static_dir, account_path):
 
     @app.before_request
     def authenticate_request():
+        if not any_host and not host_allowed(request.host, hosts):
+            return jsonify({"error": "This host name is not allowed. Add it to AUTOPWN_WEB_ALLOWED_HOSTS on the server, or use localhost or the IP address.",
+                            "code": "host_not_allowed"}), 403
         if request.path in ("/api/auth/login", "/api/auth/account"):
             request.max_content_length = 4096
         try:

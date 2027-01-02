@@ -8,6 +8,7 @@ something it must reject. Seeds are fixed so a failure is reproducible.
 """
 
 import importlib
+import ipaddress
 import itertools
 import json
 import posixpath
@@ -40,7 +41,7 @@ from autopwn_suite.vulnerability_categories import CATEGORIES, categorize, find_
 from autopwn_suite.vulnerability_db import SCHEMA_VERSION, DatabaseUnavailable, OfflineDatabase
 from autopwn_suite.web.crawler import link_finder
 from autopwn_suite.web.options import normalize_options
-from autopwn_suite.web_auth import ACCOUNT_FILE, password_matches, validate_account
+from autopwn_suite.web_auth import ACCOUNT_FILE, allowed_hosts, host_allowed, password_matches, validate_account
 from tests.auth_helpers import authenticated_app
 
 SEED = 20261016
@@ -286,6 +287,31 @@ def test_target_allowlist_never_raises_and_rejects_shell_syntax_and_option_looki
     assert accepted
     for value in (None, 1, 1.5, [], {}, b"x", True):
         assert isinstance(web_ui.module._validate_target(value), str)
+
+
+def test_website_target_check_never_raises_and_only_accepts_hostname_characters(web_ui):
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    def check(target):
+        return web_ui.module._validate_job_target(target, {"scan_web": True, "scan_ports": False})
+    rng = random.Random(SEED + 17)
+    alphabet = string.ascii_letters + string.digits + "...---__" + string.punctuation + " \t\x00\x7f\xe9\xdf\u0928\u093f\u4e2d\u202e\u20ac"
+    accepted = 0
+    for _ in range(4000):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 8)))
+        for target in (text, f"https://{text}/a?b=c;d|e", f"http://a{text}b:8080/"):
+            verdict = check(target)
+            assert verdict is None or isinstance(verdict, str)
+            if verdict is None:
+                accepted += 1
+                name = urlsplit(target if "://" in target else f"http://{target}/").hostname
+                if name is None or ":" in name:
+                    ipaddress.ip_address((name or target).split("%")[0])
+                    continue
+                assert not name.startswith("-"), target
+                assert not set(name) & (set(string.punctuation + string.whitespace + "\x00\x7f\u202e\u20ac") - set("-_.")), target
+    assert accepted
 
 
 def test_event_stream_resume_point_is_the_first_short_ascii_number_and_never_raises(web_ui):
@@ -538,6 +564,33 @@ def test_profiles_and_schedules_files_never_stop_the_dashboard_from_loading_what
             for schedule in wu._schedules.values() if name == "_schedules" else ():
                 assert isinstance(wu._should_fire(schedule), bool)
         assert all(value.utcoffset() == timedelta(0) for value in wu._schedule_last_run.values())
+
+
+def test_dashboard_host_validation_handles_seeded_input():
+    rng = random.Random(SEED + 135)
+    trusted = allowed_hosts(" Dashboard.Example.test., localhost ")
+    samples = ("dashboard.example.test:443", "localhost", "192.0.2.1", "[::1]:443")
+    assert trusted == frozenset({"dashboard.example.test", "localhost"})
+    assert all(host_allowed(host, trusted) for host in samples)
+
+    for _ in range(500):
+        setting = mutate("dashboard.example.test, backup.example.test", rng)
+        try:
+            names = allowed_hosts(setting)
+        except ValueError:
+            pass
+        else:
+            assert all(name and name == name.lower() and not name.endswith(".") for name in names)
+
+        host = mutate(rng.choice(samples), rng)
+        assert isinstance(host_allowed(host, trusted), bool)
+        candidate = host[1:].partition("]")[0] if host.startswith("[") else host.partition(":")[0]
+        if not host_allowed(host, trusted):
+            continue
+        try:
+            ipaddress.ip_address(candidate)
+        except ValueError:
+            assert candidate.lower().removesuffix(".") in trusted
 
 
 def test_account_validation_and_hash_check_only_raise_value_error():

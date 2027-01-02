@@ -673,6 +673,10 @@ function portsError(ports){
     && ranges.every(range => Number(range.split('-')[0]) <= Number(range.split('-')[1]));
   return valid ? '' : window.i18n.t('profile.ports_invalid');
 }
+// A website-only scan runs no Nmap and its form hides the ports, so a value typed before is neither checked nor sent.
+function formPorts(form){
+  return window.webSecurity?.readControls(form).scan_ports === false ? '' : document.getElementById(form + '-ports').value.trim();
+}
 function loadProfile(){
   const pid = document.getElementById('f-profile').value;
   if(!pid || !profiles[pid]) return;
@@ -720,7 +724,7 @@ async function startScan(){
   if(!target){ reportTargetError(window.i18n.t('toast.please_enter_target')); return; }
   const webError = window.webSecurity?.validateControls('f');
   if(webError){ showFieldError(webError.field, webError.message); return; }
-  const portsProblem = portsError(document.getElementById('f-ports').value.trim());
+  const portsProblem = portsError(formPorts('f'));
   if(portsProblem){ showFieldError('f-ports', portsProblem); return; }
 
   const body = {target, ...scanFormConfig()};
@@ -755,7 +759,7 @@ function scanFormConfig(){
     speed:          parseInt(document.getElementById('f-speed').value),
     scan_type:      document.getElementById('f-scantype').value || null,
     scan_technique: document.getElementById('f-scantech').value,
-    ports:          document.getElementById('f-ports').value.trim(),
+    ports:          formPorts('f'),
     exclude:        document.getElementById('f-exclude').value.trim(),
     version_intensity: document.getElementById('f-vint').value ? parseInt(document.getElementById('f-vint').value) : null,
     os_detection:   document.getElementById('f-os').checked,
@@ -783,7 +787,7 @@ function rescanHost(ip){
 }
 function saveScanFormAsProfile(){
   clearFieldErrors('f');
-  const portsProblem = portsError(document.getElementById('f-ports').value.trim());
+  const portsProblem = portsError(formPorts('f'));
   if(portsProblem){ showFieldError('f-ports', portsProblem); return; }
   const config = scanFormConfig();
   openSettings('profiles');
@@ -1984,7 +1988,7 @@ async function saveProfile(){
   if(!name){ showFieldError('pf-name',window.i18n.t('toast.profile_name_required')); return; }
   const webError = window.webSecurity?.validateControls('pf');
   if(webError){ showFieldError(webError.field, webError.message); return; }
-  const portsProblem = portsError(document.getElementById('pf-ports').value.trim());
+  const portsProblem = portsError(formPorts('pf'));
   if(portsProblem){ showFieldError('pf-ports', portsProblem); return; }
   const body={
     name, description:document.getElementById('pf-desc').value,
@@ -1992,7 +1996,7 @@ async function saveProfile(){
     speed:   parseInt(document.getElementById('pf-speed').value),
     scan_type:      document.getElementById('pf-scantype').value||null,
     scan_technique: document.getElementById('pf-scantech').value,
-    ports:          document.getElementById('pf-ports').value.trim(),
+    ports:          formPorts('pf'),
     exclude:        document.getElementById('pf-exclude').value.trim(),
     version_intensity: document.getElementById('pf-vint').value?parseInt(document.getElementById('pf-vint').value):null,
     os_detection:   document.getElementById('pf-os').checked,
