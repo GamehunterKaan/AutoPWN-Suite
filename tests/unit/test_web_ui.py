@@ -1491,6 +1491,23 @@ class TestAPIScans:
                            content_type="application/json")
         assert resp.status_code == 400
 
+    @pytest.mark.parametrize("target", ["bad;target", "a|b", "foo$bar", "-x", "a..b", ".test", "a%20b.test", "https://bad;target/",
+                                        "http://foo$bar:8080/app", "https://-x/"])
+    def test_start_website_scan_refuses_an_impossible_hostname(self, client, target):
+        with patch("autopwn_suite.web_ui.threading.Thread") as thread:
+            response = client.post("/api/scan/start", json={"target": target, "scan_web": True, "scan_ports": False})
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "invalid_target"
+        thread.assert_not_called()
+
+    @pytest.mark.parametrize("target", ["shop.example.test", "shop.example.test.", "localhost", "my_app.test:8080", "xn--mnchen-3ya.test",
+                                        "m\u00fcnchen.test", "\u0939\u093f\u0928\u094d\u0926\u0940.test", "l\u00b7l.test", "192.0.2.1", "2001:db8::1", "[2001:db8::1]:8443",
+                                        "https://user-guide.test/a;b?c=$d|e", "http://[2001:db8::1]/"])
+    def test_website_target_accepts_names_and_addresses(self, target):
+        import autopwn_suite.web_ui as wu
+
+        assert wu._validate_job_target(target, {"scan_web": True, "scan_ports": False}) is None
+
     def test_start_scan_invalid_target(self, client):
         resp = client.post("/api/scan/start",
                            data=json.dumps({"target": "$(rm -rf /)"}),
@@ -2750,6 +2767,26 @@ def test_a_later_port_scan_without_open_ports_still_replaces_the_old_ports(clien
 
     assert (host["scan_id"], host["ports"], host["lookup_status"]) == ("new", [], "not_run")
     assert "latest_attempt" not in host
+
+
+def test_the_host_list_copies_one_record_per_address(client, wu):
+    for number in range(5):
+        job = wu.ScanJob(f"scan{number}", "10.0.0.0/30", {})
+        job.started_at = f"2026-01-0{number + 1}T00:00:00Z"
+        for last in (1, 2):
+            job.get_or_create_host(f"10.0.0.{last}").update(ports=[{"port": 443}], observed_at=job.started_at)
+        wu._register_scan(job)
+    failed = wu.ScanJob("failed", "10.0.0.2", {})
+    failed.started_at = "2026-01-09T00:00:00Z"
+    failed.get_or_create_host("10.0.0.2")["scan_status"] = "error"
+    wu._register_scan(failed)
+
+    with patch.object(wu, "deepcopy", side_effect=wu.deepcopy) as copies:
+        hosts = client.get("/api/hosts").get_json()
+
+    assert [(host["ip"], host["scan_id"]) for host in hosts] == [("10.0.0.1", "scan4"), ("10.0.0.2", "scan4")]
+    assert hosts[1]["latest_attempt"] == {"scan_id": "failed", "scan_status": "error", "lookup_status": "not_run"}
+    assert sorted(call.args[0]["ip"] for call in copies.call_args_list) == ["10.0.0.1", "10.0.0.2"]
 
 
 def test_hostname_or_range_scan_records_actual_ips(wu):

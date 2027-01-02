@@ -258,6 +258,38 @@ def test_cli_reset_from_another_process_revokes_running_sessions_and_changes_pas
     assert sign_in(d.app.test_client(), password).status_code == 200
 
 
+def test_the_account_file_is_read_again_only_after_it_changed(dashboard_login):
+    d = dashboard_login
+    client, _ = logged_in(d)
+    stream = client.get_cookie(COOKIE).value
+    with patch.object(d.auth.store, "load", side_effect=d.auth.store.load) as load:
+        assert client.get("/api/settings").status_code == 200
+        load.reset_mock()
+        for _ in range(3):
+            assert client.get("/api/settings").status_code == 200
+            assert d.auth.stream_valid(stream)
+        load.assert_not_called()
+        AccountStore(d.path).reset()  # the store of another process
+        assert not d.auth.stream_valid(stream)
+        assert client.get("/api/settings").status_code == 401
+        assert load.call_count == 1
+
+
+def test_a_change_during_the_read_is_seen_at_the_next_check(tmp_path):
+    store = AccountStore(tmp_path / ACCOUNT_FILE)
+    store.reset()
+    real_load = store.load
+
+    def replaced_after_the_read():
+        data = real_load()
+        AccountStore(store.path).reset()
+        return data
+
+    with patch.object(store, "load", side_effect=replaced_after_the_read):
+        old = store.revision()
+    assert store.revision() == real_load()["revision"] != old
+
+
 def test_cli_reset_does_not_scan_and_initialization_does_not_overwrite_corruption(dashboard_login, monkeypatch, capsys):
     import autopwn_suite.cli as autopwn
     d = dashboard_login
