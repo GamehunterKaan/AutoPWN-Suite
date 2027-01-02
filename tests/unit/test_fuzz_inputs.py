@@ -8,6 +8,7 @@ something it must reject. Seeds are fixed so a failure is reproducible.
 """
 
 import importlib
+import ipaddress
 import itertools
 import json
 import posixpath
@@ -40,7 +41,7 @@ from autopwn_suite.vulnerability_categories import CATEGORIES, categorize, find_
 from autopwn_suite.vulnerability_db import SCHEMA_VERSION, DatabaseUnavailable, OfflineDatabase
 from autopwn_suite.web.crawler import link_finder
 from autopwn_suite.web.options import normalize_options
-from autopwn_suite.web_auth import ACCOUNT_FILE, password_matches, validate_account
+from autopwn_suite.web_auth import ACCOUNT_FILE, allowed_hosts, host_allowed, password_matches, validate_account
 from tests.auth_helpers import authenticated_app
 
 SEED = 20261016
@@ -538,6 +539,33 @@ def test_profiles_and_schedules_files_never_stop_the_dashboard_from_loading_what
             for schedule in wu._schedules.values() if name == "_schedules" else ():
                 assert isinstance(wu._should_fire(schedule), bool)
         assert all(value.utcoffset() == timedelta(0) for value in wu._schedule_last_run.values())
+
+
+def test_dashboard_host_validation_handles_seeded_input():
+    rng = random.Random(SEED + 135)
+    trusted = allowed_hosts(" Dashboard.Example.test., localhost ")
+    samples = ("dashboard.example.test:443", "localhost", "192.0.2.1", "[::1]:443")
+    assert trusted == frozenset({"dashboard.example.test", "localhost"})
+    assert all(host_allowed(host, trusted) for host in samples)
+
+    for _ in range(500):
+        setting = mutate("dashboard.example.test, backup.example.test", rng)
+        try:
+            names = allowed_hosts(setting)
+        except ValueError:
+            pass
+        else:
+            assert all(name and name == name.lower() and not name.endswith(".") for name in names)
+
+        host = mutate(rng.choice(samples), rng)
+        assert isinstance(host_allowed(host, trusted), bool)
+        candidate = host[1:].partition("]")[0] if host.startswith("[") else host.partition(":")[0]
+        if not host_allowed(host, trusted):
+            continue
+        try:
+            ipaddress.ip_address(candidate)
+        except ValueError:
+            assert candidate.lower().removesuffix(".") in trusted
 
 
 def test_account_validation_and_hash_check_only_raise_value_error():
