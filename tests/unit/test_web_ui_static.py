@@ -168,9 +168,13 @@ def test_the_dashboard_has_no_free_text_nmap_options_field(app_js: str, index_pa
     assert "Extra Nmap" not in page and "--script" not in page
     assert not re.search(r"nmap_flags\s*:", app_js), "a request body from app.js carries nmap_flags"
     assert not re.search(r"""['"](?:f-nmap|f-nmap-custom|pf-nmap)['"]""", app_js)
-    # The only text boxes of the advanced scan options and of the profile form besides names are the port list and the hosts to exclude.
-    assert [i["id"] for i in index_page.select("#adv-body input[type=text]")] == ["f-ports", "f-exclude"]
-    assert [i["id"] for i in index_page.select("#profile-form input[type=text]")] == ["pf-name", "pf-desc", "pf-ports", "pf-exclude"]
+    # The only text boxes of the scan form and profile form besides names/target are the port list and the hosts to exclude.
+    assert [i["id"] for i in index_page.select("#adv-body input[type=text]")] == ["f-ports"]
+    assert [i["id"] for i in index_page.select("#scan-form input[type=text]")] == ["f-target", "f-exclude", "f-ports"]
+    assert [i["id"] for i in index_page.select("#profile-form input[type=text]")] == ["pf-name", "pf-desc", "pf-exclude", "pf-ports"]
+    # The exclude fields sit outside the network-only blocks so Website-only scans and profiles keep them visible.
+    assert index_page.select_one("#f-network-controls #f-exclude") is None
+    assert index_page.select_one("#pf-network-controls #pf-exclude") is None
     # The structured controls are all still there.
     for ident in ("f-scantech", "f-ports", "f-vint", "f-os", "f-timeout", "f-mode", "f-speed",
                   "pf-scantech", "pf-ports", "pf-vint", "pf-os", "pf-timeout", "pf-mode", "pf-speed"):

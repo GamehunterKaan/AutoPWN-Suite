@@ -113,6 +113,7 @@ Running with root privileges (`sudo`) is recommended: Nmap needs them for SYN sc
 ```console
 autopwn-suite -y                          # scan your network without questions
 autopwn-suite -t <target ip address>      # scan one target
+autopwn-suite -t 192.168.1.0/24 --exclude 192.168.1.1  # leave hosts out of a scan
 autopwn-suite -s <0, 1, 2, 3, 4, 5>       # Nmap speed, 0 is the slowest
 autopwn-suite -m <evade, noise, normal>   # scan mode
 autopwn-suite --lang tr                   # Turkish output

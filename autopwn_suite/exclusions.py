@@ -5,8 +5,10 @@
 import re
 from ipaddress import ip_address, ip_network
 from socket import getaddrinfo
+from urllib.parse import urlsplit
 
 _NAME = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,251}[A-Za-z0-9_.])?")
+_OCTET = re.compile(r"0|[1-9][0-9]*")
 
 
 def _addresses(entry):
@@ -15,7 +17,11 @@ def _addresses(entry):
         ranges = []
         for octet in entry.split("."):
             first, dash, last = octet.partition("-") if octet != "*" else ("0", "-", "255")
-            low, high = int(first), int(last if dash else first)
+            end = last if dash else first
+            # Leading zeros are read as octal by Nmap (010 -> 8) while int() reads decimal (10).
+            if not (_OCTET.fullmatch(first) and _OCTET.fullmatch(end)):
+                raise ValueError
+            low, high = int(first), int(end)
             if not low <= high <= 255:
                 raise ValueError
             ranges.append(range(low, high + 1))
@@ -53,6 +59,41 @@ def _resolve(host) -> set:
         return set()
 
 
+def _target_host(host: str) -> str | None:
+    """The single hostname or IP address of `host` (bare host, host:port, or URL), or None for a network/range."""
+    raw = host.strip()
+    if not raw:
+        return None
+    if "://" in raw:
+        try:
+            return urlsplit(raw).hostname
+        except ValueError:
+            return None
+    if re.fullmatch(r"[0-9.*,-]+", raw) and re.search(r"[*,-]", raw):
+        return None
+    if "/" in raw:
+        try:
+            ip_network(raw, strict=False)
+            return None
+        except ValueError:
+            pass
+        try:
+            return urlsplit(f"//{raw}").hostname
+        except ValueError:
+            return None
+    try:
+        ip_address(raw.split("%")[0])
+        return raw
+    except ValueError:
+        pass
+    if ":" in raw or raw.startswith("["):
+        try:
+            return urlsplit(f"//{raw}").hostname
+        except ValueError:
+            return None
+    return raw
+
+
 def is_excluded(host, exclude) -> bool:
     """Whether `host`, one address or hostname, is on the list, by its text or by any address it resolves to.
 
@@ -60,11 +101,12 @@ def is_excluded(host, exclude) -> bool:
     or one that is scanned without discovery. A network or range is never excluded here; Nmap leaves parts of it out."""
     if not exclude:
         return False
-    if host.lower().rstrip(".") in (entry.lower().rstrip(".") for entry in exclude):
-        return True
-    if "/" in host or (re.fullmatch(r"[0-9.*,-]+", host) and re.search(r"[*,-]", host)):
+    target = _target_host(host)
+    if not target:
         return False
-    addresses = _resolve(host)
+    if target.lower().rstrip(".") in (entry.lower().rstrip(".") for entry in exclude):
+        return True
+    addresses = _resolve(target)
     for entry in exclude if addresses else ():
         left_out = _addresses(entry)
         if left_out is None:

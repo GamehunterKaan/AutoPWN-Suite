@@ -1289,3 +1289,36 @@ def test_the_charset_a_page_declares_never_stops_the_crawler(web_response):
         response.encoding = "ISO-8859-1"
         with patch("autopwn_suite.web.crawler.get", return_value=response), patch("autopwn_suite.web.crawler.random_user_agent", return_value=iter(["UA"])):
             assert link_finder("http://example.com/", MagicMock()) <= {"http://example.com/ok"}
+
+
+@pytest.mark.unit
+def test_parse_exclusions_only_accepts_clean_entries_or_raises_value_error():
+    """Operator-supplied exclusion lists go to Nmap's `--exclude`; malformed or octal-ambiguous entries must fail closed."""
+    from autopwn_suite.exclusions import parse_exclusions
+
+    rng = random.Random(SEED + 10)
+    seeds = [
+        "192.0.2.1", "192.0.2.010", "192.0.2.00", "192.0.2.0/24", "10.0.0-3.*", "10.0.01-05.*",
+        "2001:db8::/64", "2001:db8::1", "db.example.test", "http://192.0.2.1/", "192.0.2.1:8080",
+        "--exclude", "-iL", "192.0.2.256", "192.0.2.9-3", "host/24", "ünlü", "",
+    ]
+    outcomes = set()
+    for _ in range(2000):
+        parts = [mutate(rng.choice(seeds), rng) if rng.random() < .6 else rng.choice(seeds) for _ in range(rng.randint(1, 4))]
+        text = rng.choice([",", " ", ", ", "\n"]).join(parts)
+        try:
+            parsed = parse_exclusions(text)
+            outcomes.add("ok")
+            assert len(parsed) == len(set(parsed))
+            for entry in parsed:
+                assert entry and not entry.startswith("-") and not re.search(r"[\s,]", entry)
+                if re.fullmatch(r"[0-9.*-]+", entry):
+                    octets = entry.split(".")
+                    assert len(octets) == 4
+                    for octet in octets:
+                        if octet != "*":
+                            for part in octet.split("-"):
+                                assert re.fullmatch(r"0|[1-9][0-9]*", part) and int(part) <= 255
+        except ValueError:
+            outcomes.add("rejected")
+    assert outcomes == {"ok", "rejected"}

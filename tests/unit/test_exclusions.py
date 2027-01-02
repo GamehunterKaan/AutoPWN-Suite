@@ -32,6 +32,7 @@ def test_entries_are_separated_by_commas_and_blanks():
 
 @pytest.mark.parametrize("entry", [
     "-iL", "--script=x", "192.0.2.256", "192.0.2", "192.0.2.1.5", "192.0.2.9-3", "192.0.2.1-", "192.0.2.0/33",
+    "192.0.2.010", "192.0.2.00", "192.0.2.01-5", "192.0.2.1-010", "192.0.2.010/29",
     "2001:db8::/200", "2001:db8:::1", "host/24", "a b;c", "http://192.0.2.1", "192.0.2.1:80", "ünlü"])
 def test_an_entry_that_cannot_be_applied_as_written_is_refused(entry):
     with pytest.raises(ValueError):
@@ -42,7 +43,11 @@ def test_an_entry_that_cannot_be_applied_as_written_is_refused(entry):
     ("192.0.2.1", True), ("192.0.2.2", False), ("192.0.2.33", True), ("10.0.3.200", True), ("10.0.4.1", False),
     ("2001:db8::5", True), ("2001:db9::5", False), ("DB.example.test.", True), ("192.0.2.7", True),
     ("alias.example.test", True), ("www.example.test", False), ("unknown.example.test", False),
-    ("192.0.2.0/24", False), ("192.0.2.1-5", False)])
+    ("http://192.0.2.7/", True), ("https://192.0.2.7:8443/app", True), ("192.0.2.7:8080", True),
+    ("http://db.example.test:8080/login", True), ("db.example.test:8080", True),
+    ("http://[2001:db8::5]:8080/", True), ("[2001:db8::5]:8080", True),
+    ("http://www.example.test/", False), ("www.example.test:8080", False),
+    ("192.0.2.0/24", False), ("2001:db8::/64", False), ("192.0.2.1-5", False)])
 def test_a_single_host_is_matched_by_text_and_address(host, expected):
     exclude = parse_exclusions("192.0.2.1 192.0.2.32/28 10.0.0-3.* 2001:db8::/64 db.example.test")
     assert is_excluded(host, exclude) is expected
@@ -132,10 +137,11 @@ def test_web_checks_without_discovery_skip_an_excluded_host(_confirm, _web, webv
         StartScanning(args, targets, ScanType.Ping, ScanMode.Normal, None, MagicMock(), MagicMock(), MagicMock(),
                       exclude=["db.example.test"])
 
-    scan(["192.0.2.7", "www.example.test"])
+    scan(["192.0.2.7", "http://192.0.2.7/", "192.0.2.7:8080", "www.example.test"])
     assert webvuln.call_args_list and all("www.example.test" in call.args[0] for call in webvuln.call_args_list)
-    with pytest.raises(NoHostsFound):
-        scan("alias.example.test")
+    for blocked in ("alias.example.test", "http://192.0.2.7/", "192.0.2.7:8080"):
+        with pytest.raises(NoHostsFound):
+            scan(blocked)
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────
